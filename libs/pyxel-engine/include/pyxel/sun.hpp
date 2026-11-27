@@ -1,0 +1,32 @@
+// Copyright (c) 2026 Marcin Zdun
+// This code is licensed under MIT license (see LICENSE for details)
+
+#pragma once
+
+#include <pyxel/gfx/light.hpp>
+#include <pyxel/math/glm.hpp>
+
+namespace pyxel {
+	// The "artificial sun": a directional light of the viewer, in the world
+	// of glTF 2 (+Y up), not a part of any model.
+	//
+	// The default direction is normalize(1, 4, 3), about 27° to the left of
+	// a camera from camera::framing() and 52° up, a bit higher than the
+	// camera's 35°. The three faces of a box such a camera sees get three
+	// different shades: about 0.78 on the top, 0.59 on +Z and 0.20 on +X.
+	struct sun {
+		// towards the sun, in the space of the world; normalized
+		glm::vec3 towards{0.19611614f, 0.78446454f, 0.58834841f};
+		gfx::light light{
+		    .type = gfx::light_type::directional,
+		    .name = "sun",
+		    // lux; a placeholder until there is an exposure to scale it
+		    .intensity = 1.0f,
+		};
+
+		// The rotation placing the light, which shines along its local -z
+		// (see gfx::light): the local +z goes to `towards`, and the local
+		// +y stays as close to the world +Y as it can.
+		glm::mat4 placement() const noexcept;
+	};
+}  // namespace pyxel

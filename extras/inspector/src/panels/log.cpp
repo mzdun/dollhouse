@@ -51,6 +51,10 @@ namespace inspector::panels {
 				                           .c_str());
 				ImGui::TextUnformatted(
 				    std::format("[Camera] near/far: {:.3f} / {:.3f}", camera.near_plane, camera.far_plane).c_str());
+				auto const& sun = app.sun();
+				ImGui::TextUnformatted(
+				    std::format("[Sun] towards: {:.3f}, {:.3f}, {:.3f}", sun.towards.x, sun.towards.y, sun.towards.z)
+				        .c_str());
 			}
 		}
 		ImGui::End();

@@ -8,6 +8,7 @@
 #include <pyxel/camera.hpp>
 #include <pyxel/gfx/loaded_model.hpp>
 #include <pyxel/io/interactions.hpp>
+#include <pyxel/sun.hpp>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -39,6 +40,7 @@ namespace inspector {
 		std::string const& error() const noexcept { return error_; }
 		std::vector<pyxel::io::interactions::note> const& notes() const noexcept { return notes_; }
 		pyxel::camera const& camera() const noexcept { return camera_; }
+		pyxel::sun const& sun() const noexcept { return sun_; }
 
 	private:
 		void draw_menu();
@@ -53,6 +55,9 @@ namespace inspector {
 		std::vector<pyxel::io::interactions::note> notes_{};
 		std::string error_{};
 		pyxel::camera camera_{};
+		// fixed in the world, so it lights the model the same way after
+		// every framing of the camera
+		pyxel::sun sun_{};
 		pyxel::app::extent frame_size_{};
 		// the last stamp of loaded::resets, which started the model over
 		unsigned resets_applied_{0};
