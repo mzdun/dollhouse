@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Marcin Zdun
 // This code is licensed under MIT license (see LICENSE for details)
 
+#include <assimp/GltfMaterial.h>
 #include <assimp/config.h>
 #include <assimp/material.h>
 #include <assimp/postprocess.h>
@@ -103,6 +104,21 @@ namespace pyxel::io {
 					result.base_color = {diffuse.r, diffuse.g, diffuse.b, 1.0f};
 				if (float opacity{}; source.Get(AI_MATKEY_OPACITY, opacity) == aiReturn_SUCCESS)
 					result.base_color.a = opacity;
+			}
+
+			// glTF 2 uses the alpha only in the BLEND mode: OPAQUE (the
+			// default) ignores it, MASK cuts it at alphaCutoff into fully
+			// opaque or fully transparent; with no textures, that is the
+			// whole material at once
+			if (aiString mode{}; source.Get(AI_MATKEY_GLTF_ALPHAMODE, mode) == aiReturn_SUCCESS) {
+				std::string_view const name{mode.C_Str()};
+				if (name == "OPAQUE") {
+					result.base_color.a = 1.0f;
+				} else if (name == "MASK") {
+					float cutoff{0.5f};
+					source.Get(AI_MATKEY_GLTF_ALPHACUTOFF, cutoff);
+					result.base_color.a = result.base_color.a >= cutoff ? 1.0f : 0.0f;
+				}
 			}
 			source.Get(AI_MATKEY_METALLIC_FACTOR, result.metallic);
 			source.Get(AI_MATKEY_ROUGHNESS_FACTOR, result.roughness);

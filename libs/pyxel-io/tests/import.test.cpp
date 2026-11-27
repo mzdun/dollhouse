@@ -14,6 +14,7 @@
 #include <pyxel/gfx/group.hpp>
 #include <pyxel/gfx/interactions.hpp>
 #include <pyxel/gfx/light.hpp>
+#include <pyxel/gfx/materials.hpp>
 #include <pyxel/gfx/sink.hpp>
 #include <pyxel/gfx/solid_object.hpp>
 #include <pyxel/io/export.hpp>
@@ -133,6 +134,34 @@ namespace pyxel::io::testing {
 		auto const box = model.bounds();
 		ASSERT_FALSE(box.empty());
 		expect_vec3(box.size(), {1.8f, 2.0f, 0.1f});
+	}
+
+	TEST_P(import_model_test, paints_keep_their_opacity) {
+		gfx::materials materials{};
+		auto const glass = materials.register_paint("glass", {.color = gfx::rgb(40, 120, 200, 0.4f)});
+		auto const wood = materials.register_paint("wood", {.color = gfx::rgb(160, 110, 60)});
+
+		gfx::group root{};
+		root.add_group({.name = "pane", .material = glass})
+		    .add<gfx::solid_object>(gfx::solid::cube(gfx::cm(80), gfx::cm(120), gfx::cm(1)));
+		root.add_group({.pos = {.x = gfx::cm(100)}, .name = "frame", .material = wood})
+		    .add<gfx::solid_object>(gfx::solid::cube(gfx::cm(10), gfx::cm(120), gfx::cm(10)));
+		gfx::sink out{};
+		root.output(out, glm::dmat4{1.0});
+
+		auto const path = file_for(GetParam(), "window");
+		export_scene("window", out, materials, GetParam(), path);
+		auto const model = import_model(path).model;
+
+		auto const alpha = [&](std::string_view node) -> float {
+			auto const index = model.find_node(node);
+			if (!index || model.nodes[*index].meshes.empty()) return -1.0f;
+			auto const& mesh = model.meshes[model.nodes[*index].meshes[0]];
+			if (mesh.material >= model.materials.size()) return -1.0f;
+			return model.materials[mesh.material].base_color.a;
+		};
+		EXPECT_NEAR(alpha("pane"), 0.4f, 1e-6);
+		EXPECT_EQ(alpha("frame"), 1.0f);
 	}
 
 	TEST_P(import_model_test, objects_find_their_nodes_and_lights) {
@@ -285,6 +314,47 @@ namespace pyxel::io::testing {
 		std::ofstream{texture} << "not really a PNG";
 		EXPECT_EQ(import_model(path).sources,
 		          (std::vector<source_file>{{.path = model, .exists = true}, {.path = expected, .exists = true}}));
+	}
+
+	TEST(import_model, alpha_follows_the_alpha_mode) {
+		// one triangle for each material, or Assimp does not read them
+		auto const path = temp_file("alpha.gltf");
+		std::ofstream{path} << R"({"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0]}],
+		    "nodes": [{"name": "tile", "mesh": 0}],
+		    "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "material": 0},
+		                               {"attributes": {"POSITION": 0}, "material": 1},
+		                               {"attributes": {"POSITION": 0}, "material": 2},
+		                               {"attributes": {"POSITION": 0}, "material": 3},
+		                               {"attributes": {"POSITION": 0}, "material": 4},
+		                               {"attributes": {"POSITION": 0}, "material": 5}]}],
+		    "accessors": [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3",
+		                   "min": [0, 0, 0], "max": [1, 1, 0]}],
+		    "bufferViews": [{"buffer": 0, "byteLength": 36}],
+		    "buffers": [{"byteLength": 36,
+		                 "uri": "data:application/octet-stream;base64,AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAA"}],
+		    "materials": [
+		      {"name": "default", "pbrMetallicRoughness": {"baseColorFactor": [1, 0, 0, 0.5]}},
+		      {"name": "opaque", "alphaMode": "OPAQUE", "pbrMetallicRoughness": {"baseColorFactor": [1, 0, 0, 0.5]}},
+		      {"name": "blend", "alphaMode": "BLEND", "pbrMetallicRoughness": {"baseColorFactor": [1, 0, 0, 0.5]}},
+		      {"name": "kept", "alphaMode": "MASK", "pbrMetallicRoughness": {"baseColorFactor": [1, 0, 0, 0.5]}},
+		      {"name": "cut", "alphaMode": "MASK", "pbrMetallicRoughness": {"baseColorFactor": [1, 0, 0, 0.4]}},
+		      {"name": "low cutoff", "alphaMode": "MASK", "alphaCutoff": 0.25,
+		       "pbrMetallicRoughness": {"baseColorFactor": [1, 0, 0, 0.3]}}]})";
+
+		auto const model = import_model(path).model;
+		auto const alpha = [&](std::string_view name) -> std::optional<float> {
+			for (auto const& material : model.materials) {
+				if (material.name == name) return material.base_color.a;
+			}
+			return std::nullopt;
+		};
+
+		EXPECT_EQ(alpha("default"), 1.0f);
+		EXPECT_EQ(alpha("opaque"), 1.0f);
+		EXPECT_EQ(alpha("blend"), 0.5f);
+		EXPECT_EQ(alpha("kept"), 1.0f);
+		EXPECT_EQ(alpha("cut"), 0.0f);
+		EXPECT_EQ(alpha("low cutoff"), 1.0f);
 	}
 
 	TEST(import_model, sources_have_missing_material_library) {
