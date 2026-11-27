@@ -21,5 +21,7 @@ float4 main(fragment_input input) : SV_Target0 {
 
 	// no tone mapping yet: whatever is over 1 is clipped
 	float3 color = saturate(luminance * exposure);
-	return float4(linear_to_srgb(color), base_color.a);
+	// opaque: the pipeline does not blend, and an alpha under 1 in the
+	// swapchain could let the desktop through the window
+	return float4(linear_to_srgb(color), 1.0f);
 }

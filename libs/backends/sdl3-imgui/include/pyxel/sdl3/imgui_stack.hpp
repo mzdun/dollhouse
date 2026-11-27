@@ -9,6 +9,7 @@
 #include <pyxel/sdl3/gpu/device.hpp>
 #include <pyxel/sdl3/gpu/imgui_pass.hpp>
 #include <pyxel/sdl3/gpu/renderer.hpp>
+#include <pyxel/sdl3/gpu/scene_pass.hpp>
 #include <pyxel/sdl3/platform.hpp>
 #include <pyxel/ui/context.hpp>
 
@@ -35,8 +36,8 @@ namespace pyxel::sdl3 {
 		init_guard<ImGui_ImplSDL3_Shutdown> backend_;
 	};
 
-	// SDL3 window and SDL GPU renderer with a Dear ImGui UI over a cleared
-	// swapchain; the stack of Inspector and Dollhouse
+	// SDL3 window and SDL GPU renderer drawing a scene, with a Dear ImGui UI
+	// over it; the stack of Inspector and Dollhouse
 	class imgui_gpu_stack final : public app::stack, app::ui {
 	public:
 		imgui_gpu_stack(app::window_options const& options, app::driver_hints const& hints);
@@ -48,17 +49,21 @@ namespace pyxel::sdl3 {
 		app::ui* ui() noexcept override { return this; }
 
 		gpu::renderer& gpu() noexcept { return renderer_; }
+		// drawn first, under the UI; alive as long as the stack
+		gpu::scene_pass& scene() noexcept { return scene_; }
 
 	private:
 		void new_frame(app::window const& target, app::seconds dt) override;
 		void end_frame() override;
 
 		// destroyed bottom-up: the ImGui backends, the ImGui context, the
-		// window claim, the device, the window and SDL itself last
+		// scene pass, the window claim, the device, the window and SDL
+		// itself last
 		sdl3::platform platform_;
 		std::unique_ptr<sdl3::window> window_;
 		gpu::device_ptr device_;
 		gpu::renderer renderer_;
+		gpu::scene_pass scene_;
 		pyxel::ui::context ui_;
 		imgui_input input_;
 		gpu::imgui_pass pass_;

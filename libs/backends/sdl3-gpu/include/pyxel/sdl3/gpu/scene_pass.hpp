@@ -1,0 +1,47 @@
+// Copyright (c) 2026 Marcin Zdun
+// This code is licensed under MIT license (see LICENSE for details)
+
+#pragma once
+
+#include <memory>
+#include <pyxel/gfx/loaded_model.hpp>
+#include <pyxel/math/glm.hpp>
+#include <pyxel/scene.hpp>
+#include <pyxel/sdl3/gpu/renderer.hpp>
+#include <vector>
+
+namespace pyxel::sdl3::gpu {
+	// Draws the meshes of a model with the scene shaders (diffuse, lit by
+	// the sun and the ambient light), into the renderer's depth buffer, with
+	// the back faces culled; the front faces are counter-clockwise, as in
+	// glTF 2. The materials are opaque: their alpha is not used yet.
+	//
+	// Everything is called on the render thread. Create it after the
+	// renderer and destroy it before, with the GPU idle.
+	class scene_pass : public pass {
+	public:
+		explicit scene_pass(renderer const& target);  // throws
+		~scene_pass() override;
+
+		scene_pass(scene_pass const&) = delete;
+		scene_pass& operator=(scene_pass const&) = delete;
+
+		// The meshes and materials of the model, uploaded before the next
+		// frame; the draw list is emptied, as it pointed into the old model.
+		void set_model(gfx::loaded_model const& model);
+		// what to draw; the meshes are indices into the model last set, and
+		// the ones it does not have are skipped
+		void set_draws(std::vector<draw_item> draws);
+		// the camera's projection times its view
+		void set_camera(glm::mat4 const& clip_from_world) noexcept;
+		void set_lighting(lighting const& light) noexcept;
+
+		void prepare(SDL_GPUCommandBuffer* commands) override;
+		void record(SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* target) override;
+		bool uses_depth() const noexcept override { return true; }
+
+	private:
+		struct state;
+		std::unique_ptr<state> state_;
+	};
+}  // namespace pyxel::sdl3::gpu
