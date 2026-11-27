@@ -8,6 +8,8 @@
 #include <memory>
 #include <pyxel/base/str.hpp>
 #include <pyxel/dialogs.hpp>
+#include <pyxel/scene.hpp>
+#include <pyxel/sdl3/gpu/scene_pass.hpp>
 #include <pyxel/sdl3/imgui_stack.hpp>
 #include <pyxel/version.hpp>
 #include <string>
@@ -35,11 +37,14 @@ namespace inspector {
 
 	std::unique_ptr<pyxel::app::stack> application::create_stack(pyxel::app::window_options const& options,
 	                                                             pyxel::app::driver_hints const& hints) {
-		return std::make_unique<pyxel::sdl3::imgui_gpu_stack>(options, hints);
+		auto stack = std::make_unique<pyxel::sdl3::imgui_gpu_stack>(options, hints);
+		scene_ = &stack->scene();
+		return stack;
 	}
 
 	void application::setup() {
 		log_.header = std::format("{} {}", title(), PYXEL_VERSION_STR);
+		if (scene_) scene_->set_lighting(pyxel::lighting_of(sun_));
 		frame_camera();
 	}
 
@@ -84,6 +89,11 @@ namespace inspector {
 			notes_ = std::move(next->notes);
 			error_.clear();
 			update_title();
+			if (scene_) {
+				scene_->set_model(model_);
+				// TODO: the moves of the active objects, once they have states
+				scene_->set_draws(pyxel::draw_list(model_));
+			}
 			if (next->resets != resets_applied_) {
 				resets_applied_ = next->resets;
 				// TODO: reset the states of the active objects, once there are some
@@ -102,6 +112,7 @@ namespace inspector {
 		                        ? static_cast<float>(frame_size_.width) / static_cast<float>(frame_size_.height)
 		                        : 1.0f;
 		camera_ = pyxel::camera::framing(model_.bounds(), aspect);
+		if (scene_) scene_->set_camera(camera_.projection(aspect) * camera_.view());
 	}
 
 	void application::update_title() {
