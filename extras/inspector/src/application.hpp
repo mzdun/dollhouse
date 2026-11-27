@@ -17,6 +17,10 @@
 #include "options.hpp"
 #include "panels/log.hpp"
 
+namespace pyxel::sdl3::gpu {
+	class scene_pass;
+}  // namespace pyxel::sdl3::gpu
+
 namespace inspector {
 	class application : public pyxel::app::application {
 	public:
@@ -59,6 +63,9 @@ namespace inspector {
 		// every framing of the camera
 		pyxel::sun sun_{};
 		pyxel::app::extent frame_size_{};
+		// owned by the stack from create_stack(), which outlives setup() to
+		// shutdown(), where it is used
+		pyxel::sdl3::gpu::scene_pass* scene_{nullptr};
 		// the last stamp of loaded::resets, which started the model over
 		unsigned resets_applied_{0};
 		bool show_demo_{false};
