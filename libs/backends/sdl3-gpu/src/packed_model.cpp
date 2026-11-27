@@ -29,6 +29,15 @@ namespace pyxel::sdl3::gpu {
 			if (mesh.material < model.materials.size()) range.base_color = model.materials[mesh.material].base_color;
 
 			auto const vertex_count = mesh.positions.size();
+			if (vertex_count > 0) {
+				auto low = mesh.positions[0];
+				auto high = low;
+				for (auto const& position : mesh.positions) {
+					low = glm::min(low, position);
+					high = glm::max(high, position);
+				}
+				range.center = (low + high) * 0.5f;
+			}
 			for (size_t index = 0; index < vertex_count; ++index) {
 				result.vertices.push_back({
 				    .position = mesh.positions[index],

@@ -19,6 +19,12 @@ namespace pyxel::sdl3::gpu {
 		std::int32_t vertex_offset{};
 		// linear RGB, with the opacity as alpha
 		glm::vec4 base_color{1.0f};
+		// the middle of the box around the vertices, in the space of the
+		// model; where the semi-transparent meshes are sorted by
+		glm::vec3 center{};
+
+		// drawn after the opaque meshes, blended over them
+		bool transparent() const noexcept { return base_color.a < 1.0f; }
 
 		bool operator==(mesh_range const&) const = default;
 	};

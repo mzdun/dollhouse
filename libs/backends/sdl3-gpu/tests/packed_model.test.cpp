@@ -44,11 +44,26 @@ namespace pyxel::sdl3::gpu::testing {
 			EXPECT_EQ(packed.indices, (std::vector<std::uint32_t>{0, 1, 2, 0, 1, 2, 1, 3, 2}));
 
 			ASSERT_EQ(packed.meshes.size(), 2u);
-			EXPECT_EQ(
-			    packed.meshes[0],
-			    (mesh_range{.first_index = 0, .index_count = 3, .vertex_offset = 0, .base_color = {0, 0, 1, 0.5f}}));
-			EXPECT_EQ(packed.meshes[1],
-			          (mesh_range{.first_index = 3, .index_count = 6, .vertex_offset = 3, .base_color = {1, 0, 0, 1}}));
+			EXPECT_EQ(packed.meshes[0], (mesh_range{.first_index = 0,
+			                                        .index_count = 3,
+			                                        .vertex_offset = 0,
+			                                        .base_color = {0, 0, 1, 0.5f},
+			                                        .center = {0.5f, 0.5f, 0}}));
+			EXPECT_EQ(packed.meshes[1], (mesh_range{.first_index = 3,
+			                                        .index_count = 6,
+			                                        .vertex_offset = 3,
+			                                        .base_color = {1, 0, 0, 1},
+			                                        .center = {0.5f, 0.5f, 0}}));
+			EXPECT_TRUE(packed.meshes[0].transparent());
+			EXPECT_FALSE(packed.meshes[1].transparent());
+		}
+
+		TEST(packed_model, center_of_the_box_around_the_vertices) {
+			gfx::loaded_model model{};
+			model.meshes = {{.positions = {{-1, 0, 2}, {3, 4, 2}, {1, -2, 6}}, .indices = {0, 1, 2}}};
+			auto const packed = pack(model);
+			ASSERT_EQ(packed.meshes.size(), 1u);
+			EXPECT_EQ(packed.meshes[0].center, (glm::vec3{1, 1, 4}));
 		}
 
 		TEST(packed_model, white_without_a_material) {

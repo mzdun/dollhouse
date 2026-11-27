@@ -8,10 +8,12 @@
 #include <pyxel/sdl3/gpu/resource.hpp>
 #include <pyxel/sdl3/gpu/scene_pass.hpp>
 #include <scene_shaders.hpp>
+#include <span>
 #include <stdexcept>
 #include <utility>
 #include <vector>
 
+#include "draw_order.hpp"
 #include "packed_model.hpp"
 #include "scene_uniforms.hpp"
 
@@ -38,11 +40,18 @@ namespace pyxel::sdl3::gpu {
 			return result;
 		}
 
-		graphics_pipeline_ptr create_pipeline(renderer const& target) {
+		enum class blending { opaque, transparent };
+
+		// Both write the color only: the alpha of the swapchain stays at the
+		// 1 it was cleared to, and the window stays opaque. The transparent
+		// pipeline blends the color over what is drawn already, with the
+		// alpha of the material, and tests the depth without writing it, so
+		// the semi-transparent meshes do not hide each other.
+		graphics_pipeline_ptr create_pipeline(renderer const& target,
+		                                      SDL_GPUShader* vertex,
+		                                      SDL_GPUShader* fragment,
+		                                      blending mode) {
 			auto* const device = target.device();
-			// slots: draw_uniforms; material_uniforms and light_uniforms
-			auto const vertex = create_shader(device, shaders::scene_vert, SDL_GPU_SHADERSTAGE_VERTEX, 1);
-			auto const fragment = create_shader(device, shaders::scene_frag, SDL_GPU_SHADERSTAGE_FRAGMENT, 2);
 
 			SDL_GPUVertexBufferDescription buffer{};
 			buffer.slot = 0;
@@ -60,12 +69,27 @@ namespace pyxel::sdl3::gpu {
 			attributes[1].format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3;
 			attributes[1].offset = offsetof(scene::vertex, normal);
 
+			auto const transparent = mode == blending::transparent;
+
 			SDL_GPUColorTargetDescription color{};
 			color.format = target.swapchain_format();
+			color.blend_state.enable_color_write_mask = true;
+			color.blend_state.color_write_mask =
+			    SDL_GPU_COLORCOMPONENT_R | SDL_GPU_COLORCOMPONENT_G | SDL_GPU_COLORCOMPONENT_B;
+			if (transparent) {
+				color.blend_state.enable_blend = true;
+				color.blend_state.src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA;
+				color.blend_state.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
+				color.blend_state.color_blend_op = SDL_GPU_BLENDOP_ADD;
+				// masked out above, but still has to be valid
+				color.blend_state.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ZERO;
+				color.blend_state.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
+				color.blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
+			}
 
 			SDL_GPUGraphicsPipelineCreateInfo info{};
-			info.vertex_shader = vertex.get();
-			info.fragment_shader = fragment.get();
+			info.vertex_shader = vertex;
+			info.fragment_shader = fragment;
 			info.vertex_input_state.vertex_buffer_descriptions = &buffer;
 			info.vertex_input_state.num_vertex_buffers = 1;
 			info.vertex_input_state.vertex_attributes = attributes;
@@ -77,16 +101,32 @@ namespace pyxel::sdl3::gpu {
 			// the depth buffer is cleared to 1, the far plane of a ZO projection
 			info.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS;
 			info.depth_stencil_state.enable_depth_test = true;
-			info.depth_stencil_state.enable_depth_write = true;
+			info.depth_stencil_state.enable_depth_write = !transparent;
 			info.target_info.color_target_descriptions = &color;
 			info.target_info.num_color_targets = 1;
 			info.target_info.depth_stencil_format = target.depth_format();
 			info.target_info.has_depth_stencil_target = true;
 
-			// the pipeline keeps what it needs; the shaders go
 			graphics_pipeline_ptr result{device, SDL_CreateGPUGraphicsPipeline(device, &info)};
 			if (!result) throw_error("SDL_CreateGPUGraphicsPipeline");
 			return result;
+		}
+
+		struct pipelines {
+			graphics_pipeline_ptr opaque;
+			graphics_pipeline_ptr transparent;
+		};
+
+		pipelines create_pipelines(renderer const& target) {
+			auto* const device = target.device();
+			// slots: draw_uniforms; material_uniforms and light_uniforms
+			auto const vertex = create_shader(device, shaders::scene_vert, SDL_GPU_SHADERSTAGE_VERTEX, 1);
+			auto const fragment = create_shader(device, shaders::scene_frag, SDL_GPU_SHADERSTAGE_FRAGMENT, 2);
+			// the pipelines keep what they need; the shaders go
+			return {
+			    .opaque = create_pipeline(target, vertex.get(), fragment.get(), blending::opaque),
+			    .transparent = create_pipeline(target, vertex.get(), fragment.get(), blending::transparent),
+			};
 		}
 
 		buffer_ptr create_buffer(SDL_GPUDevice* device, SDL_GPUBufferUsageFlags usage, Uint32 size) {
@@ -107,7 +147,7 @@ namespace pyxel::sdl3::gpu {
 
 	struct scene_pass::state {
 		SDL_GPUDevice* device;
-		graphics_pipeline_ptr pipeline;
+		pipelines pipeline;
 		buffer_ptr vertices{};
 		buffer_ptr indices{};
 		std::vector<mesh_range> meshes{};
@@ -118,10 +158,16 @@ namespace pyxel::sdl3::gpu {
 		lighting light{};
 
 		void upload(SDL_GPUCommandBuffer* commands, packed_model const& model);
+		// the draws of `items`, which order_draws() checked, with one
+		// of the pipelines
+		void draw(SDL_GPUCommandBuffer* commands,
+		          SDL_GPURenderPass* target,
+		          SDL_GPUGraphicsPipeline* with,
+		          std::span<size_t const> items) const;
 	};
 
 	scene_pass::scene_pass(renderer const& target)
-	    : state_{std::make_unique<state>(target.device(), create_pipeline(target))} {}
+	    : state_{std::make_unique<state>(target.device(), create_pipelines(target))} {}
 
 	scene_pass::~scene_pass() = default;
 
@@ -197,15 +243,7 @@ namespace pyxel::sdl3::gpu {
 		auto const& current = *state_;
 		if (!current.vertices || !current.indices || current.draws.empty()) return;
 
-		SDL_BindGPUGraphicsPipeline(target, current.pipeline.get());
-
-		SDL_GPUBufferBinding vertices{};
-		vertices.buffer = current.vertices.get();
-		SDL_BindGPUVertexBuffers(target, 0, &vertices, 1);
-
-		SDL_GPUBufferBinding indices{};
-		indices.buffer = current.indices.get();
-		SDL_BindGPUIndexBuffer(target, &indices, SDL_GPU_INDEXELEMENTSIZE_32BIT);
+		auto const order = order_draws(current.draws, current.meshes, current.clip_from_world);
 
 		scene::light_uniforms const light{
 		    .towards_sun = current.light.towards_sun,
@@ -215,13 +253,34 @@ namespace pyxel::sdl3::gpu {
 		};
 		SDL_PushGPUFragmentUniformData(commands, scene::light_slot, &light, sizeof(light));
 
-		for (auto const& draw : current.draws) {
-			if (draw.mesh >= current.meshes.size()) continue;
-			auto const& mesh = current.meshes[draw.mesh];
-			if (mesh.index_count == 0) continue;
+		// the opaque meshes first, filling the depth buffer, then the
+		// semi-transparent ones over them
+		current.draw(commands, target, current.pipeline.opaque.get(), order.opaque);
+		current.draw(commands, target, current.pipeline.transparent.get(), order.transparent);
+	}
+
+	void scene_pass::state::draw(SDL_GPUCommandBuffer* commands,
+	                             SDL_GPURenderPass* target,
+	                             SDL_GPUGraphicsPipeline* with,
+	                             std::span<size_t const> items) const {
+		if (items.empty()) return;
+
+		SDL_BindGPUGraphicsPipeline(target, with);
+
+		SDL_GPUBufferBinding vertex_binding{};
+		vertex_binding.buffer = vertices.get();
+		SDL_BindGPUVertexBuffers(target, 0, &vertex_binding, 1);
+
+		SDL_GPUBufferBinding index_binding{};
+		index_binding.buffer = indices.get();
+		SDL_BindGPUIndexBuffer(target, &index_binding, SDL_GPU_INDEXELEMENTSIZE_32BIT);
+
+		for (auto const index : items) {
+			auto const& draw = draws[index];
+			auto const& mesh = meshes[draw.mesh];
 
 			scene::draw_uniforms const uniforms{
-			    .clip_from_model = current.clip_from_world * draw.world_from_model,
+			    .clip_from_model = clip_from_world * draw.world_from_model,
 			    .normal_from_model = draw.normal_from_model,
 			};
 			SDL_PushGPUVertexUniformData(commands, scene::draw_slot, &uniforms, sizeof(uniforms));

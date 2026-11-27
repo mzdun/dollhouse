@@ -14,7 +14,11 @@ namespace pyxel::sdl3::gpu {
 	// Draws the meshes of a model with the scene shaders (diffuse, lit by
 	// the sun and the ambient light), into the renderer's depth buffer, with
 	// the back faces culled; the front faces are counter-clockwise, as in
-	// glTF 2. The materials are opaque: their alpha is not used yet.
+	// glTF 2. The meshes with an alpha under 1 are drawn after the opaque
+	// ones, from the farthest to the nearest (by the middle of each mesh),
+	// blended over what is behind them; they do not write the depth, and
+	// only their front faces are drawn. Meshes crossing each other may come
+	// out in the wrong order, as nothing is sorted within a mesh.
 	//
 	// Everything is called on the render thread. Create it after the
 	// renderer and destroy it before, with the GPU idle.
