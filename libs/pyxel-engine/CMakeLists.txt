@@ -11,11 +11,13 @@ set(SRCS
     include/pyxel/camera.hpp
     include/pyxel/handles.hpp
     include/pyxel/handoff.hpp
+    include/pyxel/scene.hpp
     include/pyxel/sun.hpp
     include/pyxel/task_thread.hpp
 
     src/application.cpp
     src/camera.cpp
+    src/scene.cpp
     src/sun.cpp
     src/task_thread.cpp
 )
@@ -43,6 +45,7 @@ if(DOLLHOUSE_TESTING)
         tests/handles.test.cpp
         tests/handoff.test.cpp
         tests/loop.test.cpp
+        tests/scene.test.cpp
         tests/sun.test.cpp
         tests/task_thread.test.cpp
     )

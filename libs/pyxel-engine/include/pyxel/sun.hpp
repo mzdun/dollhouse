@@ -23,6 +23,10 @@ namespace pyxel {
 		    // lux; a placeholder until there is an exposure to scale it
 		    .intensity = 1.0f,
 		};
+		// the light reaching every surface from every direction at once (the
+		// sky, the walls around), as a part of the sun's; without it, the
+		// faces turned away from the sun are black
+		float ambient{0.2f};
 
 		// The rotation placing the light, which shines along its local -z
 		// (see gfx::light): the local +z goes to `towards`, and the local
