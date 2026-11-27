@@ -14,6 +14,8 @@ set(SRCS
 
     src/compiled_shader.hpp
     src/device.cpp
+    src/draw_order.cpp
+    src/draw_order.hpp
     src/imgui_pass.cpp
     src/packed_model.cpp
     src/packed_model.hpp
@@ -51,6 +53,7 @@ set_target_properties(pyxel-sdl3-gpu PROPERTIES FOLDER libs/backends)
 # #################################################################
 if(DOLLHOUSE_TESTING)
     set(TEST_SRCS
+        tests/draw_order.test.cpp
         tests/packed_model.test.cpp
         tests/shaders.test.cpp
     )
