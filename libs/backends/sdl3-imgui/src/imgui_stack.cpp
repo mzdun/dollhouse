@@ -21,9 +21,11 @@ namespace pyxel::sdl3 {
 	    : window_{platform_.open_window(options)}
 	    , device_{gpu::create_device(hints.preferred_api == app::gpu_api::vulkan)}
 	    , renderer_{device_.get(), *window_, hints.vsync}
+	    , scene_{renderer_}
 	    , ui_{{.scale = window_->content_scale()}}
 	    , input_{platform_, *window_}
 	    , pass_{renderer_} {
+		renderer_.add_pass(scene_);
 		renderer_.add_pass(pass_);
 		window_->show();
 	}

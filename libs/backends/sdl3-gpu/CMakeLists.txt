@@ -10,11 +10,15 @@ set(SRCS
     include/pyxel/sdl3/gpu/imgui_pass.hpp
     include/pyxel/sdl3/gpu/renderer.hpp
     include/pyxel/sdl3/gpu/resource.hpp
+    include/pyxel/sdl3/gpu/scene_pass.hpp
 
     src/compiled_shader.hpp
     src/device.cpp
     src/imgui_pass.cpp
+    src/packed_model.cpp
+    src/packed_model.hpp
     src/renderer.cpp
+    src/scene_pass.cpp
     src/scene_uniforms.hpp
 )
 
@@ -47,6 +51,7 @@ set_target_properties(pyxel-sdl3-gpu PROPERTIES FOLDER libs/backends)
 # #################################################################
 if(DOLLHOUSE_TESTING)
     set(TEST_SRCS
+        tests/packed_model.test.cpp
         tests/shaders.test.cpp
     )
     source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/tests FILES ${TEST_SRCS})
