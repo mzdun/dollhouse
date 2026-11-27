@@ -9,6 +9,7 @@ set(SRCS
     include/pyxel/sdl3/gpu/device.hpp
     include/pyxel/sdl3/gpu/imgui_pass.hpp
     include/pyxel/sdl3/gpu/renderer.hpp
+    include/pyxel/sdl3/gpu/resource.hpp
 
     src/compiled_shader.hpp
     src/device.cpp
