@@ -99,7 +99,7 @@ The reasons behind this split, the libraries considered and the event flow are i
 - depends on `backends/sdl3`, and on Dear ImGui for `imgui_impl_sdlgpu3`
 - the only library calling the SDL GPU API
 - creates the device, Vulkan first, falling back to the platform's native driver (D3D12, Metal), and claims the window for it
-- shaders are written once as SPIR-V; SDL_shadercross turns them into DXIL or MSL for the fallback drivers
+- shaders are written once, in HLSL (`src/shaders/`), compiled by DXC at build time into SPIR-V and DXIL, and built into the library as byte arrays (`add_shaders()` in `.flow/cmake/shaders.cmake`)
 - owns the shaders, buffers, textures and pipelines, and runs the passes the engine describes: the scene, the overlay, and the UI (the draw data of `pyxel-ui`)
 - its caches are objects created by the application and passed down, not singletons
 

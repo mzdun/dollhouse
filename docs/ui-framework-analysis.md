@@ -78,7 +78,7 @@ One thing to decide in the engine from the start, whichever backend is used: gam
 **Decided: the SDL3 GPU API, with platform's available drivers used.** OpenGL is not used.
 
 - **Device.** `SDL_CreateGPUDevice` is asked for `"vulkan"` first. When that fails, it is called again with no driver name and SDL picks the native one (D3D12 on Windows, Metal on macOS). The chosen driver goes to the log.
-- **Shaders are written once, as GLSL, but cross-transpiled.** Build process produces shadres compatible with Vulkan (SPIR-V) and D3D12 (DXIL). At the moment, the transpiler is SDL_shadercross, but this may change. The Metal backend (MSL) isnot supported at the moment, as `./flow` was not yet configured to build MacOS binaries. The planner's GLSL shaders (`data/shaders/*.vert`, `*.frag`) are not reused, a fresh pipeline is prepared.
+- **Shaders are written once, as HLSL, and compiled at build time.** DXC, the DirectX Shader Compiler, turns every shader into SPIR-V (Vulkan) and DXIL (D3D12), and the results are built into `backends/sdl3-gpu` as byte arrays; nothing is looked up at runtime. DXC comes from a pinned release of microsoft/DirectXShaderCompiler, downloaded on the first configure (`add_shaders()` in `.flow/cmake/shaders.cmake`). The Metal backend (MSL) is not supported at the moment, as `./flow` was not yet configured to build macOS binaries; SDL_shadercross could add it from the SPIR-V. The planner's GLSL shaders (`data/shaders/*.vert`, `*.frag`) are not reused, a fresh pipeline is prepared.
 - **ImGui needs no shadercross.** `imgui_impl_sdlgpu3` carries its own shaders, precompiled for SPIR-V, DXBC and Metal, and picks one from the formats the device supports.
 
 ### UI
@@ -110,7 +110,8 @@ Checked on Conan Center in November 2026, against the current `conanfile.txt`:
 | `sdl` | 3.4.16 (3.2 line from 3.2.6) | Zlib | every subsystem is an option (`audio`, `video`, `gpu`, `render`, `camera`, `joystick`, `haptic`, `hidapi`, `power`, `sensor`, `dialog`, `tray`), and so are the Linux pieces (`alsa`, `pulseaudio`, `sndio`, `wayland`, `x11` and others) |
 | `sdl_image` | 3.4.4 (2.8.12 for SDL2) | MIT | JPEG, PNG, TIFF, WebP and AVIF by default; AVIF alone brings dav1d, libaom and libyuv |
 | `imgui` | 1.93.0, also `1.93.0-docking` | MIT | ships the official backends in `res/bindings`, `imgui_impl_sdlgpu3` included; `with_sdl3_binding` is off by default, which suits a glue fed from engine events |
-| SDL_shadercross | not on Conan Center | Zlib | to be a git submodule under `external/`, built with the project against the Conan SDL3; it depends on SPIRV-Cross, and on DXC for DXIL |
+| DXC | not on Conan Center | MIT, LLVM | not a package: a pinned release of microsoft/DirectXShaderCompiler, downloaded by CMake while configuring and used at build time only; v1.8.2505.1, as the later Linux builds need glibc 2.38, newer than Ubuntu 22.04 has |
+| SDL_shadercross | not on Conan Center | Zlib | not used; a candidate for MSL, once macOS is built |
 
 Both graphs resolve together with the current requirements, with no version conflicts (zlib and libpng meet assimp's on one version):
 
@@ -226,6 +227,4 @@ ImGui's backends (`imgui_impl_sdlgpu3`) have no handle at all: `Init` and `Shutd
 
 ## Open questions
 
-- **When shadercross runs**: at build time, with the DXIL and MSL variants shipped next to the SPIR-V, or at runtime, only when the device is not Vulkan. Build time keeps shadercross and DXC out of the packages; runtime keeps the build simpler. Either way it comes from the `external/` submodule (see [Dependencies](#dependencies)).
-- **Shader source language**: GLSL or HLSL, compiled to SPIR-V by `glslang` or DXC.
 - **Overlay text** (crosshair labels, wires overlay markers): ImGui's background draw list is enough at first; a renderer text pass only if needed.

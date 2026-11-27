@@ -63,11 +63,12 @@ Each stage ends with something that runs. Stage 3 (Plans) does not depend on the
   - [ ] Window position, size and state, for keeping them between runs
   - [ ] Verify the application framework against it: an empty Inspector window that opens, takes input, closes and reopens where it was left
 - [ ] SDL3 GPU backend in `libs/backends/sdl3-gpu`
-  - [ ] Device, Vulkan first, with the platform's native driver as the fallback; the chosen driver goes to the log
-  - [ ] Shader pipeline: sources compiled to SPIR-V, SDL_shadercross for DXIL and MSL
-    - [ ] Decide the source language (GLSL or HLSL)
-    - [ ] Decide when shadercross runs (build time or runtime)
-    - [ ] Set up SDL_shadercross as submodule under `external/`
+  - [x] Device, Vulkan first, with the platform's native driver as the fallback; the chosen driver goes to the log
+  - [x] Shader pipeline: HLSL sources compiled by DXC into SPIR-V and DXIL at build time, built into the library
+    - [x] Decide the source language: HLSL
+    - [x] Decide when the shaders are compiled: at build time
+    - [x] Get DXC: a pinned release, downloaded while configuring (no recipe on Conan Center)
+    - [ ] MSL for Metal, once macOS is built (SDL_shadercross from the SPIR-V)
   - [ ] UI pass drawing the ImGui draw data through `imgui_impl_sdlgpu3`
 - [ ] UI in `libs/pyxel-ui` (Dear ImGui, independent of SDL)
   - [ ] ImGui context fed from engine events, with ProggyForever as the font

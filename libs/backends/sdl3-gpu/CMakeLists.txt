@@ -1,6 +1,8 @@
 # Copyright (c) 2026 Marcin Zdun
 # This file is licensed under MIT license (see LICENSE for details)
 
+include(shaders)
+
 add_imgui_binding(imgui-sdlgpu3 sdlgpu3 LINK SDL3::SDL3)
 
 set(SRCS
@@ -8,17 +10,52 @@ set(SRCS
     include/pyxel/sdl3/gpu/imgui_pass.hpp
     include/pyxel/sdl3/gpu/renderer.hpp
 
+    src/compiled_shader.hpp
     src/device.cpp
     src/imgui_pass.cpp
     src/renderer.cpp
+    src/scene_uniforms.hpp
 )
 
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${SRCS})
 
 add_library(pyxel-sdl3-gpu ${SRCS})
 
+add_shaders(pyxel-sdl3-gpu
+    HEADER scene_shaders.hpp
+    NAMESPACE pyxel::sdl3::gpu::shaders
+    TYPE_HEADER compiled_shader.hpp
+    SOURCES
+        src/shaders/scene.frag.hlsl
+        src/shaders/scene.vert.hlsl
+    INCLUDES
+        src/shaders/scene.hlsli
+)
+
 target_compile_options(pyxel-sdl3-gpu PRIVATE ${DOLLHOUSE_ADDITIONAL_COMPILE_FLAGS})
 target_link_options(pyxel-sdl3-gpu PUBLIC ${DOLLHOUSE_ADDITIONAL_LINK_FLAGS})
-target_include_directories(pyxel-sdl3-gpu PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_include_directories(pyxel-sdl3-gpu
+    PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
+    PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
 target_link_libraries(pyxel-sdl3-gpu PUBLIC pyxel-sdl3 imgui-sdlgpu3)
 set_target_properties(pyxel-sdl3-gpu PROPERTIES FOLDER libs/backends)
+
+# #################################################################
+# #  TESTING
+# #################################################################
+if(DOLLHOUSE_TESTING)
+    set(TEST_SRCS
+        tests/shaders.test.cpp
+    )
+    source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/tests FILES ${TEST_SRCS})
+
+    add_project_test(pyxel-sdl3-gpu ${TEST_SRCS})
+    target_include_directories(pyxel-sdl3-gpu-test PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+        ${CMAKE_CURRENT_BINARY_DIR}/shaders
+    )
+    target_link_libraries(pyxel-sdl3-gpu-test PUBLIC pyxel-sdl3-gpu GTest::gmock_main)
+
+    add_test(NAME pyxel-sdl3-gpu COMMAND pyxel-sdl3-gpu-test "--gtest_output=xml:${TEST_REPORT_DIR}/pyxel-sdl3-gpu/${TEST_REPORT_FILE}")
+endif()
