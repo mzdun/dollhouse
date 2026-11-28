@@ -102,8 +102,23 @@ namespace pyxel::gfx::interactions {
 	enum class slot_type { floating, factor, boolean, angle, length, offset };  // floating is "float"
 	enum class direction { input, output, variable };
 
-	// double for float and factor
-	using slot_value = std::variant<bool, double, angle, length, offset>;
+	template <typename Tag>
+	struct tagged_double {
+		double value{};
+
+		bool operator==(tagged_double const&) const = default;
+	};
+
+	using floating_t = tagged_double<class FloatingTag>;
+	using factor_t = tagged_double<class FactorTag>;
+
+	// floating_t for float and factor_t for factor; a number given with no
+	// type, as a script gives it, is a floating_t, until retagged()
+	using slot_value = std::variant<bool, floating_t, factor_t, angle, length, offset>;
+
+	// The value, with a number tagged for the type: factor_t for a factor,
+	// floating_t for a float. Any other value is returned as it is.
+	slot_value retagged(slot_value const& value, slot_type type) noexcept;
 
 	struct slot {
 		slot_name name;
@@ -117,7 +132,9 @@ namespace pyxel::gfx::interactions {
 		     slot_type type,
 		     interactions::direction direction,
 		     std::optional<slot_value> default_value = std::nullopt)
-		    : name{std::move(name)}, type{type}, direction{direction}, default_value{std::move(default_value)} {}
+		    : name{std::move(name)}, type{type}, direction{direction}, default_value{std::move(default_value)} {
+			if (this->default_value) this->default_value = retagged(*this->default_value, type);
+		}
 
 		bool operator==(slot const&) const = default;
 	};

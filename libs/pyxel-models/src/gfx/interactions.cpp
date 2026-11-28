@@ -3,6 +3,7 @@
 
 #include <pyxel/gfx/interactions.hpp>
 #include <utility>
+#include <variant>
 
 namespace pyxel::gfx::interactions {
 	state& state::transform(group_name const& group, group_transformation const& change) {
@@ -14,6 +15,16 @@ namespace pyxel::gfx::interactions {
 		auto& list = groups[group];
 		list.insert(list.end(), changes.begin(), changes.end());
 		return *this;
+	}
+
+	slot_value retagged(slot_value const& value, slot_type type) noexcept {
+		auto const* floating = std::get_if<floating_t>(&value);
+		auto const* factor = std::get_if<factor_t>(&value);
+		if (!floating && !factor) return value;
+		auto const number = floating ? floating->value : factor->value;
+		if (type == slot_type::factor) return factor_t{number};
+		if (type == slot_type::floating) return floating_t{number};
+		return value;
 	}
 
 	state& state::set(slot_name const& slot, slot_value const& value) {

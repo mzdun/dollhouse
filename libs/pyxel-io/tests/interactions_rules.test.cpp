@@ -39,7 +39,7 @@ namespace pyxel::io::testing {
 			return {
 			    .name = "window",
 			    .slots = {slot{"open", slot_type::boolean, direction::output},
-			              slot{"level", slot_type::factor, direction::input, 1.0}},
+			              slot{"level", slot_type::factor, direction::input, factor_t{1.0}}},
 			    .states = {state("closed").set("open", false),
 			               state("tilted").transform("tilt-hinge", channel::rotate_x(rad(0.1))),
 			               state("opened")
@@ -145,8 +145,8 @@ namespace pyxel::io::testing {
 		object.slots.push_back(slot{"visible", slot_type::boolean, direction::input});
 		object.slots.push_back(slot{"a/b", slot_type::boolean, direction::input});
 		object.slots.push_back(slot{"tilt", slot_type::angle, direction::input, true});
-		object.slots.push_back(slot{"dim", slot_type::factor, direction::input, 1.5});
-		object.slots.push_back(slot{"speed", slot_type::floating, direction::input, infinity});
+		object.slots.push_back(slot{"dim", slot_type::factor, direction::input, factor_t{1.5}});
+		object.slots.push_back(slot{"speed", slot_type::floating, direction::input, floating_t{infinity}});
 		object.slots.push_back(slot{"at", slot_type::offset, direction::input, gfx::offset{}});
 
 		EXPECT_EQ(reasons(object), (strings{
@@ -215,11 +215,11 @@ namespace pyxel::io::testing {
 		auto object = window();
 		object.states.push_back(state("s")
 		                            .set("nope", true)
-		                            .set("level", 0.5)
+		                            .set("level", floating_t{0.5})
 		                            .set("open", true)
 		                            .set("open", false)
 		                            .transform("hinge", channel::scale_x(2)));
-		object.states.push_back(state("t").set("open", 1.0));
+		object.states.push_back(state("t").set("open", floating_t{1.0}));
 
 		auto actual = reasons(object);
 		std::ranges::sort(actual);

@@ -125,8 +125,10 @@ namespace pyxel::io::interactions {
 					if (value.IsBool()) return decl::slot_value{value.GetBool()};
 					break;
 				case decl::slot_type::floating:
+					if (value.IsNumber()) return decl::slot_value{decl::floating_t{value.GetDouble()}};
+					break;
 				case decl::slot_type::factor:
-					if (value.IsNumber()) return decl::slot_value{value.GetDouble()};
+					if (value.IsNumber()) return decl::slot_value{decl::factor_t{value.GetDouble()}};
 					break;
 				case decl::slot_type::angle:
 					if (value.IsNumber()) return decl::slot_value{gfx::rad(value.GetDouble())};
@@ -145,7 +147,7 @@ namespace pyxel::io::interactions {
 		// leaving the slot to the rules
 		std::optional<decl::slot_value> guessed_value_of(json const& value) {
 			if (value.IsBool()) return decl::slot_value{value.GetBool()};
-			if (value.IsNumber()) return decl::slot_value{value.GetDouble()};
+			if (value.IsNumber()) return decl::slot_value{decl::floating_t{value.GetDouble()}};
 			if (auto const off = offset_of(value)) return decl::slot_value{*off};
 			return std::nullopt;
 		}

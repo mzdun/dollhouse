@@ -128,7 +128,8 @@ namespace pyxel::io::interactions {
 		void value(writer_t& out, decl::slot_value const& item) {
 			std::visit(overloaded{
 			               [&](bool flag) { out.Bool(flag); },
-			               [&](double number) { out.Double(number); },
+			               [&](decl::floating_t number) { out.Double(number.value); },
+			               [&](decl::factor_t number) { out.Double(number.value); },
 			               [&](gfx::angle const& angle) { out.Double(angle.count()); },
 			               [&](gfx::length const& length) { out.Double(length.count()); },
 			               [&](gfx::offset const& off) { offset(out, off); },

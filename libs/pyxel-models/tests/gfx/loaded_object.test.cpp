@@ -109,12 +109,12 @@ namespace pyxel::gfx::interactions::testing {
 
 	TEST(gfx_loaded_object, slot_defaults) {
 		EXPECT_EQ(default_of(slot{"a", slot_type::boolean, direction::output}), slot_value{false});
-		EXPECT_EQ(default_of(slot{"a", slot_type::floating, direction::output}), slot_value{0.0});
-		EXPECT_EQ(default_of(slot{"a", slot_type::factor, direction::output}), slot_value{0.0});
+		EXPECT_EQ(default_of(slot{"a", slot_type::floating, direction::output}), slot_value{floating_t{}});
+		EXPECT_EQ(default_of(slot{"a", slot_type::factor, direction::output}), slot_value{factor_t{}});
 		EXPECT_EQ(default_of(slot{"a", slot_type::angle, direction::output}), slot_value{angle{}});
 		EXPECT_EQ(default_of(slot{"a", slot_type::length, direction::output}), slot_value{length{}});
 		EXPECT_EQ(default_of(slot{"a", slot_type::offset, direction::output}), slot_value{offset{}});
-		EXPECT_EQ(default_of(slot{"a", slot_type::factor, direction::input, 0.5}), slot_value{0.5});
+		EXPECT_EQ(default_of(slot{"a", slot_type::factor, direction::input, factor_t{0.5}}), slot_value{factor_t{0.5}});
 	}
 
 	// ---- the examples ----------------------------------------------------
@@ -225,7 +225,7 @@ namespace pyxel::gfx::interactions::testing {
 		EXPECT_EQ(object.kind, object_kind::light);
 		EXPECT_EQ(object.slots, (std::vector<slot>{
 		                            slot{"enabled", slot_type::boolean, direction::input, true},
-		                            slot{"intensity", slot_type::factor, direction::input, 1.0},
+		                            slot{"intensity", slot_type::factor, direction::input, factor_t{1.0}},
 		                        }));
 		EXPECT_FALSE(object.start);
 		EXPECT_TRUE(object.actions.empty());
@@ -233,7 +233,7 @@ namespace pyxel::gfx::interactions::testing {
 		EXPECT_TRUE(object.groups.empty());
 		EXPECT_TRUE(object.slot_channels.empty());
 		EXPECT_EQ(object.light, (timing{.easing = easing::ease_out, .duration = ms(50)}));
-		EXPECT_EQ(object.storage, (storage{.light = 1.0, .slots = {true, 1.0}}));
+		EXPECT_EQ(object.storage, (storage{.light = 1.0, .slots = {true, factor_t{1.0}}}));
 		EXPECT_TRUE(object.glows.empty());
 
 		EXPECT_EQ(load(light_active_object{.name = "light-bulb", .glows = {"bulb", "shade"}}).glows,
@@ -276,7 +276,7 @@ namespace pyxel::gfx::interactions::testing {
 		                   .transform("front", channel::translate_z(length{0.4}))
 		                   .transform("box", channel::scale(2))
 		                   .set("depth", length{0.4})
-		                   .set("open", 1.0)},
+		                   .set("open", floating_t{1.0})},
 		});
 
 		EXPECT_EQ(object.groups, (std::vector<group_channels>{
@@ -284,18 +284,19 @@ namespace pyxel::gfx::interactions::testing {
 		                             {"box", {group_channel::scale}, {{}}},
 		                             {"tray", {group_channel::translate_z}, {{}}},
 		                         }));
-		// in declared order, the inputs left out
+		// in declared order, the inputs left out; the number set by the
+		// state is a factor, as the slot is
 		EXPECT_EQ(object.slot_channels, (std::vector<slot_channel>{{.slot = 0}, {.slot = 2}}));
 
 		EXPECT_EQ(object.states[0].values, (channel_values{
 		                                       .groups = {{channel::rotate_x(rad(0.1)), channel::translate_z(0_m)},
 		                                                  {channel::scale(1)},
 		                                                  {channel::translate_z(0_m)}},
-		                                       .slots = {0.0, length{0.1}},
+		                                       .slots = {factor_t{0.0}, length{0.1}},
 		                                   }));
-		EXPECT_EQ(object.states[1].values.slots, (std::vector<slot_value>{1.0, length{0.4}}));
+		EXPECT_EQ(object.states[1].values.slots, (std::vector<slot_value>{factor_t{1.0}, length{0.4}}));
 		// every slot, in the starting state
-		EXPECT_EQ(object.storage.slots, (std::vector<slot_value>{0.0, false, length{0.1}}));
+		EXPECT_EQ(object.storage.slots, (std::vector<slot_value>{factor_t{0.0}, false, length{0.1}}));
 		// no actions: no edges, nothing to highlight
 		EXPECT_TRUE(object.states[0].machine.empty());
 		EXPECT_TRUE(object.states[0].highlights.empty());

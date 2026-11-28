@@ -30,6 +30,10 @@ namespace verify {
 			return std::format("{:g}°", snap_to_zero(pyxel::math::degrees{value}.count()));
 		}
 		std::string format(double value) { return std::format("{:g}", snap_to_zero(value)); }
+		template <typename Tag>
+		std::string format(pyxel::gfx::interactions::tagged_double<Tag> value) {
+			return format(value.value);
+		}
 		std::string format(bool value) { return value ? "true"s : "false"s; }
 		std::string format(pyxel::gfx::offset const& value) { return std::format("{}", pyxel::gfx::dyn(value)); }
 	}  // namespace
