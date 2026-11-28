@@ -208,7 +208,7 @@ namespace pyxel::io::testing {
 		    .name = "values",
 		    .slots =
 		        {
-		            slot{"level", slot_type::factor, direction::input, 0.5},
+		            slot{"level", slot_type::factor, direction::input, factor_t{0.5}},
 		            slot{"speed", slot_type::floating, direction::variable},
 		            slot{"tilt", slot_type::angle, direction::output, rad(0.25)},
 		            slot{"depth", slot_type::length, direction::output, length{2}},
@@ -247,7 +247,7 @@ namespace pyxel::io::testing {
 		// a slot named with a "$" gets one more; "*" is the defaults
 		auto const declaration = geo_active_object{
 		    .name = "refs",
-		    .states = {state("on").set("$odd", 1.0)},
+		    .states = {state("on").set("$odd", floating_t{1.0})},
 		    .transitions = transitions{}.for_all("100ms").for_slot("$odd", "1s"),
 		};
 
@@ -317,7 +317,7 @@ namespace pyxel::io::testing {
 		        .slots =
 		            {
 		                slot{"enabled", slot_type::boolean, direction::output},
-		                slot{"level", slot_type::factor, direction::input, 0.5},
+		                slot{"level", slot_type::factor, direction::input, factor_t{0.5}},
 		                slot{"tilt", slot_type::angle, direction::variable, rad(0.25)},
 		                slot{"depth", slot_type::length, direction::output, length{2}},
 		                slot{"at", slot_type::offset, direction::output, offset{length{1}, length{2}, length{3}}},
@@ -328,7 +328,7 @@ namespace pyxel::io::testing {
 		                                              .transform("base", channel::scale(2, 3))
 		                                              .set("enabled", true)
 		                                              .set("tilt", rad(0.5))
-		                                              .set("undeclared", 2.0)},
+		                                              .set("undeclared", floating_t{2.0})},
 		        .actions = {{"Turn on", "switched-off", "switched-on"},
 		                    {"Turn off", {"switched-on", "switched-off"}, "switched-off"}},
 		        .transitions = transitions{}

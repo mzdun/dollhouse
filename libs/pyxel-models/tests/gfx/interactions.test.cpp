@@ -48,8 +48,9 @@ namespace pyxel::gfx::interactions::testing {
 	}
 
 	TEST(gfx_interactions, slot_value_keeps_its_type) {
-		auto const lit = state("lit").set("level", 0.5).set("on", true).set("tilt", deg(5)).set("depth", 2_cm);
-		EXPECT_TRUE(std::holds_alternative<double>(lit.slots.at("level")[0].set));
+		auto const lit =
+		    state("lit").set("level", floating_t{0.5}).set("on", true).set("tilt", deg(5)).set("depth", 2_cm);
+		EXPECT_TRUE(std::holds_alternative<floating_t>(lit.slots.at("level")[0].set));
 		EXPECT_TRUE(std::holds_alternative<bool>(lit.slots.at("on")[0].set));
 		EXPECT_TRUE(std::holds_alternative<angle>(lit.slots.at("tilt")[0].set));
 		EXPECT_TRUE(std::holds_alternative<length>(lit.slots.at("depth")[0].set));
@@ -62,9 +63,15 @@ namespace pyxel::gfx::interactions::testing {
 		EXPECT_EQ(enabled.direction, direction::output);
 		EXPECT_FALSE(enabled.default_value);
 
-		slot const dimmer{"level", slot_type::factor, direction::input, 1.0};
+		slot const dimmer{"level", slot_type::factor, direction::input, factor_t{1.0}};
 		ASSERT_TRUE(dimmer.default_value);
-		EXPECT_EQ(*dimmer.default_value, slot_value{1.0});
+		EXPECT_EQ(*dimmer.default_value, slot_value{factor_t{1.0}});
+
+		// a number given with no type takes the type of the slot
+		slot const speed{"speed", slot_type::factor, direction::input, floating_t{0.5}};
+		EXPECT_EQ(*speed.default_value, slot_value{factor_t{0.5}});
+		slot const height{"height", slot_type::floating, direction::input, factor_t{2.0}};
+		EXPECT_EQ(*height.default_value, slot_value{floating_t{2.0}});
 	}
 
 	TEST(gfx_interactions, action_when_is_a_list) {

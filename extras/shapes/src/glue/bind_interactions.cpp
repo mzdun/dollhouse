@@ -17,6 +17,25 @@
 #include "length.hpp"
 #include "locked.hpp"
 
+// floating_t and factor_t are Python floats both ways; the variant of
+// slot_value is converted by pybind11/stl.h with these
+namespace pybind11::detail {
+	template <typename Tag>
+	struct type_caster<pyxel::gfx::interactions::tagged_double<Tag>> {
+		using tagged = pyxel::gfx::interactions::tagged_double<Tag>;
+		PYBIND11_TYPE_CASTER(tagged, const_name("float"));
+
+		bool load(handle src, bool convert) {
+			make_caster<double> number{};
+			if (!number.load(src, convert)) return false;
+			value.value = cast_op<double>(number);
+			return true;
+		}
+
+		static handle cast(tagged const& src, return_value_policy, handle) { return PyFloat_FromDouble(src.value); }
+	};
+}  // namespace pybind11::detail
+
 namespace shapes::glue {
 	namespace ia = pyxel::gfx::interactions;
 	using pyxel::gfx::angle;
@@ -27,13 +46,14 @@ namespace shapes::glue {
 	namespace {
 		ia::slot_value to_slot_value(py::handle value, std::string_view what) {
 			// a Python bool is also an int, so it goes first; an int goes to
-			// double, as the variant has no integer type (see the `state`
-			// helper structure in docs/model-interactions.md)
+			// a floating_t, as the variant has no integer type (see the
+			// `state` helper structure in docs/model-interactions.md), which
+			// the loader retags for a factor slot
 			if (py::isinstance<py::bool_>(value)) return ia::slot_value{std::in_place_type<bool>, value.cast<bool>()};
 			if (py::isinstance<py::int_>(value) || py::isinstance<py::float_>(value)) {
 				// an int too large for a double raises OverflowError
 				auto const number = py::float_{py::reinterpret_borrow<py::object>(value)}.cast<double>();
-				return ia::slot_value{std::in_place_type<double>, finite(number, what)};
+				return ia::slot_value{ia::floating_t{finite(number, what)}};
 			}
 			if (py::isinstance<angle>(value)) return ia::slot_value{std::in_place_type<angle>, value.cast<angle>()};
 			if (py::isinstance<length>(value)) return ia::slot_value{std::in_place_type<length>, value.cast<length>()};
@@ -110,8 +130,8 @@ namespace shapes::glue {
 				    using T = std::remove_cvref_t<decltype(item)>;
 				    if constexpr (std::same_as<T, bool>) {
 					    return item ? "True" : "False";
-				    } else if constexpr (std::same_as<T, double>) {
-					    return number_repr(item);
+				    } else if constexpr (std::same_as<T, ia::floating_t> || std::same_as<T, ia::factor_t>) {
+					    return number_repr(item.value);
 				    } else {
 					    return unit_repr(item);
 				    }

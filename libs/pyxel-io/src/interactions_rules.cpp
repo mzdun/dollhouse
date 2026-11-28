@@ -83,9 +83,13 @@ namespace pyxel::io::interactions {
 				switch (type) {
 					case decl::slot_type::boolean:
 						return std::holds_alternative<bool>(value);
+					// a number given with no type is a floating_t (see
+					// slot_value), so either tag fits either type
+					// TODO: spec specifically says it's not true
 					case decl::slot_type::floating:
 					case decl::slot_type::factor:
-						return std::holds_alternative<double>(value);
+						return std::holds_alternative<decl::floating_t>(value) ||
+						       std::holds_alternative<decl::factor_t>(value);
 					case decl::slot_type::angle:
 						return std::holds_alternative<gfx::angle>(value);
 					case decl::slot_type::length:
@@ -102,8 +106,8 @@ namespace pyxel::io::interactions {
 					    using T = std::remove_cvref_t<decltype(item)>;
 					    if constexpr (std::is_same_v<T, bool>) {
 						    return true;
-					    } else if constexpr (std::is_same_v<T, double>) {
-						    return std::isfinite(item);
+					    } else if constexpr (std::is_same_v<T, decl::floating_t> || std::is_same_v<T, decl::factor_t>) {
+						    return std::isfinite(item.value);
 					    } else if constexpr (std::is_same_v<T, gfx::offset>) {
 						    return std::isfinite(item.x.count()) && std::isfinite(item.y.count()) &&
 						           std::isfinite(item.z.count());
@@ -118,7 +122,7 @@ namespace pyxel::io::interactions {
 			static bool accepts(decl::slot const& slot, decl::slot_value const& value) {
 				if (!type_matches(value, slot.type) || !finite(value)) return false;
 				if (slot.type != decl::slot_type::factor) return true;
-				auto const factor = std::get<double>(value);
+				auto const factor = std::get<decl::factor_t>(decl::retagged(value, slot.type)).value;
 				return factor >= 0.0 && factor <= 1.0;
 			}
 

@@ -142,7 +142,8 @@ namespace pyxel::gfx::interactions {
 						auto const& slot = result_.slots[channel.slot];
 						auto& value = values.slots.emplace_back(*slot.default_value);
 						auto const it = declared.slots.find(slot.name);
-						if (it != declared.slots.end() && !it->second.empty()) value = it->second.back().set;
+						if (it != declared.slots.end() && !it->second.empty())
+							value = retagged(it->second.back().set, slot.type);
 					}
 				}
 			}
@@ -281,13 +282,14 @@ namespace pyxel::gfx::interactions {
 	}
 
 	slot_value default_of(slot const& declared) noexcept {
-		if (declared.default_value) return *declared.default_value;
+		if (declared.default_value) return retagged(*declared.default_value, declared.type);
 		switch (declared.type) {
 			case slot_type::boolean:
 				return false;
 			case slot_type::floating:
+				return floating_t{};
 			case slot_type::factor:
-				return 0.0;
+				return factor_t{};
 			case slot_type::angle:
 				return angle{};
 			case slot_type::length:
@@ -313,12 +315,12 @@ namespace pyxel::gfx::interactions {
 		loaded_object result{.name = object.name, .kind = object_kind::light, .glows = object.glows};
 		result.slots = {
 		    slot{"enabled", slot_type::boolean, direction::input, true},
-		    slot{"intensity", slot_type::factor, direction::input, 1.0},
+		    slot{"intensity", slot_type::factor, direction::input, factor_t{1.0}},
 		};
 		apply(result.light, items_of(object.light), set_channel);
 
 		result.storage.light = 1.0;
-		result.storage.slots = {true, 1.0};
+		result.storage.slots = {true, factor_t{1.0}};
 		return result;
 	}
 
