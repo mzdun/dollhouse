@@ -44,7 +44,8 @@ cbuffer light_uniforms : register(b1, space3) {
 	float exposure;
 	// linear RGB times the illuminance, in lux, on a surface facing the sun
 	float3 sun_illuminance;
-	float pad0;
+	// the values of pyxel::tone_map; see tone_map.hlsli
+	uint tone_map;
 	// the same, coming from every direction at once
 	float3 ambient_illuminance;
 	float pad1;

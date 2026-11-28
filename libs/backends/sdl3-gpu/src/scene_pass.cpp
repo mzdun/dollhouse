@@ -251,6 +251,7 @@ namespace pyxel::sdl3::gpu {
 		    .towards_sun = current.light.towards_sun,
 		    .exposure = current.light.exposure,
 		    .sun_illuminance = current.light.sun_illuminance,
+		    .tone_map = static_cast<std::uint32_t>(current.light.tone),
 		    .ambient_illuminance = current.light.ambient_illuminance,
 		    .camera_position = current.eye,
 		};

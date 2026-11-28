@@ -38,6 +38,7 @@ add_shaders(pyxel-sdl3-gpu
     INCLUDES
         src/shaders/brdf.hlsli
         src/shaders/scene.hlsli
+        src/shaders/tone_map.hlsli
 )
 
 target_compile_options(pyxel-sdl3-gpu PRIVATE ${DOLLHOUSE_ADDITIONAL_COMPILE_FLAGS})
