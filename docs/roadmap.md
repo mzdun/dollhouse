@@ -51,14 +51,14 @@ Each stage ends with something that runs. Stage 3 (Plans) does not depend on the
 
 ## Stage 1: Inspector as a viewer
 
-- [ ] Inspector app in `extras/inspector`, behind `DOLLHOUSE_WITH_INSPECTOR` (ON by default): a thin(ish) layer of panels and dock layout; the framework it uses stays in `libs/`, for Dollhouse to reuse
+- [x] Inspector app in `extras/inspector`, behind `DOLLHOUSE_WITH_INSPECTOR` (ON by default): a thin(ish) layer of panels and dock layout; the framework it uses stays in `libs/`, for Dollhouse to reuse
 - [ ] Application framework
-  - [ ] Input binding engine (buttons, single-axis wheels, two-axis sticks), designed with controllers in mind
-  - [ ] Mouse and keyboard
+  - [x] Input binding engine (buttons, single-axis wheels, two-axis sticks), designed with controllers in mind
+  - [x] Mouse and keyboard
   - [ ] Keep the window state between runs
-- [ ] Dependencies: `sdl`, `sdl_image` and `imgui` (docking branch) in `conanfile.txt` (see [Dependencies](ui-framework-analysis.md#dependencies))
+- [x] Dependencies: `sdl`, `stb_image` and `imgui` (docking branch) in `conanfile.txt` (see [Dependencies](ui-framework-analysis.md#dependencies))
 - [ ] SDL3 backend in `libs/backends/sdl3`, replacing `libs/backends/glfw`
-  - [ ] Window and the main loop
+  - [x] Window and the main loop
   - [ ] Mouse, keyboard and text events fed to the input binding engine
   - [ ] Window position, size and state, for keeping them between runs
   - [ ] Verify the application framework against it: an empty Inspector window that opens, takes input, closes and reopens where it was left
