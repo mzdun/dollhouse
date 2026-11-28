@@ -45,12 +45,14 @@ namespace inspector {
 	void application::setup() {
 		log_.header = std::format("{} {}", title(), PYXEL_VERSION_STR);
 		if (scene_) scene_->set_lighting(pyxel::lighting_of(sun_));
+		bind_controls();
 		frame_camera();
 	}
 
 	void application::update(pyxel::app::seconds) {
 		if (auto result = loader_.take()) apply(std::move(*result));
-		if (pixel_size() != frame_size_) frame_camera();
+		// the listeners of the axis commands ran before this
+		if (camera_moved_ || pixel_size() != frame_size_) update_camera();
 	}
 
 	void application::draw_ui() {
@@ -71,7 +73,7 @@ namespace inspector {
 		if (!ImGui::BeginMainMenuBar()) return;
 
 		if (ImGui::BeginMenu("File")) {
-			if (ImGui::MenuItem("Reload", nullptr, false, options_.model_path.has_value())) loader_.reload();
+			if (ImGui::MenuItem("Reload", "F5", false, options_.model_path.has_value())) loader_.reload();
 			ImGui::Separator();
 			if (ImGui::MenuItem("Exit")) quit();
 			ImGui::EndMenu();
@@ -98,6 +100,10 @@ namespace inspector {
 				resets_applied_ = next->resets;
 				// TODO: reset the states of the active objects, once there are some
 				frame_camera();
+			} else {
+				// the camera stays where the user left it
+				orbit_.set_subject(model_.bounds());
+				camera_moved_ = true;
 			}
 			return;
 		}
@@ -106,12 +112,63 @@ namespace inspector {
 		error_ = std::move(std::get<failed>(result).message);
 	}
 
+	void application::bind_controls() {
+		auto& keys = input();
+		add_menu_mappings(keys);
+		add_camera_mappings(keys);
+
+		keys.add_listener(cmd::reload, [this] {
+			if (options_.model_path) loader_.reload();
+		});
+
+		// the mouse turns by `turn_per_window` across the height of the
+		// window, the unit of its motion
+		auto const turn = [this](pyxel::input::axis_value value) {
+			auto const height = static_cast<float>(window_size().height);
+			auto const per_unit = height > 0.0f ? speeds_.turn_per_window / height : 0.0f;
+			camera_moved_ = true;
+			return value.held * speeds_.turn_per_second + value.moved * per_unit;
+		};
+		keys.add_listener(cmd::turn_clockwise, [this, turn](auto value) { orbit_.turn(turn(value), 0.0f); });
+		keys.add_listener(cmd::turn_counter_clockwise, [this, turn](auto value) { orbit_.turn(-turn(value), 0.0f); });
+		keys.add_listener(cmd::turn_up, [this, turn](auto value) { orbit_.turn(0.0f, turn(value)); });
+		keys.add_listener(cmd::turn_down, [this, turn](auto value) { orbit_.turn(0.0f, -turn(value)); });
+
+		auto const zoom = [this](pyxel::input::axis_value value) {
+			camera_moved_ = true;
+			return value.held * speeds_.zoom_per_second + value.moved * speeds_.zoom_per_notch;
+		};
+		keys.add_listener(cmd::zoom_in, [this, zoom](auto value) { orbit_.zoom(zoom(value)); });
+		keys.add_listener(cmd::zoom_out, [this, zoom](auto value) { orbit_.zoom(-zoom(value)); });
+
+		// a mouse drag moves the origin as far as the pointer moves on the
+		// screen
+		auto const truck = [this](pyxel::input::axis_value value) {
+			auto const units = orbit_.units_per_meter(static_cast<float>(window_size().height));
+			auto const per_unit = units > 0.0f ? 1.0f / units : 0.0f;
+			camera_moved_ = true;
+			return value.held * speeds_.truck_per_second * orbit_.distance() + value.moved * per_unit;
+		};
+		keys.add_listener(cmd::truck_up, [this, truck](auto value) { orbit_.truck(0.0f, truck(value)); });
+		keys.add_listener(cmd::truck_down, [this, truck](auto value) { orbit_.truck(0.0f, -truck(value)); });
+		keys.add_listener(cmd::truck_left, [this, truck](auto value) { orbit_.truck(-truck(value), 0.0f); });
+		keys.add_listener(cmd::truck_right, [this, truck](auto value) { orbit_.truck(truck(value), 0.0f); });
+	}
+
 	void application::frame_camera() {
+		auto const size = pixel_size();
+		auto const aspect = size.height > 0 ? static_cast<float>(size.width) / static_cast<float>(size.height) : 1.0f;
+		orbit_ = pyxel::orbit::framing(model_.bounds(), aspect);
+		update_camera();
+	}
+
+	void application::update_camera() {
 		frame_size_ = pixel_size();
+		camera_moved_ = false;
 		auto const aspect = frame_size_.height > 0
 		                        ? static_cast<float>(frame_size_.width) / static_cast<float>(frame_size_.height)
 		                        : 1.0f;
-		camera_ = pyxel::camera::framing(model_.bounds(), aspect);
+		camera_ = orbit_.camera();
 		if (scene_) scene_->set_camera(camera_.projection(aspect) * camera_.view());
 	}
 

@@ -82,7 +82,7 @@ Each stage ends with something that runs. Stage 3 (Plans) does not depend on the
   - [ ] Native backends (inotify, `ReadDirectoryChangesW`, FSEvents)
 - [x] Simplest shaders, with diffusion materials
 - [x] Back-face culling and depth test
-- [ ] Orbit camera around the model
+- [x] Orbit camera around the model
 - [ ] Fallback sky box (the only one in Inspector)
 - [ ] Light from the sun, without shadows
 - [ ] Light sources from the model, without shadows

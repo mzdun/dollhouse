@@ -8,11 +8,13 @@
 #include <pyxel/camera.hpp>
 #include <pyxel/gfx/loaded_model.hpp>
 #include <pyxel/io/interactions.hpp>
+#include <pyxel/orbit.hpp>
 #include <pyxel/sun.hpp>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "controls.hpp"
 #include "loader.hpp"
 #include "options.hpp"
 #include "panels/log.hpp"
@@ -49,16 +51,24 @@ namespace inspector {
 	private:
 		void draw_menu();
 		void apply(load_result result);
-		// immovable for now: looks at the whole model, again after every
-		// reset and every new size of the window
+		// the commands of controls.hpp
+		void bind_controls();
+		// the orbit looks at the whole model again; after every reset
 		void frame_camera();
+		// hands the camera over to the scene, after it moves or the window
+		// gets a new size
+		void update_camera();
 		void update_title();
 
 		options options_{};
 		pyxel::gfx::loaded_model model_{};
 		std::vector<pyxel::io::interactions::note> notes_{};
 		std::string error_{};
+		pyxel::orbit orbit_{};
+		orbit_speeds speeds_{default_orbit_speeds()};
+		// what the orbit looks like now
 		pyxel::camera camera_{};
+		bool camera_moved_{false};
 		// fixed in the world, so it lights the model the same way after
 		// every framing of the camera
 		pyxel::sun sun_{};
