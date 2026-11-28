@@ -50,6 +50,7 @@ namespace pyxel::sdl3::gpu {
 	using buffer_ptr = gpu_ptr<SDL_GPUBuffer, SDL_ReleaseGPUBuffer>;
 	using transfer_buffer_ptr = gpu_ptr<SDL_GPUTransferBuffer, SDL_ReleaseGPUTransferBuffer>;
 	using texture_ptr = gpu_ptr<SDL_GPUTexture, SDL_ReleaseGPUTexture>;
+	using sampler_ptr = gpu_ptr<SDL_GPUSampler, SDL_ReleaseGPUSampler>;
 	using shader_ptr = gpu_ptr<SDL_GPUShader, SDL_ReleaseGPUShader>;
 	using graphics_pipeline_ptr = gpu_ptr<SDL_GPUGraphicsPipeline, SDL_ReleaseGPUGraphicsPipeline>;
 }  // namespace pyxel::sdl3::gpu

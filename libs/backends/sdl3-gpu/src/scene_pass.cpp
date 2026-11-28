@@ -1,9 +1,12 @@
 // Copyright (c) 2026 Marcin Zdun
 // This code is licensed under MIT license (see LICENSE for details)
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <iterator>
 #include <optional>
 #include <pyxel/sdl3/gpu/resource.hpp>
 #include <pyxel/sdl3/gpu/scene_pass.hpp>
@@ -22,7 +25,8 @@ namespace pyxel::sdl3::gpu {
 		shader_ptr create_shader(SDL_GPUDevice* device,
 		                         compiled_shader const& shader,
 		                         SDL_GPUShaderStage stage,
-		                         Uint32 uniform_buffers) {
+		                         Uint32 uniform_buffers,
+		                         Uint32 samplers) {
 			auto const code = shader.code_for(SDL_GetGPUShaderFormats(device));
 			if (code.format == SDL_GPU_SHADERFORMAT_INVALID)
 				throw std::runtime_error{"the GPU takes neither SPIR-V nor DXIL shaders"};
@@ -34,6 +38,7 @@ namespace pyxel::sdl3::gpu {
 			info.format = code.format;
 			info.stage = stage;
 			info.num_uniform_buffers = uniform_buffers;
+			info.num_samplers = samplers;
 
 			shader_ptr result{device, SDL_CreateGPUShader(device, &info)};
 			if (!result) throw_error("SDL_CreateGPUShader");
@@ -59,15 +64,17 @@ namespace pyxel::sdl3::gpu {
 			buffer.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
 
 			// the locations of vertex_input in scene.hlsli
-			SDL_GPUVertexAttribute attributes[2]{};
-			attributes[0].location = 0;
-			attributes[0].buffer_slot = 0;
-			attributes[0].format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3;
-			attributes[0].offset = offsetof(scene::vertex, position);
-			attributes[1].location = 1;
-			attributes[1].buffer_slot = 0;
-			attributes[1].format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3;
-			attributes[1].offset = offsetof(scene::vertex, normal);
+			SDL_GPUVertexAttribute attributes[4]{};
+			auto const attribute = [&attributes](Uint32 location, SDL_GPUVertexElementFormat format, Uint32 offset) {
+				attributes[location].location = location;
+				attributes[location].buffer_slot = 0;
+				attributes[location].format = format;
+				attributes[location].offset = offset;
+			};
+			attribute(0, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, offsetof(scene::vertex, position));
+			attribute(1, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, offsetof(scene::vertex, normal));
+			attribute(2, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, offsetof(scene::vertex, uv0));
+			attribute(3, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, offsetof(scene::vertex, uv1));
 
 			auto const transparent = mode == blending::transparent;
 
@@ -93,7 +100,7 @@ namespace pyxel::sdl3::gpu {
 			info.vertex_input_state.vertex_buffer_descriptions = &buffer;
 			info.vertex_input_state.num_vertex_buffers = 1;
 			info.vertex_input_state.vertex_attributes = attributes;
-			info.vertex_input_state.num_vertex_attributes = 2;
+			info.vertex_input_state.num_vertex_attributes = static_cast<Uint32>(std::size(attributes));
 			info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
 			info.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
 			info.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_BACK;
@@ -120,8 +127,9 @@ namespace pyxel::sdl3::gpu {
 		pipelines create_pipelines(renderer const& target) {
 			auto* const device = target.device();
 			// slots: draw_uniforms; material_uniforms and light_uniforms
-			auto const vertex = create_shader(device, shaders::scene_vert, SDL_GPU_SHADERSTAGE_VERTEX, 1);
-			auto const fragment = create_shader(device, shaders::scene_frag, SDL_GPU_SHADERSTAGE_FRAGMENT, 2);
+			auto const vertex = create_shader(device, shaders::scene_vert, SDL_GPU_SHADERSTAGE_VERTEX, 1, 0);
+			auto const fragment =
+			    create_shader(device, shaders::scene_frag, SDL_GPU_SHADERSTAGE_FRAGMENT, 2, scene::fragment_samplers);
 			// the pipelines keep what they need; the shaders go
 			return {
 			    .opaque = create_pipeline(target, vertex.get(), fragment.get(), blending::opaque),
@@ -143,6 +151,153 @@ namespace pyxel::sdl3::gpu {
 			// pack() made sure it fits
 			return static_cast<Uint32>(items.size() * sizeof(Item));
 		}
+
+		using gfx::loaded_model;
+
+		bool has_pixels(loaded_model::image const& image) noexcept {
+			return image.width > 0 && image.height > 0 &&
+			       image.pixels.size() == static_cast<size_t>(image.width) * image.height * 4;
+		}
+
+		// down to a single pixel
+		Uint32 mip_levels(unsigned width, unsigned height) noexcept {
+			Uint32 levels = 1;
+			for (auto size = std::max(width, height); size > 1; size /= 2)
+				++levels;
+			return levels;
+		}
+
+		// What the color channels of an image are: the GPU decodes the sRGB
+		// ones on reading.
+		enum class color_space { srgb, linear };
+
+		// A texture with mipmaps is a color target, too, as SDL draws them
+		// from the image.
+		texture_ptr create_texture(SDL_GPUDevice* device, loaded_model::image const& image, color_space space) {
+			SDL_GPUTextureCreateInfo info{};
+			info.type = SDL_GPU_TEXTURETYPE_2D;
+			info.format = space == color_space::srgb ? SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB
+			                                         : SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+			info.width = image.width;
+			info.height = image.height;
+			info.layer_count_or_depth = 1;
+			info.num_levels = mip_levels(image.width, image.height);
+			info.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+			if (info.num_levels > 1) info.usage |= SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
+
+			texture_ptr result{device, SDL_CreateGPUTexture(device, &info)};
+			if (!result) throw_error("SDL_CreateGPUTexture");
+			return result;
+		}
+
+		// where each image starts in the transfer buffer; D3D12 copies
+		// textures from offsets of 512 bytes
+		inline constexpr Uint64 texture_alignment = 512;
+
+		// One texture per image in the color space, with its mipmaps; an
+		// empty one for an image no texture reads in it (`wanted`, a flag
+		// per image), and for an image with no pixels, or with fewer than its
+		// size says.
+		std::vector<texture_ptr> upload_images(SDL_GPUDevice* device,
+		                                       SDL_GPUCommandBuffer* commands,
+		                                       std::span<loaded_model::image const> images,
+		                                       std::span<std::uint8_t const> wanted,
+		                                       color_space space) {
+			std::vector<texture_ptr> result{};
+			result.reserve(images.size());
+			std::vector<Uint32> offsets{};
+			offsets.reserve(images.size());
+			Uint64 size{};
+			for (size_t index = 0; index < images.size(); ++index) {
+				auto const& image = images[index];
+				size = (size + texture_alignment - 1) / texture_alignment * texture_alignment;
+				offsets.push_back(static_cast<Uint32>(size));
+				if (index >= wanted.size() || !wanted[index] || !has_pixels(image)) {
+					result.emplace_back();
+					continue;
+				}
+				size += image.pixels.size();
+				if (size > UINT32_MAX) throw std::length_error{"the images are too big for the scene pass"};
+				result.push_back(create_texture(device, image, space));
+			}
+			if (size == 0) return result;
+
+			SDL_GPUTransferBufferCreateInfo transfer_info{};
+			transfer_info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+			transfer_info.size = static_cast<Uint32>(size);
+			// released once the copy below is done
+			transfer_buffer_ptr transfer{device, SDL_CreateGPUTransferBuffer(device, &transfer_info)};
+			if (!transfer) throw_error("SDL_CreateGPUTransferBuffer");
+
+			auto* const mapped = static_cast<std::byte*>(SDL_MapGPUTransferBuffer(device, transfer.get(), false));
+			if (!mapped) throw_error("SDL_MapGPUTransferBuffer");
+			for (size_t index = 0; index < images.size(); ++index) {
+				if (!result[index]) continue;
+				auto const& pixels = images[index].pixels;
+				std::memcpy(mapped + offsets[index], pixels.data(), pixels.size());
+			}
+			SDL_UnmapGPUTransferBuffer(device, transfer.get());
+
+			SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(commands);
+			if (!copy) throw_error("SDL_BeginGPUCopyPass");
+			for (size_t index = 0; index < images.size(); ++index) {
+				if (!result[index]) continue;
+				SDL_GPUTextureTransferInfo source{};
+				source.transfer_buffer = transfer.get();
+				source.offset = offsets[index];
+				source.pixels_per_row = images[index].width;
+				source.rows_per_layer = images[index].height;
+				SDL_GPUTextureRegion destination{};
+				destination.texture = result[index].get();
+				destination.w = images[index].width;
+				destination.h = images[index].height;
+				destination.d = 1;
+				SDL_UploadToGPUTexture(copy, &source, &destination, false);
+			}
+			SDL_EndGPUCopyPass(copy);
+
+			// outside of any pass, after the copy
+			for (size_t index = 0; index < images.size(); ++index) {
+				if (result[index] && mip_levels(images[index].width, images[index].height) > 1)
+					SDL_GenerateMipmapsForGPUTexture(commands, result[index].get());
+			}
+			return result;
+		}
+
+		SDL_GPUFilter to_filter(loaded_model::filter filter) noexcept {
+			return filter == loaded_model::filter::nearest ? SDL_GPU_FILTER_NEAREST : SDL_GPU_FILTER_LINEAR;
+		}
+
+		SDL_GPUSamplerAddressMode to_address_mode(loaded_model::wrap wrap) noexcept {
+			switch (wrap) {
+				case loaded_model::wrap::clamp_to_edge:
+					return SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+				case loaded_model::wrap::mirrored_repeat:
+					return SDL_GPU_SAMPLERADDRESSMODE_MIRRORED_REPEAT;
+				default:
+					break;
+			}
+			return SDL_GPU_SAMPLERADDRESSMODE_REPEAT;
+		}
+
+		sampler_ptr create_sampler(SDL_GPUDevice* device, loaded_model::sampler const& settings) {
+			SDL_GPUSamplerCreateInfo info{};
+			info.min_filter = to_filter(settings.min);
+			info.mag_filter = to_filter(settings.mag);
+			info.mipmap_mode = settings.mip == loaded_model::filter::nearest ? SDL_GPU_SAMPLERMIPMAPMODE_NEAREST
+			                                                                 : SDL_GPU_SAMPLERMIPMAPMODE_LINEAR;
+			info.address_mode_u = to_address_mode(settings.wrap_u);
+			info.address_mode_v = to_address_mode(settings.wrap_v);
+			info.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_REPEAT;
+			// with no mipmaps, the image itself only; with them, every one
+			// down to the last (VK_LOD_CLAMP_NONE of Vulkan)
+			info.min_lod = 0.0f;
+			info.max_lod = settings.mip ? 1000.0f : 0.0f;
+
+			sampler_ptr result{device, SDL_CreateGPUSampler(device, &info)};
+			if (!result) throw_error("SDL_CreateGPUSampler");
+			return result;
+		}
 	}  // namespace
 
 	struct scene_pass::state {
@@ -151,6 +306,17 @@ namespace pyxel::sdl3::gpu {
 		buffer_ptr vertices{};
 		buffer_ptr indices{};
 		std::vector<mesh_range> meshes{};
+		// one per packed_model::images, in sRGB for the color textures and
+		// linear for the others; empty for the images no texture reads so,
+		// and for the ones which have no pixels
+		std::vector<texture_ptr> srgb_images{};
+		std::vector<texture_ptr> linear_images{};
+		// what a mesh with no texture reads; uploaded with the first model
+		texture_ptr white{};
+		// one for each sampling the textures have had, created as they come
+		std::vector<std::pair<loaded_model::sampler, sampler_ptr>> samplers{};
+		// one per mesh, in the order of scene::sampler_slot
+		std::vector<std::array<SDL_GPUTextureSamplerBinding, scene::fragment_samplers>> bindings{};
 		// the model set since the last frame, not uploaded yet
 		std::optional<packed_model> pending{};
 		std::vector<draw_item> draws{};
@@ -159,6 +325,11 @@ namespace pyxel::sdl3::gpu {
 		lighting light{};
 
 		void upload(SDL_GPUCommandBuffer* commands, packed_model const& model);
+		void upload_textures(SDL_GPUCommandBuffer* commands, packed_model const& model);
+		SDL_GPUSampler* sampler_for(loaded_model::sampler const& settings);
+		// the texture of the mesh in the images uploaded, or white
+		SDL_GPUTextureSamplerBinding binding_of(std::optional<loaded_model::texture> const& texture,
+		                                        std::vector<texture_ptr> const& images);
 		// the draws of `items`, which order_draws() checked, with one
 		// of the pipelines
 		void draw(SDL_GPUCommandBuffer* commands,
@@ -194,9 +365,13 @@ namespace pyxel::sdl3::gpu {
 	}
 
 	void scene_pass::state::upload(SDL_GPUCommandBuffer* commands, packed_model const& model) {
-		// the old buffers are released once the GPU is done with them
+		// the old buffers and textures are released once the GPU is done
+		// with them
 		vertices.reset();
 		indices.reset();
+		srgb_images.clear();
+		linear_images.clear();
+		bindings.clear();
 		meshes = model.meshes;
 		if (model.vertices.empty() || model.indices.empty()) return;
 
@@ -239,6 +414,54 @@ namespace pyxel::sdl3::gpu {
 
 		vertices = std::move(next_vertices);
 		indices = std::move(next_indices);
+
+		upload_textures(commands, model);
+	}
+
+	void scene_pass::state::upload_textures(SDL_GPUCommandBuffer* commands, packed_model const& model) {
+		if (!white) {
+			// white in sRGB is white in linear, too
+			loaded_model::image const pixel{.width = 1, .height = 1, .pixels = {255, 255, 255, 255}};
+			std::uint8_t const wanted[] = {1};
+			white = std::move(upload_images(device, commands, {&pixel, 1}, wanted, color_space::srgb).front());
+		}
+
+		// an image used both ways is uploaded twice; a vector<bool> has no
+		// span to give, so the flags are bytes
+		std::vector<std::uint8_t> srgb(model.images.size()), linear(model.images.size());
+		auto const mark = [](std::vector<std::uint8_t>& flags, std::optional<loaded_model::texture> const& texture) {
+			if (texture && texture->image < flags.size()) flags[texture->image] = 1;
+		};
+		for (auto const& mesh : meshes) {
+			mark(srgb, mesh.base_color_texture);
+			mark(linear, mesh.metallic_roughness_texture);
+			mark(linear, mesh.occlusion_texture);
+		}
+		srgb_images = upload_images(device, commands, model.images, srgb, color_space::srgb);
+		linear_images = upload_images(device, commands, model.images, linear, color_space::linear);
+
+		bindings.reserve(meshes.size());
+		for (auto const& mesh : meshes) {
+			bindings.push_back({
+			    binding_of(mesh.base_color_texture, srgb_images),
+			    binding_of(mesh.metallic_roughness_texture, linear_images),
+			    binding_of(mesh.occlusion_texture, linear_images),
+			});
+		}
+	}
+
+	SDL_GPUTextureSamplerBinding scene_pass::state::binding_of(std::optional<loaded_model::texture> const& texture,
+	                                                           std::vector<texture_ptr> const& images) {
+		if (texture && texture->image < images.size() && images[texture->image])
+			return {.texture = images[texture->image].get(), .sampler = sampler_for(texture->sampling)};
+		return {.texture = white.get(), .sampler = sampler_for({})};
+	}
+
+	SDL_GPUSampler* scene_pass::state::sampler_for(loaded_model::sampler const& settings) {
+		for (auto const& [known, sampler] : samplers) {
+			if (known == settings) return sampler.get();
+		}
+		return samplers.emplace_back(settings, create_sampler(device, settings)).second.get();
 	}
 
 	void scene_pass::record(SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* target) {
@@ -294,8 +517,15 @@ namespace pyxel::sdl3::gpu {
 			    .base_color = mesh.base_color,
 			    .metallic = mesh.metallic,
 			    .roughness = mesh.roughness,
+			    .alpha_cutoff = mesh.alpha == gfx::loaded_model::alpha_mode::mask ? mesh.alpha_cutoff : 0.0f,
+			    .occlusion_strength = mesh.occlusion_texture ? mesh.occlusion_strength : 0.0f,
+			    .base_color_coords = coords_of(mesh.base_color_texture),
+			    .metallic_roughness_coords = coords_of(mesh.metallic_roughness_texture),
+			    .occlusion_coords = coords_of(mesh.occlusion_texture),
 			};
 			SDL_PushGPUFragmentUniformData(commands, scene::material_slot, &material, sizeof(material));
+			auto const& textures = bindings[draw.mesh];
+			SDL_BindGPUFragmentSamplers(target, 0, textures.data(), static_cast<Uint32>(textures.size()));
 
 			SDL_DrawGPUIndexedPrimitives(target, mesh.index_count, 1, mesh.first_index, mesh.vertex_offset, 0);
 		}

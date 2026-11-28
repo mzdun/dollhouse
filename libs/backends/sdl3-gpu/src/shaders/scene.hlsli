@@ -26,6 +26,14 @@ cbuffer draw_uniforms : register(b0, space1) {
 	float4x4 world_from_model;
 };
 
+// Where a texture is read: its KHR_texture_transform, as the rows of a 2x3
+// matrix, u' = dot(u_row.xyz, (u, v, 1)) and v' with v_row, of the set of
+// texture coordinates in u_row.w (0 or 1); v_row.w is not used.
+struct texture_coords {
+	float4 u_row;
+	float4 v_row;
+};
+
 // fragment slot 0, pushed for every draw
 cbuffer material_uniforms : register(b0, space3) {
 	// linear RGB, with the opacity as alpha
@@ -33,8 +41,34 @@ cbuffer material_uniforms : register(b0, space3) {
 	// metallic/roughness, as in glTF 2
 	float metallic;
 	float roughness;
-	float2 pad_material;
+	// a pixel with its alpha under it is discarded: the cutoff of a mask, 0
+	// for the other modes, which discards nothing
+	float alpha_cutoff;
+	// how much of the occlusion there is: 0 is none, 1 all of it
+	float occlusion_strength;
+	texture_coords base_color_coords;
+	texture_coords metallic_roughness_coords;
+	texture_coords occlusion_coords;
 };
+
+// The fragment samplers, in the order of scene::sampler_slot; white for a
+// material with no texture. SDL GPU keeps them in space2, as combined image
+// samplers in SPIR-V: a texture and its sampler share a binding. DXIL has no
+// such attribute, and warns about it.
+#ifdef __spirv__
+#define COMBINED_IMAGE_SAMPLER [[vk::combinedImageSampler]]
+#else
+#define COMBINED_IMAGE_SAMPLER
+#endif
+// sRGB, decoded by the GPU on reading
+COMBINED_IMAGE_SAMPLER Texture2D<float4> base_color_map : register(t0, space2);
+COMBINED_IMAGE_SAMPLER SamplerState base_color_sampler : register(s0, space2);
+// linear: the roughness in green, the metallic in blue
+COMBINED_IMAGE_SAMPLER Texture2D<float4> metallic_roughness_map : register(t1, space2);
+COMBINED_IMAGE_SAMPLER SamplerState metallic_roughness_sampler : register(s1, space2);
+// linear: the share of the ambient light reaching the surface, in red
+COMBINED_IMAGE_SAMPLER Texture2D<float4> occlusion_map : register(t2, space2);
+COMBINED_IMAGE_SAMPLER SamplerState occlusion_sampler : register(s2, space2);
 
 // fragment slot 1, pushed once a frame
 cbuffer light_uniforms : register(b1, space3) {
@@ -57,12 +91,17 @@ cbuffer light_uniforms : register(b1, space3) {
 struct vertex_input {
 	float3 position : TEXCOORD0;  // in the space of the model, in meters
 	float3 normal : TEXCOORD1;
+	// (0, 0) is the top left corner of an image
+	float2 uv0 : TEXCOORD2;
+	float2 uv1 : TEXCOORD3;
 };
 
 struct fragment_input {
 	float4 position : SV_Position;
 	float3 normal : TEXCOORD0;  // in the world, not normalized
 	float3 world_position : TEXCOORD1;
+	float2 uv0 : TEXCOORD2;
+	float2 uv1 : TEXCOORD3;
 };
 
 #endif  // SCENE_HLSLI

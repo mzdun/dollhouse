@@ -12,6 +12,8 @@ set(SRCS
     src/glb.hpp
     src/gltf2.cpp
     src/gltf2.hpp
+    src/images.cpp
+    src/images.hpp
     src/import.cpp
     src/interactions.cpp
     src/interactions_json.hpp
@@ -37,7 +39,7 @@ target_include_directories(pyxel-io
 # the public headers use pyxel-models types; Assimp and RapidJSON stay inside
 target_link_libraries(pyxel-io
     PUBLIC pyxel-models
-    PRIVATE assimp::assimp rapidjson
+    PRIVATE assimp::assimp rapidjson stb::stb
 )
 set_target_properties(pyxel-io PROPERTIES
     VERSION ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
@@ -63,7 +65,7 @@ if(DOLLHOUSE_TESTING)
     add_project_test(pyxel-io ${TEST_SRCS})
     # the importer is private to the library, as is Assimp
     target_include_directories(pyxel-io-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-    target_link_libraries(pyxel-io-test PUBLIC pyxel-io assimp::assimp rapidjson GTest::gmock_main)
+    target_link_libraries(pyxel-io-test PUBLIC pyxel-io assimp::assimp rapidjson stb::stb GTest::gmock_main)
 
     add_test(NAME pyxel-io COMMAND pyxel-io-test "--gtest_output=xml:${TEST_REPORT_DIR}/pyxel-io/${TEST_REPORT_FILE}")
 endif()

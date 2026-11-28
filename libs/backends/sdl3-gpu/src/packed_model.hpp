@@ -4,6 +4,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <pyxel/gfx/loaded_model.hpp>
 #include <pyxel/math/glm.hpp>
 #include <vector>
@@ -22,12 +23,24 @@ namespace pyxel::sdl3::gpu {
 		// metallic/roughness, as in glTF 2
 		float metallic{};
 		float roughness{1.0f};
+		// multiplied by base_color; its image is in packed_model::images,
+		// and an empty one reads as white
+		std::optional<gfx::loaded_model::texture> base_color_texture{};
 		// the middle of the box around the vertices, in the space of the
 		// model; where the semi-transparent meshes are sorted by
 		glm::vec3 center{};
 
+		gfx::loaded_model::alpha_mode alpha{gfx::loaded_model::alpha_mode::opaque};
+		// for the mask: an alpha under it is cut away
+		float alpha_cutoff{0.5f};
+		// linear, as loaded_model::material has them; an empty one reads
+		// as white
+		std::optional<gfx::loaded_model::texture> metallic_roughness_texture{};
+		std::optional<gfx::loaded_model::texture> occlusion_texture{};
+		float occlusion_strength{1.0f};
+
 		// drawn after the opaque meshes, blended over them
-		bool transparent() const noexcept { return base_color.a < 1.0f; }
+		bool transparent() const noexcept { return alpha == gfx::loaded_model::alpha_mode::blend; }
 
 		bool operator==(mesh_range const&) const = default;
 	};
@@ -40,9 +53,17 @@ namespace pyxel::sdl3::gpu {
 		std::vector<std::uint32_t> indices{};
 		// one per loaded_model::meshes
 		std::vector<mesh_range> meshes{};
+		// loaded_model::images, which the textures of the meshes point into
+		std::vector<gfx::loaded_model::image> images{};
 	};
 
+	// Where the texture is read, as the material uniforms take it; with no
+	// texture, the first set of texture coordinates, as it is.
+	scene::texture_coords coords_of(std::optional<gfx::loaded_model::texture> const& texture) noexcept;
+
 	// Packs the meshes of the model. A vertex with no normal gets a zero one,
+	// a vertex with no texture coordinates in a set gets (0, 0) in it, a
+	// texture of an image the model does not have is left out,
 	// a triangle pointing at a vertex the mesh does not have is left out,
 	// and so is an unfinished triangle at the end; a mesh with no material in
 	// the model is white, rough and not metallic. Throws std::length_error for a model too big for

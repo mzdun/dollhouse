@@ -3,7 +3,9 @@
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
+#include <array>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -23,6 +25,12 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+// PNGs for the texture tests; static, so it cannot clash with any other copy
+#define STBI_WRITE_NO_STDIO
+#define STB_IMAGE_WRITE_STATIC
+#define STB_IMAGE_WRITE_IMPLEMENTATION
+#include <stb_image_write.h>
 
 namespace pyxel::io {
 	// for the messages of failed expectations
@@ -155,15 +163,21 @@ namespace pyxel::io::testing {
 		export_scene("window", out, materials, GetParam(), path);
 		auto const model = import_model(path).model;
 
-		auto const alpha = [&](std::string_view node) -> float {
+		auto const material = [&](std::string_view node) -> gfx::loaded_model::material const* {
 			auto const index = model.find_node(node);
-			if (!index || model.nodes[*index].meshes.empty()) return -1.0f;
+			if (!index || model.nodes[*index].meshes.empty()) return nullptr;
 			auto const& mesh = model.meshes[model.nodes[*index].meshes[0]];
-			if (mesh.material >= model.materials.size()) return -1.0f;
-			return model.materials[mesh.material].base_color.a;
+			if (mesh.material >= model.materials.size()) return nullptr;
+			return &model.materials[mesh.material];
 		};
-		EXPECT_NEAR(alpha("pane"), 0.4f, 1e-6);
-		EXPECT_EQ(alpha("frame"), 1.0f);
+		auto const* pane = material("pane");
+		auto const* frame = material("frame");
+		ASSERT_NE(pane, nullptr);
+		ASSERT_NE(frame, nullptr);
+		EXPECT_NEAR(pane->base_color.a, 0.4f, 1e-6);
+		EXPECT_EQ(pane->alpha, gfx::loaded_model::alpha_mode::blend);
+		EXPECT_EQ(frame->base_color.a, 1.0f);
+		EXPECT_EQ(frame->alpha, gfx::loaded_model::alpha_mode::opaque);
 	}
 
 	TEST_P(import_model_test, objects_find_their_nodes_and_lights) {
@@ -317,9 +331,178 @@ namespace pyxel::io::testing {
 		                                    {.path = expected, .exists = false}}));
 
 		std::ofstream{texture} << "not really a PNG";
-		EXPECT_EQ(import_model(path).sources,
+		auto const imported = import_model(path);
+		EXPECT_EQ(imported.sources,
 		          (std::vector<source_file>{{.path = model, .exists = true, .stats = stats_of(model)},
 		                                    {.path = expected, .exists = true, .stats = stats_of(expected)}}));
+		// neither image decodes, so the materials keep their colors only
+		EXPECT_TRUE(imported.model.images.empty());
+		// the glTF 2 importer adds a default material after the ones of the file
+		ASSERT_GE(imported.model.materials.size(), 2u);
+		EXPECT_EQ(imported.model.materials[0].base_color_texture, std::nullopt);
+		EXPECT_EQ(imported.model.materials[1].base_color_texture, std::nullopt);
+	}
+
+	namespace {
+		// a 2 x 2 image: red, green / blue, half-transparent white
+		std::vector<unsigned char> const checker_pixels{
+		    255, 0, 0,   255, 0,   255, 0,   255,  //
+		    0,   0, 255, 255, 255, 255, 255, 128,
+		};
+
+		std::string checker_png() {
+			std::string result{};
+			stbi_write_png_to_func(
+			    [](void* context, void* data, int size) {
+				    static_cast<std::string*>(context)->append(static_cast<char const*>(data),
+				                                               static_cast<size_t>(size));
+			    },
+			    &result, 2, 2, 4, checker_pixels.data(), 2 * 4);
+			return result;
+		}
+
+		std::string base64(std::string_view bytes) {
+			static constexpr std::string_view digits{
+			    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"};
+			std::string result{};
+			for (size_t index = 0; index < bytes.size(); index += 3) {
+				std::uint32_t chunk = static_cast<std::uint8_t>(bytes[index]) << 16;
+				if (index + 1 < bytes.size()) chunk |= static_cast<std::uint8_t>(bytes[index + 1]) << 8;
+				if (index + 2 < bytes.size()) chunk |= static_cast<std::uint8_t>(bytes[index + 2]);
+				result.push_back(digits[chunk >> 18 & 63]);
+				result.push_back(digits[chunk >> 12 & 63]);
+				result.push_back(index + 1 < bytes.size() ? digits[chunk >> 6 & 63] : '=');
+				result.push_back(index + 2 < bytes.size() ? digits[chunk & 63] : '=');
+			}
+			return result;
+		}
+
+		// One triangle for each of two materials, with the same texture
+		// coordinates in both sets, and the buffer in a data URI. The first
+		// material reads `image_uri` through a sampler, the second reads it
+		// from the second set, with no sampler, and has the image as its
+		// metallic-roughness map and, from the second set, as its occlusion map,
+		// at half the strength. `transform` goes, as the
+		// KHR_texture_transform of the first texture, into its extensions.
+		std::string textured_gltf(std::string_view image_uri, std::string_view transform = {}) {
+			auto const extensions = transform.empty()
+			                            ? std::string{}
+			                            : std::format(R"(, "extensions": {{"KHR_texture_transform": {}}})", transform);
+			std::array<float, 15> const vertices{
+			    0, 0, 0, 1,     0, 0, 0, 1, 0,  // POSITION
+			    0, 0, 1, 0.25f, 0, 1,           // TEXCOORD_0 and _1
+			};
+			std::string const buffer{reinterpret_cast<char const*>(vertices.data()), sizeof(vertices)};
+			return std::format(
+			    R"({{"asset": {{"version": "2.0"}}, "scene": 0, "scenes": [{{"nodes": [0]}}],
+			    "nodes": [{{"name": "tile", "mesh": 0}}],
+			    "meshes": [{{"primitives": [
+			      {{"attributes": {{"POSITION": 0, "TEXCOORD_0": 1, "TEXCOORD_1": 1}}, "material": 0}},
+			      {{"attributes": {{"POSITION": 0, "TEXCOORD_0": 1, "TEXCOORD_1": 1}}, "material": 1}}]}}],
+			    "accessors": [
+			      {{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3",
+			        "min": [0, 0, 0], "max": [1, 1, 0]}},
+			      {{"bufferView": 1, "componentType": 5126, "count": 3, "type": "VEC2"}}],
+			    "bufferViews": [{{"buffer": 0, "byteLength": 36}},
+			                    {{"buffer": 0, "byteOffset": 36, "byteLength": 24}}],
+			    "buffers": [{{"byteLength": 60, "uri": "data:application/octet-stream;base64,{}"}}],
+			    "extensionsUsed": ["KHR_texture_transform"],
+			    "materials": [{{"pbrMetallicRoughness": {{"baseColorTexture": {{"index": 0{}}}}}}},
+			                  {{"pbrMetallicRoughness": {{"baseColorTexture": {{"index": 1, "texCoord": 1}},
+			                                             "metallicRoughnessTexture": {{"index": 1}}}},
+			                   "occlusionTexture": {{"index": 1, "texCoord": 1, "strength": 0.5}}}}],
+			    "samplers": [{{"magFilter": 9728, "minFilter": 9985, "wrapS": 33071, "wrapT": 33648}}],
+			    "textures": [{{"source": 0, "sampler": 0}}, {{"source": 0}}],
+			    "images": [{{"uri": "{}"}}]}})",
+			    base64(buffer), extensions, image_uri);
+		}
+
+		void expect_checker_model(gfx::loaded_model const& model) {
+			using gfx::loaded_model;
+
+			// one image, however many textures use it
+			ASSERT_EQ(model.images.size(), 1u);
+			EXPECT_EQ(model.images[0].width, 2u);
+			EXPECT_EQ(model.images[0].height, 2u);
+			EXPECT_EQ(model.images[0].pixels,
+			          (std::vector<std::uint8_t>{checker_pixels.begin(), checker_pixels.end()}));
+
+			ASSERT_GE(model.materials.size(), 2u);  // and the default one
+			EXPECT_EQ(model.materials[0].base_color_texture,
+			          (loaded_model::texture{.image = 0,
+			                                 .uv_set = 0,
+			                                 .sampling = {
+			                                     .wrap_u = loaded_model::wrap::clamp_to_edge,
+			                                     .wrap_v = loaded_model::wrap::mirrored_repeat,
+			                                     .mag = loaded_model::filter::nearest,
+			                                     .min = loaded_model::filter::linear,
+			                                     .mip = loaded_model::filter::nearest,
+			                                 }}));
+			// with no sampler, the texture repeats, with the trilinear filtering
+			EXPECT_EQ(model.materials[1].base_color_texture, (loaded_model::texture{.image = 0, .uv_set = 1}));
+			// the other maps of the material, with the same image
+			EXPECT_EQ(model.materials[1].metallic_roughness_texture, (loaded_model::texture{.image = 0}));
+			EXPECT_EQ(model.materials[1].occlusion_texture, (loaded_model::texture{.image = 0, .uv_set = 1}));
+			EXPECT_EQ(model.materials[1].occlusion_strength, 0.5f);
+			EXPECT_EQ(model.materials[0].metallic_roughness_texture, std::nullopt);
+			EXPECT_EQ(model.materials[0].occlusion_texture, std::nullopt);
+			EXPECT_EQ(model.materials[0].occlusion_strength, 1.0f);
+
+			// as the file has them: Assimp turns V upside down, and the
+			// importer turns it back
+			ASSERT_EQ(model.meshes.size(), 2u);
+			std::vector<glm::vec2> const uvs{{0, 0}, {1, 0.25f}, {0, 1}};
+			EXPECT_EQ(model.meshes[0].uvs[0], uvs);
+			EXPECT_EQ(model.meshes[0].uvs[1], uvs);
+		}
+	}  // namespace
+
+	TEST(import_model, base_color_texture_from_a_file) {
+		auto const image = temp_file("checker.png");
+		std::ofstream{image, std::ios::binary} << checker_png();
+		auto const path = temp_file("checker.gltf");
+		std::ofstream{path} << textured_gltf(as_str(image.filename().u8string()));
+		expect_checker_model(import_model(path).model);
+	}
+
+	TEST(import_model, texture_transform_as_the_file_has_it) {
+		auto const image = temp_file("checker.png");
+		std::ofstream{image, std::ios::binary} << checker_png();
+		auto const uri = as_str(image.filename().u8string());
+
+		struct transformed {
+			std::string_view json;
+			gfx::loaded_model::uv_transform expected;
+		};
+		transformed const cases[] = {
+		    // V upside down, as some exporters write it
+		    {R"({"offset": [0, 1], "scale": [1, -1]})", {.offset = {0, 1}, .scale = {1, -1}}},
+		    {R"({"offset": [0.25, 0.5], "rotation": 0.3, "scale": [2, 0.5]})",
+		     {.offset = {0.25f, 0.5f}, .rotation = 0.3f, .scale = {2, 0.5f}}},
+		};
+		for (auto const& [json, expected] : cases) {
+			SCOPED_TRACE(json);
+			auto const path = temp_file("transformed.gltf");
+			std::ofstream{path} << textured_gltf(uri, json);
+			auto const model = import_model(path).model;
+			ASSERT_GE(model.materials.size(), 2u);
+			ASSERT_TRUE(model.materials[0].base_color_texture);
+			auto const& actual = model.materials[0].base_color_texture->transform;
+			EXPECT_NEAR(actual.offset.x, expected.offset.x, 1e-6);
+			EXPECT_NEAR(actual.offset.y, expected.offset.y, 1e-6);
+			EXPECT_NEAR(actual.rotation, expected.rotation, 1e-6);
+			EXPECT_NEAR(actual.scale.x, expected.scale.x, 1e-6);
+			EXPECT_NEAR(actual.scale.y, expected.scale.y, 1e-6);
+			// a texture without the extension keeps the identity
+			ASSERT_TRUE(model.materials[1].base_color_texture);
+			EXPECT_EQ(model.materials[1].base_color_texture->transform, gfx::loaded_model::uv_transform{});
+		}
+	}
+
+	TEST(import_model, base_color_texture_embedded) {
+		auto const path = temp_file("embedded.gltf");
+		std::ofstream{path} << textured_gltf("data:image/png;base64," + base64(checker_png()));
+		expect_checker_model(import_model(path).model);
 	}
 
 	TEST(import_model, alpha_follows_the_alpha_mode) {
@@ -348,19 +531,28 @@ namespace pyxel::io::testing {
 		       "pbrMetallicRoughness": {"baseColorFactor": [1, 0, 0, 0.3]}}]})";
 
 		auto const model = import_model(path).model;
-		auto const alpha = [&](std::string_view name) -> std::optional<float> {
+		using enum gfx::loaded_model::alpha_mode;
+		struct alpha_of {
+			gfx::loaded_model::alpha_mode mode;
+			float alpha;
+			float cutoff;
+			bool operator==(alpha_of const&) const = default;
+		};
+		auto const alpha = [&](std::string_view name) -> std::optional<alpha_of> {
 			for (auto const& material : model.materials) {
-				if (material.name == name) return material.base_color.a;
+				if (material.name == name)
+					return alpha_of{material.alpha, material.base_color.a, material.alpha_cutoff};
 			}
 			return std::nullopt;
 		};
 
-		EXPECT_EQ(alpha("default"), 1.0f);
-		EXPECT_EQ(alpha("opaque"), 1.0f);
-		EXPECT_EQ(alpha("blend"), 0.5f);
-		EXPECT_EQ(alpha("kept"), 1.0f);
-		EXPECT_EQ(alpha("cut"), 0.0f);
-		EXPECT_EQ(alpha("low cutoff"), 1.0f);
+		// the alpha stays as the file has it, whatever the mode does with it
+		EXPECT_EQ(alpha("default"), (alpha_of{opaque, 0.5f, 0.5f}));
+		EXPECT_EQ(alpha("opaque"), (alpha_of{opaque, 0.5f, 0.5f}));
+		EXPECT_EQ(alpha("blend"), (alpha_of{blend, 0.5f, 0.5f}));
+		EXPECT_EQ(alpha("kept"), (alpha_of{mask, 0.5f, 0.5f}));
+		EXPECT_EQ(alpha("cut"), (alpha_of{mask, 0.4f, 0.5f}));
+		EXPECT_EQ(alpha("low cutoff"), (alpha_of{mask, 0.3f, 0.25f}));
 	}
 
 	TEST(import_model, sources_have_missing_material_library) {

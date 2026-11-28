@@ -18,8 +18,10 @@
 namespace pyxel::sdl3::gpu::testing {
 	namespace {
 		mesh_range opaque{.index_count = 3};
-		mesh_range glass{.index_count = 3, .base_color = {0, 0, 1, 0.4f}};
-		mesh_range empty_glass{.base_color = {0, 0, 1, 0.4f}};
+		mesh_range glass{.index_count = 3,
+		                 .base_color = {0, 0, 1, 0.4f},
+		                 .alpha = gfx::loaded_model::alpha_mode::blend};
+		mesh_range empty_glass{.base_color = {0, 0, 1, 0.4f}, .alpha = gfx::loaded_model::alpha_mode::blend};
 
 		draw_item at(size_t mesh, float z) {
 			return {.mesh = mesh, .world_from_model = glm::translate(glm::mat4{1.0f}, glm::vec3{0, 0, z})};
