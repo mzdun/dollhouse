@@ -23,6 +23,15 @@ namespace inspector::panels {
 			auto stops = app.exposure_stops();
 			if (ImGui::SliderFloat("Exposure", &stops, -4.0f, 4.0f, "%+.1f EV", flags)) app.set_exposure(stops);
 			ImGui::SetItemTooltip("in stops: every +1 EV doubles the brightness");
+
+			// in the order of pyxel::tone_map
+			static constexpr char const* tone_maps[] = {"None", "Neutral", "ACES", "Reinhard"};
+			auto tone = static_cast<int>(app.tone_map());
+			if (ImGui::Combo("Tone map", &tone, tone_maps, IM_ARRAYSIZE(tone_maps)))
+				app.set_tone_map(static_cast<pyxel::tone_map>(tone));
+			ImGui::SetItemTooltip(
+			    "how the brightness is fit on the screen: Neutral keeps the colors, ACES is filmic, Reinhard "
+			    "flattens, None clips at white");
 		}
 		ImGui::End();
 	}
