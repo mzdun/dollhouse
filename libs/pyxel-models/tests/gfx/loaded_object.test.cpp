@@ -234,6 +234,10 @@ namespace pyxel::gfx::interactions::testing {
 		EXPECT_TRUE(object.slot_channels.empty());
 		EXPECT_EQ(object.light, (timing{.easing = easing::ease_out, .duration = ms(50)}));
 		EXPECT_EQ(object.storage, (storage{.light = 1.0, .slots = {true, 1.0}}));
+		EXPECT_TRUE(object.glows.empty());
+
+		EXPECT_EQ(load(light_active_object{.name = "light-bulb", .glows = {"bulb", "shade"}}).glows,
+		          (std::vector<group_name>{"bulb", "shade"}));
 	}
 
 	TEST(gfx_loaded_object, every_named_light) {

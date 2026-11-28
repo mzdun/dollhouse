@@ -308,9 +308,9 @@ namespace pyxel::gfx::interactions {
 
 	// The two input slots and the update expression, `enabled ? intensity :
 	// 0`, are synthesized; the object only brings the transition of the
-	// intensity factor, its only channel.
+	// intensity factor, its only channel, and the glowing groups.
 	loaded_object load(light_active_object const& object) {
-		loaded_object result{.name = object.name, .kind = object_kind::light};
+		loaded_object result{.name = object.name, .kind = object_kind::light, .glows = object.glows};
 		result.slots = {
 		    slot{"enabled", slot_type::boolean, direction::input, true},
 		    slot{"intensity", slot_type::factor, direction::input, 1.0},

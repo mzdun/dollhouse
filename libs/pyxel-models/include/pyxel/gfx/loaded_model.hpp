@@ -195,6 +195,9 @@ namespace pyxel::gfx {
 			std::vector<std::optional<size_t>> nodes{};
 			// the light a light source describes, into `lights`
 			std::optional<size_t> light{};
+			// one per object.glows: the node of the glowing group, empty if
+			// the model has no node of that name
+			std::vector<std::optional<size_t>> glowing{};
 
 			bool operator==(active_object const&) const = default;
 		};
@@ -240,6 +243,16 @@ namespace pyxel::gfx {
 
 		// The states every object starts in, for moves().
 		std::vector<std::optional<size_t>> start_states() const;
+
+		// The glow factor of every node, multiplying the emissive of its
+		// meshes (see Glowing groups in the specification), with the
+		// intensity factor of each light source from `light_factors`, one
+		// per object: a node in or below a group glowing with a light source
+		// takes the largest factor of the light sources reaching it, and
+		// every other node 1. A light source past the end of `light_factors`
+		// is fully on; the entries of the geometry-based objects are not
+		// used.
+		std::vector<float> glow_factors(std::span<double const> light_factors = {}) const;
 
 		// Fills `objects` from the loaded objects, finding their groups among
 		// the nodes and their lights among the lights, by name.

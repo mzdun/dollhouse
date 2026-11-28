@@ -338,7 +338,7 @@ namespace pyxel::io::testing {
 		                           .for_slot("$odd", "1s"),
 		    },
 		    geo_active_object{.name = "empty"},
-		    light_active_object{.name = "lamp", .light = "150ms"},
+		    light_active_object{.name = "lamp", .light = "150ms", .glows = {"base", "rocker"}},
 		};
 
 		EXPECT_EQ(round_trip(objects), (parsed{.objects = objects}));
@@ -484,7 +484,11 @@ namespace pyxel::io::testing {
 			{"name": "set", "version": "1.0", "slots": [{"name": "n", "type": "offset", "direction": "output"}],
 			 "states": {"s": {"$n": [{"set": 1}]}}},
 			{"name": "vector", "version": "1.0", "states": {"s": {"g": [{"scale": [1, 2, 3, 4]}]}}},
-			{"name": "two", "version": "1.0", "states": {"s": {"g": [{"scale.x": 1, "scale.y": 1}]}}}
+			{"name": "two", "version": "1.0", "states": {"s": {"g": [{"scale.x": 1, "scale.y": 1}]}}},
+			{"name": "lamp", "version": "1.0", "glows": "bulb"},
+			{"name": "lamp", "version": "1.0", "glows": ["bulb", 1]},
+			{"name": "lamp", "version": "1.0", "glows": [""]},
+			{"name": "glowing", "version": "1.0", "glows": ["bulb"]}
 		])",
 		                          lights);
 
@@ -499,6 +503,10 @@ namespace pyxel::io::testing {
 		                            dropped("two",
 		                                    "has a transformation of `g` in state `s`, which does not set a "
 		                                    "single channel"),
+		                            dropped("lamp", "has `glows`, which are not a list"),
+		                            dropped("lamp", "has `glows` with an entry, which is not a name"),
+		                            dropped("lamp", "has `glows` with an entry, which is not a name"),
+		                            dropped("glowing", "has `glows`, but describes no light"),
 		                        }));
 	}
 
@@ -716,6 +724,30 @@ namespace pyxel::io::testing {
 		auto const text = serialize({light_active_object{.name = "Light", .glows = {"bulb"}}});
 		expected.Parse(text.data(), text.size());
 		EXPECT_TRUE(*stored == expected);
+	}
+
+	TEST(interactions_import, glowing_groups_come_back) {
+		gfx::group root{};
+		auto& lamp = root.add_group({.name = "lamp"});
+		lamp.add(gfx::light{.name = "bulb-light"});
+		lamp.add_group({.name = "bulb"})
+		    .add<gfx::solid_object>(gfx::solid::cube(gfx::cm(10), gfx::cm(10), gfx::cm(10)));
+		lamp.set_light_transition("bulb-light", "150ms").set_light_glows("bulb-light", {"bulb"});
+
+		gfx::sink out{};
+		root.output(out, glm::dmat4{1.0});
+		auto const path = temp_file("lamp.glb");
+		export_scene("lamp", out, gfx::materials{}, "glb2", path);
+
+		Assimp::Importer importer{};
+		gltf2::register_importer(importer);
+		auto const* scene = importer.ReadFile(as_str(path.u8string()), 0u);
+		ASSERT_NE(scene, nullptr) << importer.GetErrorString();
+		auto const* result = gltf2::interactions_of(importer, scene);
+		ASSERT_NE(result, nullptr);
+		EXPECT_EQ(
+		    *result,
+		    (parsed{.objects = {light_active_object{.name = "bulb-light", .light = "150ms", .glows = {"bulb"}}}}));
 	}
 
 	TEST(interactions_export, glowing_groups_keep_the_rules) {

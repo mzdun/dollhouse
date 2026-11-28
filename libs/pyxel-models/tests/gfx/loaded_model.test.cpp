@@ -195,5 +195,36 @@ namespace pyxel::gfx::testing {
 		EXPECT_EQ(lamp.object.kind, interactions::object_kind::light);
 		EXPECT_EQ(lamp.nodes, std::vector<std::optional<size_t>>{});
 		EXPECT_EQ(lamp.light, 0u);
+		EXPECT_EQ(lamp.glowing, std::vector<std::optional<size_t>>{});
+	}
+
+	// root > frame > hinge > leaf, root > lamp; `lamp` makes `hinge` and
+	// `gone` glow, `ceiling` (no light of the model) makes `frame` glow
+	TEST(gfx_loaded_model, glow_factors) {
+		auto model = door();
+		std::vector<std::string> const light_names{"lamp"};
+		model.resolve(interactions::load({interactions::geo_active_object{.name = "swing"},
+		                                  interactions::light_active_object{.name = "lamp", .glows = {"hinge", "gone"}},
+		                                  interactions::light_active_object{.name = "ceiling", .glows = {"frame"}}},
+		                                 light_names));
+
+		ASSERT_EQ(model.objects.size(), 3u);
+		EXPECT_EQ(model.objects[1].glowing, (std::vector<std::optional<size_t>>{2u, std::nullopt}));
+		EXPECT_EQ(model.objects[2].glowing, (std::vector<std::optional<size_t>>{1u}));
+
+		// fully on by default; nodes no light reaches keep 1
+		EXPECT_EQ(model.glow_factors(), (std::vector<float>{1, 1, 1, 1, 1}));
+
+		// the geometry-based object's entry is not used; the hinge and the
+		// leaf below it take the larger of the two lights
+		std::vector<double> const factors{0.0, 0.25, 0.5};
+		EXPECT_EQ(model.glow_factors(factors), (std::vector<float>{1, 0.5f, 0.5f, 0.5f, 1}));
+
+		std::vector<double> const lamp_brighter{0.0, 0.75, 0.0};
+		EXPECT_EQ(model.glow_factors(lamp_brighter), (std::vector<float>{1, 0, 0.75f, 0.75f, 1}));
+
+		// a missing entry is fully on
+		std::vector<double> const only_lamp{0.0, 0.0};
+		EXPECT_EQ(model.glow_factors(only_lamp), (std::vector<float>{1, 1, 1, 1, 1}));
 	}
 }  // namespace pyxel::gfx::testing
