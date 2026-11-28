@@ -9,6 +9,18 @@
 #include <system_error>
 #include <utility>
 
+namespace pyxel::io {
+	std::optional<file_stats> stats_of(std::filesystem::path const& path) {
+		std::error_code ec{};
+		if (!std::filesystem::is_regular_file(path, ec) || ec) return std::nullopt;
+		auto const size = std::filesystem::file_size(path, ec);
+		if (ec) return std::nullopt;
+		auto const modified = std::filesystem::last_write_time(path, ec);
+		if (ec) return std::nullopt;
+		return file_stats{.modified = modified, .size = size};
+	}
+}  // namespace pyxel::io
+
 namespace pyxel::io::sources {
 	namespace {
 		// Assimp builds paths its own way (relative to the working directory,
@@ -36,11 +48,17 @@ namespace pyxel::io::sources {
 		auto file = normalized(path);
 		for (auto& known : files_) {
 			if (known.path == file) {
-				known.exists = known.exists || exists;
+				// the stats of the first read stay: a change after it
+				// is a change the model may have missed
+				if (exists && !known.exists) {
+					known.exists = true;
+					known.stats = stats_of(known.path);
+				}
 				return;
 			}
 		}
-		files_.push_back({.path = std::move(file), .exists = exists});
+		auto stats = exists ? stats_of(file) : std::nullopt;
+		files_.push_back({.path = std::move(file), .exists = exists, .stats = std::move(stats)});
 	}
 
 	void file_list::add_u8(char const* path, bool exists) {

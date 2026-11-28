@@ -61,7 +61,7 @@ namespace inspector {
 	}
 
 	void application::shutdown() {
-		// TODO: stop the watcher first, it wakes the loader up
+		// stops the watcher first, as it wakes the loader up
 		loader_.shutdown();
 	}
 

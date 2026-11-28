@@ -77,6 +77,9 @@ Each stage ends with something that runs. Stage 3 (Plans) does not depend on the
   - [ ] Controls for the sun
 - [ ] Model loader/reloader, with a file watcher (the model and the files it depends on, such as the `.bin` of a `.gltf`)
   - [x] List of the files to watch, from an `Assimp::IOSystem` wrapper used by the import: the files opened, the ones looked for but missing, and the external textures of the materials (Assimp does not open those)
+  - [x] The stats of each file, taken when it is opened, before it is read
+  - [x] Polling watcher in `libs/pyxel-engine`, waking the Inspector loader once a change settles
+  - [ ] Native backends (inotify, `ReadDirectoryChangesW`, FSEvents)
 - [x] Simplest shaders, with diffusion materials
 - [x] Back-face culling and depth test
 - [ ] Orbit camera around the model

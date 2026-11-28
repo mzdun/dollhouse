@@ -14,12 +14,14 @@ set(SRCS
     include/pyxel/scene.hpp
     include/pyxel/sun.hpp
     include/pyxel/task_thread.hpp
+    include/pyxel/watcher.hpp
 
     src/application.cpp
     src/camera.cpp
     src/scene.cpp
     src/sun.cpp
     src/task_thread.cpp
+    src/watcher.cpp
 )
 
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${SRCS})
@@ -48,6 +50,7 @@ if(DOLLHOUSE_TESTING)
         tests/scene.test.cpp
         tests/sun.test.cpp
         tests/task_thread.test.cpp
+        tests/watcher.test.cpp
     )
     source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/tests FILES ${TEST_SRCS})
 

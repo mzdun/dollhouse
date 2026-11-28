@@ -12,6 +12,7 @@
 #include <pyxel/io/import.hpp>
 #include <pyxel/io/interactions.hpp>
 #include <pyxel/task_thread.hpp>
+#include <pyxel/watcher.hpp>
 #include <stop_token>
 #include <string>
 #include <utility>
@@ -38,12 +39,15 @@ namespace inspector {
 
 	// The loader thread of the Inspector: imports the model on a thread of
 	// its own and hands the result over to the render thread, which take()s
-	// it at the start of a frame.
+	// it at the start of a frame. Hands the files of each import over to
+	// its watcher, which loads the model again, when any of them changes.
 	class loader {
 	public:
-		// replace the list of files to watch, or add to it after a failed
-		// import
-		enum class observe_mode { reset, append };
+		loader() = default;
+		loader(loader const&) = delete;
+		loader& operator=(loader const&) = delete;
+		// shutdown()
+		~loader() { shutdown(); }
 
 		// the model to load from now on; does not load it
 		void open(std::filesystem::path path);
@@ -54,15 +58,16 @@ namespace inspector {
 		std::optional<load_result> take() { return results_.take(); }
 		// an import is running
 		bool loading() const noexcept { return loading_.load(std::memory_order_relaxed); }
-		// waits for a running import to end and drops its result
-		void shutdown() { thread_.shutdown(); }
+		// stops the watcher, as it wakes the loader up, then waits for a
+		// running import to end and drops its result
+		void shutdown() {
+			watcher_.shutdown();
+			thread_.shutdown();
+		}
 
 	private:
 		// the loader thread
 		void load(std::stop_token token);
-		// hands the files of the model over to the watcher, once there is
-		// one
-		void observe(std::vector<pyxel::io::source_file> sources, observe_mode mode);
 
 		std::mutex path_mutex_{};
 		std::optional<std::filesystem::path> path_{};
@@ -70,8 +75,12 @@ namespace inspector {
 		std::atomic<bool> loading_{false};
 		// bumped by reload(), read at the start of an import
 		std::atomic<unsigned> resets_requested_{0};
-		// last: the thread starts after everything it reads is there, and
-		// stops before any of it is gone
+		// the two threads call each other, so shutdown() stops both
+		// before any member is gone; the task first runs on the first
+		// wake(), with the watcher below already there
 		pyxel::task_thread thread_{[this](std::stop_token token) { load(std::move(token)); }};
+		// a change keeps what it can of the model, so the wake-up does not
+		// bump resets_requested_
+		pyxel::watcher watcher_{[this] { thread_.wake(); }};
 	};
 }  // namespace inspector
