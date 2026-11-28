@@ -3,6 +3,7 @@
 
 #include "brdf.hlsli"
 #include "scene.hlsli"
+#include "tone_map.hlsli"
 
 // The sRGB transfer function; the swapchain is in the SDR composition, with
 // a UNORM format, which does not encode the color on its own.
@@ -22,9 +23,10 @@ float4 main(fragment_input input) : SV_Target0 {
 	float3 luminance = directional_light(material, normal, towards_sun, to_camera, sun_illuminance) +
 	                   ambient_light(material, roughness, normal, to_camera, ambient_illuminance);
 
-	// no tone mapping yet: whatever is over 1 is clipped
-	float3 color = saturate(luminance * exposure);
-	// the alpha is what the transparent pipeline blends with; neither of the
-	// pipelines writes it to the swapchain, which stays opaque
+	float3 color = apply_tone_map(tone_map, luminance * exposure);
+	// The alpha is what the transparent pipeline blends with; neither of the
+	// pipelines writes it to the swapchain, which stays opaque. The blending
+	// happens after the tone map, on the colors of the screen, not on the
+	// luminance, until there is a floating-point target to blend into.
 	return float4(linear_to_srgb(color), base_color.a);
 }

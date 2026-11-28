@@ -4,6 +4,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <pyxel/gfx/loaded_model.hpp>
 #include <pyxel/gfx/materials.hpp>
 #include <pyxel/math/glm.hpp>
@@ -35,6 +36,21 @@ namespace pyxel {
 	// matrix itself, when it has no inverse (a scale of zero)
 	glm::mat4 normal_matrix(glm::mat4 const& world) noexcept;
 
+	// How the luminance, after the exposure, is brought into the [0, 1] of
+	// the screen. The values are the ones the scene shaders take.
+	enum class tone_map : std::uint32_t {
+		// cut at 1; the highlights burn out into flat white
+		none = 0,
+		// Khronos PBR Neutral: the colors stay as they are, but for a small
+		// toe in the darks, up to about 0.76; brighter ones fade into white
+		neutral = 1,
+		// the fit of the ACES film curve by Krzysztof Narkowicz: more
+		// contrast and saturation, darker in the middle
+		aces = 2,
+		// c / (1 + c): never reaches white, and flattens everything
+		reinhard = 3,
+	};
+
 	// The light of the scene, in the units the scene shaders take: linear
 	// RGB times lux.
 	struct lighting {
@@ -46,6 +62,8 @@ namespace pyxel {
 		glm::vec3 ambient_illuminance{};
 		// multiplies the luminance before it is written out
 		float exposure{1.0f};
+		// applied after the exposure
+		tone_map tone{tone_map::neutral};
 
 		bool operator==(lighting const&) const = default;
 	};

@@ -104,6 +104,7 @@ namespace pyxel::testing {
 			expect_near(light.sun_illuminance, {1, 1, 1});
 			expect_near(light.ambient_illuminance, glm::vec3{0.2f});
 			EXPECT_EQ(light.exposure, 1.0f);
+			EXPECT_EQ(light.tone, tone_map::neutral);
 		}
 
 		TEST(lighting, of_a_colored_sun) {

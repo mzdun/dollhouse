@@ -4,12 +4,13 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <pyxel/math/glm.hpp>
 
 // The uniform blocks of src/shaders/scene.hlsli, as the C++ side pushes them
 // with SDL_PushGPU{Vertex,Fragment}UniformData; a change here needs a change
 // there. The cbuffer packing never lets a field cross a 16-byte boundary, so
-// every float3 here is followed by a float, which fills its slot.
+// every float3 here is followed by a 4-byte field, which fills its slot.
 namespace pyxel::sdl3::gpu::scene {
 	// vertex slot 0, for every draw
 	struct draw_uniforms {
@@ -35,7 +36,8 @@ namespace pyxel::sdl3::gpu::scene {
 		glm::vec3 towards_sun{0.0f, 1.0f, 0.0f};
 		float exposure{1.0f};
 		glm::vec3 sun_illuminance{1.0f};
-		float pad0{};
+		// the values of pyxel::tone_map
+		std::uint32_t tone_map{};
 		glm::vec3 ambient_illuminance{};
 		float pad1{};
 		glm::vec3 camera_position{};
@@ -59,6 +61,7 @@ namespace pyxel::sdl3::gpu::scene {
 	static_assert(sizeof(light_uniforms) == 64);
 	static_assert(offsetof(light_uniforms, exposure) == 12);
 	static_assert(offsetof(light_uniforms, sun_illuminance) == 16);
+	static_assert(offsetof(light_uniforms, tone_map) == 28);
 	static_assert(offsetof(light_uniforms, ambient_illuminance) == 32);
 	static_assert(offsetof(light_uniforms, camera_position) == 48);
 
