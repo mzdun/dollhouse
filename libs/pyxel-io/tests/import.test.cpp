@@ -32,6 +32,8 @@
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include <stb_image_write.h>
 
+#include "shininess.hpp"
+
 namespace pyxel::io {
 	// for the messages of failed expectations
 	void PrintTo(source_file const& file, std::ostream* out) {
@@ -567,6 +569,38 @@ namespace pyxel::io::testing {
 		EXPECT_EQ(sources[0].path, std::filesystem::weakly_canonical(path));
 		EXPECT_THAT(sources, ::testing::Contains(
 		                         source_file{.path = std::filesystem::weakly_canonical(library), .exists = false}));
+	}
+
+	TEST(import_model, shininess_turns_into_roughness) {
+		auto const library = temp_file("phong.mtl");
+		std::ofstream{library} << "newmtl shiny\nKd 1 0 0\nNs 250\n"
+		                          "newmtl dull\nKd 0 1 0\nNs 0\n";
+		auto const path = temp_file("phong.obj");
+		std::ofstream{path} << std::format(
+		    "mtllib {}\nv 0 0 0\nv 1 0 0\nv 0 1 0\nusemtl shiny\nf 1 2 3\nusemtl dull\nf 1 3 2\n",
+		    as_str(library.filename().u8string()));
+
+		auto const model = import_model(path).model;
+		auto const roughness = [&](std::string_view name) -> std::optional<float> {
+			for (auto const& material : model.materials) {
+				if (material.name == name) return material.roughness;
+			}
+			return std::nullopt;
+		};
+		// 1 - sqrt(250 / 1000)
+		ASSERT_TRUE(roughness("shiny"));
+		EXPECT_NEAR(*roughness("shiny"), 0.5f, 1e-6);
+		EXPECT_EQ(roughness("dull"), 1.0f);
+	}
+
+	TEST(shininess, inverts_roughness) {
+		for (auto const roughness : {0.0f, 0.25f, 0.5f, 0.8f, 1.0f})
+			EXPECT_NEAR(shininess::to_roughness(shininess::from_roughness(roughness)), roughness, 1e-6) << roughness;
+		EXPECT_EQ(shininess::from_roughness(0.0f), shininess::max);
+		EXPECT_EQ(shininess::from_roughness(1.0f), 0.0f);
+		// out of range
+		EXPECT_EQ(shininess::from_roughness(-1.0f), shininess::max);
+		EXPECT_EQ(shininess::to_roughness(5000.0f), 0.0f);
 	}
 
 	TEST(import_model, missing_file_throws_with_the_file_as_source) {
