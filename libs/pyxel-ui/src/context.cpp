@@ -44,4 +44,14 @@ namespace pyxel::ui {
 	}
 
 	void context::end_frame() { ImGui::Render(); }
+
+	bool context::wants_mouse() const noexcept {
+		ImGui::SetCurrentContext(ctx_.get());
+		return ImGui::GetIO().WantCaptureMouse;
+	}
+
+	bool context::wants_keyboard() const noexcept {
+		ImGui::SetCurrentContext(ctx_.get());
+		return ImGui::GetIO().WantCaptureKeyboard;
+	}
 }  // namespace pyxel::ui
