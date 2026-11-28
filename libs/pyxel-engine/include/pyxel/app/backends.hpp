@@ -64,6 +64,13 @@ namespace pyxel::app {
 
 		virtual void new_frame(window const& target, seconds dt) = 0;
 		virtual void end_frame() = 0;
+
+		// The UI wants the mouse or the keyboard for itself, as of the
+		// last frame (the pointer is over a panel, a text field has the
+		// focus). The presses and the motion it wants do not reach the
+		// input bindings; the releases always do.
+		virtual bool wants_mouse() const noexcept { return false; }
+		virtual bool wants_keyboard() const noexcept { return false; }
 	};
 
 	// the backends picked by the application, alive for the whole loop;

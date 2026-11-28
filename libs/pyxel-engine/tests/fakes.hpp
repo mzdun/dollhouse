@@ -74,7 +74,12 @@ namespace pyxel::app::testing {
 
 	struct fake_ui : ui {
 		journal& log;
+		bool mouse_wanted{false};
+		bool keyboard_wanted{false};
 		explicit fake_ui(journal& log) : log{log} {}
+
+		bool wants_mouse() const noexcept override { return mouse_wanted; }
+		bool wants_keyboard() const noexcept override { return keyboard_wanted; }
 
 		void new_frame(window const&, seconds dt) override {
 			log.push_back(dt.count() >= 0 ? "new_frame" : "new_frame(negative dt)");

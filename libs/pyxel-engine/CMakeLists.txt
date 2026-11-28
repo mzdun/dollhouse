@@ -11,12 +11,15 @@ set(SRCS
     include/pyxel/camera.hpp
     include/pyxel/handles.hpp
     include/pyxel/handoff.hpp
+    include/pyxel/input/bindings.hpp
+    include/pyxel/input/codes.hpp
     include/pyxel/scene.hpp
     include/pyxel/sun.hpp
     include/pyxel/task_thread.hpp
     include/pyxel/watcher.hpp
 
     src/application.cpp
+    src/bindings.cpp
     src/camera.cpp
     src/scene.cpp
     src/sun.cpp
@@ -42,6 +45,7 @@ target_link_libraries(pyxel-engine PUBLIC pyxel-io mbits::args)
 # #################################################################
 if(DOLLHOUSE_TESTING)
     set(TEST_SRCS
+        tests/bindings.test.cpp
         tests/camera.test.cpp
         tests/fakes.hpp
         tests/handles.test.cpp
