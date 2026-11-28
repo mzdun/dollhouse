@@ -9,7 +9,8 @@ namespace inspector {
 
 namespace inspector::panels {
 	// the Sun window: where the sun is, in whole degrees (see
-	// pyxel::sun::direction() for the angles), and the exposure, in stops
+	// pyxel::sun::direction() for the angles), the exposure, in stops, and
+	// the tone map
 	struct sun {
 		void draw(application& app);
 	};

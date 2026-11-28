@@ -9,6 +9,7 @@
 #include <pyxel/gfx/loaded_model.hpp>
 #include <pyxel/io/interactions.hpp>
 #include <pyxel/orbit.hpp>
+#include <pyxel/scene.hpp>
 #include <pyxel/sun.hpp>
 #include <string>
 #include <string_view>
@@ -61,6 +62,8 @@ namespace inspector {
 		// written out
 		float exposure_stops() const noexcept { return exposure_stops_; }
 		void set_exposure(float stops);
+		pyxel::tone_map tone_map() const noexcept { return tone_map_; }
+		void set_tone_map(pyxel::tone_map tone);
 
 	private:
 		void draw_menu();
@@ -97,6 +100,7 @@ namespace inspector {
 		// the sun, has a luminance of about 1.2 / π, which 2^1.4 brings up
 		// to about 1
 		float exposure_stops_{1.4f};
+		pyxel::tone_map tone_map_{pyxel::tone_map::neutral};
 		pyxel::app::extent frame_size_{};
 		// owned by the stack from create_stack(), which outlives setup() to
 		// shutdown(), where it is used

@@ -81,8 +81,16 @@ namespace inspector {
 		relight();
 	}
 
+	void application::set_tone_map(pyxel::tone_map tone) {
+		tone_map_ = tone;
+		relight();
+	}
+
 	void application::relight() {
-		if (scene_) scene_->set_lighting(pyxel::lighting_of(sun_, std::exp2(exposure_stops_)));
+		if (!scene_) return;
+		auto light = pyxel::lighting_of(sun_, std::exp2(exposure_stops_));
+		light.tone = tone_map_;
+		scene_->set_lighting(light);
 	}
 
 	void application::report_error(std::string_view message) { pyxel::dialogs::report_issue(title(), message); }
