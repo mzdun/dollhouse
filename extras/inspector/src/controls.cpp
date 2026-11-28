@@ -50,5 +50,7 @@ namespace inspector {
 		                   -gamepad_axis::right_y >> cmd::truck_down);
 		input.add_mappings(key::d >> cmd::truck_right, mouse_button::right + mouse_move::left >> cmd::truck_right,
 		                   +gamepad_axis::right_x >> cmd::truck_right);
+		input.add_mappings(key::c >> cmd::center_camera, mouse_button::middle >> cmd::center_camera,
+		                   gamepad_button::left_stick >> cmd::center_camera);
 	}
 }  // namespace inspector

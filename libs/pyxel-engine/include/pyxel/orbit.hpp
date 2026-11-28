@@ -35,6 +35,10 @@ namespace pyxel {
 		// the camera (see Operations in docs/cameras.md), in meters
 		void truck(float right, float up) noexcept;
 
+		// looks at the middle of the box again, from as far as framing()
+		// does, keeping the yaw and the pitch; for a camera, which ran
+		// away from the model
+		void frame(AABB const& box, float aspect) noexcept;
 		// keeps the box between the near and the far planes from now on,
 		// without moving the camera; for a model loaded again
 		void set_subject(AABB const& box) noexcept;

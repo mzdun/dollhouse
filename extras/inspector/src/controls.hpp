@@ -11,6 +11,7 @@ namespace inspector {
 		using pyxel::input::axis_command;
 
 		inline constexpr action_command reload{"reload"};
+		inline constexpr action_command center_camera{"center-camera"};
 
 		inline constexpr axis_command turn_clockwise{"turn-clockwise"};
 		inline constexpr axis_command turn_counter_clockwise{"turn-counter-clockwise"};
