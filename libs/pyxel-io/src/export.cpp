@@ -24,6 +24,7 @@
 #include <vector>
 #include "gltf2.hpp"
 #include "interactions_rules.hpp"
+#include "shininess.hpp"
 
 namespace pyxel::io {
 	namespace {
@@ -198,9 +199,8 @@ namespace pyxel::io {
 			auto const roughness = std::clamp(paint.roughness, 0.0f, 1.0f);
 
 			// inverse of the glTF 2 exporter, which turns shininess back into
-			// roughness as 1 - sqrt(shininess / 1000)
-			auto const smoothness = 1.0f - roughness;
-			auto const shininess = 1000.0f * smoothness * smoothness;
+			// roughness (see shininess.hpp)
+			auto const shininess = shininess::from_roughness(roughness);
 			material->AddProperty(&shininess, 1, AI_MATKEY_SHININESS);
 
 			// metallic/roughness workflow, read by the glTF 2 exporter before

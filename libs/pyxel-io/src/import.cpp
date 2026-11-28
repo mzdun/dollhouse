@@ -26,6 +26,7 @@
 #include <vector>
 #include "gltf2.hpp"
 #include "images.hpp"
+#include "shininess.hpp"
 #include "sources.hpp"
 
 namespace pyxel::io {
@@ -275,7 +276,13 @@ namespace pyxel::io {
 				result.alpha = result.base_color.a < 1.0f ? blend : opaque;
 			}
 			source.Get(AI_MATKEY_METALLIC_FACTOR, result.metallic);
-			source.Get(AI_MATKEY_ROUGHNESS_FACTOR, result.roughness);
+			// the formats with no roughness of their own (OBJ, FBX, 3DS,
+			// Collada) have the Phong shininess, which paints are written
+			// with, too; the glTF 2 importer always gives the roughness
+			if (source.Get(AI_MATKEY_ROUGHNESS_FACTOR, result.roughness) != aiReturn_SUCCESS) {
+				if (float value{}; source.Get(AI_MATKEY_SHININESS, value) == aiReturn_SUCCESS)
+					result.roughness = shininess::to_roughness(value);
+			}
 
 			// the glTF 2 importer puts the base color texture under both
 			// types; other formats have the diffuse one only

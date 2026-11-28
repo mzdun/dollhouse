@@ -21,6 +21,7 @@ set(SRCS
     src/interactions_rules.cpp
     src/interactions_rules.hpp
     src/pose.cpp
+    src/shininess.hpp
     src/sources.cpp
     src/sources.hpp
 )
