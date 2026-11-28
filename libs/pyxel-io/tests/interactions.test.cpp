@@ -140,6 +140,13 @@ namespace pyxel::io::testing {
 		    R"({"name":"lamp","version":"1.0"}])");
 	}
 
+	TEST(interactions_serialize, light_glows) {
+		EXPECT_EQ(serialize({light_active_object{.name = "bulb", .light = "150ms", .glows = {"shade", "bulb-glass"}},
+		                     light_active_object{.name = "lamp", .glows = {"led"}}}),
+		          R"([{"name":"bulb","version":"1.0","transitions":{"light":"150ms"},"glows":["shade","bulb-glass"]},)"
+		          R"({"name":"lamp","version":"1.0","glows":["led"]}])");
+	}
+
 	TEST(interactions_serialize, empty_geo_object) {
 		EXPECT_EQ(serialize({geo_active_object{.name = "nothing"}}), R"([{"name":"nothing","version":"1.0"}])");
 	}
@@ -683,6 +690,42 @@ namespace pyxel::io::testing {
 		auto const* result = gltf2::interactions_of(importer, scene);
 		ASSERT_NE(result, nullptr);
 		EXPECT_EQ(*result, (parsed{.objects = {light_active_object{.name = "lamp", .light = "1s"}}}));
+	}
+
+	// a glowing group is kept, even with nothing in it, and a light written
+	// under a generated name takes its glows along
+	TEST(interactions_export, glowing_groups) {
+		gfx::group root{};
+		auto& lamp = root.add_group({.name = "lamp"});
+		lamp.add<gfx::solid_object>(gfx::solid::cube(gfx::cm(10), gfx::cm(10), gfx::cm(10)));
+		lamp.add(gfx::light{.name = "lamp"});
+		lamp.add_group({.name = "bulb"});
+		lamp.set_light_glows("lamp", {"bulb"});
+
+		gfx::sink out{};
+		root.output(out, glm::dmat4{1.0});
+		auto const path = temp_file("lamp.glb");
+		export_scene("lamp", out, gfx::materials{}, "glb2", path);
+
+		auto const doc = read_document(path);
+		EXPECT_TRUE(has_node(doc, "bulb"));
+		auto const* stored = extra(root_node(doc));
+		ASSERT_NE(stored, nullptr);
+
+		rapidjson::Document expected{};
+		auto const text = serialize({light_active_object{.name = "Light", .glows = {"bulb"}}});
+		expected.Parse(text.data(), text.size());
+		EXPECT_TRUE(*stored == expected);
+	}
+
+	TEST(interactions_export, glowing_groups_keep_the_rules) {
+		gfx::group root{};
+		root.add_group({.name = "lamp"}).add(gfx::light{.name = "lamp"});
+		root.set_light_glows("lamp", {"nothing"});
+
+		gfx::sink out{};
+		root.output(out, glm::dmat4{1.0});
+		EXPECT_THROW(export_scene("lamp", out, gfx::materials{}, "glb2", temp_file("lamp.glb")), std::runtime_error);
 	}
 
 	// two lights of one name still fail the export, even though they are

@@ -348,6 +348,27 @@ namespace pyxel::gfx::testing {
 		EXPECT_EQ(objects[2], (active_object{light_active_object{.name = "ceiling", .light = "1s"}}));
 	}
 
+	TEST(gfx_group, light_glows_keep_the_transition) {
+		using namespace interactions;
+
+		group root{};
+		root.set_light_glows("lamp", {"bulb"})
+		    .set_light_transition("lamp", "150ms")
+		    .set_light_glows("ceiling", {"panel"})
+		    .set_light_glows("lamp", {"bulb", "shade"});
+
+		auto const& objects = root.active_objects();
+		ASSERT_EQ(objects.size(), 2u);
+		EXPECT_EQ(objects[0],
+		          (active_object{light_active_object{.name = "lamp", .light = "150ms", .glows = {"bulb", "shade"}}}));
+		EXPECT_EQ(objects[1], (active_object{light_active_object{.name = "ceiling", .glows = {"panel"}}}));
+
+		// the transition keeps the glows
+		root.set_light_transition("ceiling", "1s");
+		EXPECT_EQ(objects[1],
+		          (active_object{light_active_object{.name = "ceiling", .light = "1s", .glows = {"panel"}}}));
+	}
+
 	TEST(gfx_group, no_active_objects_by_default) {
 		EXPECT_TRUE(group{}.active_objects().empty());
 		EXPECT_TRUE(group{}.add_group({.name = "child"}).active_objects().empty());

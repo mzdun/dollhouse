@@ -107,6 +107,24 @@ namespace pyxel::io::testing {
 		                 }));
 	}
 
+	TEST(interactions_rules, glows) {
+		EXPECT_EQ(reasons({light_active_object{.name = "lamp", .glows = {"frame", "hinge"}}}), strings{});
+		EXPECT_EQ(reasons({light_active_object{.name = "lamp", .glows = {"frame", "frame"}}}),
+		          strings{"names group `frame` in `glows` twice"});
+		EXPECT_EQ(reasons({light_active_object{.name = "lamp", .glows = {"nothing"}}}),
+		          strings{"names group `nothing` in `glows`, which is not a node of the model"});
+		EXPECT_EQ(reasons({light_active_object{.name = "lamp", .glows = {"twice"}}}),
+		          strings{"names group `twice` in `glows`, which is the name of 2 nodes"});
+		EXPECT_EQ(reasons({light_active_object{.name = "lamp", .glows = {"lamp"}}}),
+		          strings{"names group `lamp` in `glows`, which is the name of a light"});
+		EXPECT_EQ(reasons({light_active_object{.name = "lamp", .glows = {"$x"}}}),
+		          strings{"names group `$x` in `glows`, which starts with a `$`"});
+
+		// a group may glow and be moved at once
+		EXPECT_EQ(check({window(), light_active_object{.name = "lamp", .glows = {"hinge"}}}, model()),
+		          std::vector<problem>{});
+	}
+
 	TEST(interactions_rules, lights_of_the_model) {
 		model_names names{};
 		names.add_light("x");

@@ -210,8 +210,9 @@ namespace pyxel::gfx::interactions {
 	// ---- active objects --------------------------------------------------
 
 	struct light_active_object {
-		std::string name;    // the name of a light in the same model
-		transition light{};  // "transitions": {"light": ...} in JSON
+		std::string name;                  // the name of a light in the same model
+		transition light{};                // "transitions": {"light": ...} in JSON
+		std::vector<std::string> glows{};  // the groups glowing with the light
 
 		bool operator==(light_active_object const&) const = default;
 	};

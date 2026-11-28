@@ -343,6 +343,43 @@ class TestGroup:
             "transitions": {"light": "150ms"},
         }
 
+    def test_glows(self, tmp_path: Path):
+        def fill(root: shapes.group):
+            lamp = root.add_group(name="lamp")
+            lamp.add(light(name="lamp-light"))
+            lamp.add_group(name="bulb").add(solid.cube(cm(1), cm(1), cm(1)))
+            lamp.add_group(name="shade")
+            assert root.set_light_glows("lamp-light", ["shade"]) is root
+            root.set_light_transition("lamp-light", "150ms")
+            root.set_light_glows("lamp-light", ["bulb", "shade"])
+
+        objects, path = build(tmp_path, fill)
+        (lamp,) = objects
+        assert isinstance(lamp, light_active_object)
+        assert lamp.name == "lamp-light"
+        assert lamp.light == "150ms"
+        assert lamp.glows == ["bulb", "shade"]
+        assert repr(lamp) == (
+            "light_active_object(name='lamp-light', light='150ms', "
+            "glows=['bulb', 'shade'])"
+        )
+        assert exported(path) == [
+            {
+                "name": "lamp-light",
+                "version": "1.0",
+                "transitions": {"light": "150ms"},
+                "glows": ["bulb", "shade"],
+            }
+        ]
+
+    def test_glows_are_checked_on_export(self, tmp_path: Path):
+        def fill(root: shapes.group):
+            root.add_group(name="lamp").add(light(name="lamp-light"))
+            root.set_light_glows("lamp-light", ["nothing"])
+
+        with pytest.raises(RuntimeError, match="names group `nothing` in `glows`"):
+            build(tmp_path, fill)
+
 
 class TestThreads:
     """The builders shared by threads; on a free-threaded interpreter, the

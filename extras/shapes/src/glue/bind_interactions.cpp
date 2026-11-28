@@ -228,7 +228,8 @@ namespace shapes::glue {
 		}
 
 		std::string light_object_repr(ia::light_active_object const& self) {
-			return std::format("light_active_object(name={}, light={})", str_repr(self.name), str_repr(self.light));
+			return std::format("light_active_object(name={}, light={}, glows={})", str_repr(self.name),
+			                   str_repr(self.light), items_repr(self.glows, str_repr));
 		}
 
 		// __eq__ of a mutable wrapper: both values are copied under their
@@ -506,14 +507,15 @@ namespace shapes::glue {
 			        .def("__repr__", &geo_repr);
 			def_value_eq<ia::geo_active_object>(geo);
 
-			auto light =
-			    py::class_<ia::light_active_object>(
-			        m, "light_active_object",
-			        "Declaration of the transition of a light, as returned by `group.active_objects`; declare one "
-			        "with `group.set_light_transition`.")
-			        .def_property_readonly("name", copy_member(&ia::light_active_object::name))
-			        .def_property_readonly("light", copy_member(&ia::light_active_object::light))
-			        .def("__repr__", &light_object_repr);
+			auto light = py::class_<ia::light_active_object>(
+			                 m, "light_active_object",
+			                 "Declaration of the transition and the glowing groups of a light, as returned by "
+			                 "`group.active_objects`; declare one with `group.set_light_transition` and "
+			                 "`group.set_light_glows`.")
+			                 .def_property_readonly("name", copy_member(&ia::light_active_object::name))
+			                 .def_property_readonly("light", copy_member(&ia::light_active_object::light))
+			                 .def_property_readonly("glows", copy_member(&ia::light_active_object::glows))
+			                 .def("__repr__", &light_object_repr);
 			def_value_eq<ia::light_active_object>(light);
 		}
 	}  // namespace

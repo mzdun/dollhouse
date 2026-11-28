@@ -5,19 +5,26 @@
 #include <string>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace pyxel::gfx {
-	group& group::set_light_transition(std::string name, interactions::transition rule) {
+	interactions::light_active_object& group::light_declaration(std::string name) {
 		for (auto& item : active_objects_) {
 			auto* const light = std::get_if<interactions::light_active_object>(&item);
-			if (light && light->name == name) {
-				light->light = std::move(rule);
-				return *this;
-			}
+			if (light && light->name == name) return *light;
 		}
 
-		active_objects_.emplace_back(
-		    interactions::light_active_object{.name = std::move(name), .light = std::move(rule)});
+		return std::get<interactions::light_active_object>(
+		    active_objects_.emplace_back(interactions::light_active_object{.name = std::move(name)}));
+	}
+
+	group& group::set_light_transition(std::string name, interactions::transition rule) {
+		light_declaration(std::move(name)).light = std::move(rule);
+		return *this;
+	}
+
+	group& group::set_light_glows(std::string name, std::vector<std::string> groups) {
+		light_declaration(std::move(name)).glows = std::move(groups);
 		return *this;
 	}
 

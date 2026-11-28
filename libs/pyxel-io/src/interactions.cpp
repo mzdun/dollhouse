@@ -281,6 +281,12 @@ namespace pyxel::io::interactions {
 				key(out, "light"sv);
 				string(out, item.light);
 			}
+			if (!item.glows.empty()) {
+				key(out, "glows"sv);
+				json_array glows{out};
+				for (auto const& group : item.glows)
+					string(out, group);
+			}
 		}
 	}  // namespace
 
