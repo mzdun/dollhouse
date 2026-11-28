@@ -219,6 +219,36 @@ namespace pyxel::app::testing {
 		EXPECT_EQ("during", backends.window_.title_);
 	}
 
+	TEST(loop, ui_keeps_the_input_it_wants) {
+		static constexpr input::action_command click{"click"};
+		static constexpr input::action_command type{"type"};
+		static constexpr input::axis_command drag{"drag"};
+
+		journal log{};
+		test_app app{log};
+		auto backends = std::make_unique<fake_stack>(log);
+		auto& stack = *backends;
+		stack.ui_.mouse_wanted = true;
+		stack.platform_.script = {
+		    {mouse_button_pressed{.button = input::mouse_button::left}, key_pressed{.key = input::key::a}},
+		    {mouse_button_released{.button = input::mouse_button::left}, mouse_moved{.dx = 5.0f}},
+		};
+
+		int clicks = 0;
+		int keys = 0;
+		float dragged = 0.0f;
+		app.input().add_mappings(input::mouse_button::left >> click, input::key::a >> type,
+		                         input::mouse_move::right >> drag);
+		app.input().add_listener(click, [&] { ++clicks; });
+		app.input().add_listener(type, [&] { ++keys; });
+		app.input().add_listener(drag, [&](input::axis_value value) { dragged += value.moved; });
+
+		app.run(stack);
+		EXPECT_EQ(clicks, 0);
+		EXPECT_EQ(keys, 1);
+		EXPECT_EQ(dragged, 0.0f);
+	}
+
 	TEST(main, init_hands_over) {
 		journal log{};
 		test_app app{log};

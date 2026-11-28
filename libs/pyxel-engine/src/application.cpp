@@ -24,6 +24,26 @@ namespace pyxel::app {
 			    },
 			    ev);
 		}
+
+		// the presses and the motion the UI wants stay with the UI; the
+		// releases, the gamepads and the loss of the focus go on, so
+		// nothing stays held
+		bool reaches_bindings(event const& ev, ui const* layer) noexcept {
+			if (!layer) return true;
+			return std::visit(
+			    [layer]<typename Event>(Event const&) {
+				    if constexpr (std::is_same_v<Event, key_pressed>) {
+					    return !layer->wants_keyboard();
+				    } else if constexpr (std::is_same_v<Event, mouse_button_pressed> ||
+				                         std::is_same_v<Event, mouse_moved> ||
+				                         std::is_same_v<Event, mouse_wheel_scrolled>) {
+					    return !layer->wants_mouse();
+				    } else {
+					    return true;
+				    }
+			    },
+			    ev);
+		}
 	}  // namespace
 
 	window::~window() = default;
@@ -56,6 +76,8 @@ namespace pyxel::app {
 	void application::report_error(std::string_view message) { std::println(stderr, "{}: error: {}", name(), message); }
 
 	extent application::pixel_size() const noexcept { return window_ ? window_->pixel_size() : extent{}; }
+
+	extent application::window_size() const noexcept { return window_ ? window_->size() : extent{}; }
 
 	int application::main(int argc, char* argv[]) {
 		try {
@@ -101,6 +123,7 @@ namespace pyxel::app {
 			last = now;
 
 			if (backends.info_revision() != info_revision) refresh_info();
+			input_.update(dt);
 			update(dt);
 			if (ui) {
 				ui->new_frame(window, dt);
@@ -133,11 +156,13 @@ namespace pyxel::app {
 			if (live_error) std::rethrow_exception(live_error);
 			for (auto const& ev : events) {
 				if (closes(ev, window.id())) quit();
+				if (reaches_bindings(ev, ui)) input_.handle(ev);
 				on_event(ev);
 			}
 			if (quit_) break;
 
 			if (window.minimized()) {
+				input_.release_all();
 				platform.idle();
 				last = clock::now();
 				continue;

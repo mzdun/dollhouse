@@ -7,6 +7,7 @@
 #include <memory>
 #include <pyxel/app/backends.hpp>
 #include <pyxel/app/driver.hpp>
+#include <pyxel/input/bindings.hpp>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -54,10 +55,21 @@ namespace pyxel::app {
 		void set_title(std::string const& title);
 		// in pixels; empty without a window
 		extent pixel_size() const noexcept;
+		// in screen coordinates, the unit of the mouse motion; empty
+		// without a window
+		extent window_size() const noexcept;
+
+		// Fed by the loop with the events the UI does not want for itself
+		// (see Event flow in docs/ui-framework-analysis.md), before
+		// on_event(); its axis listeners run at the start of each frame,
+		// before update(). The application adds its mappings and listeners
+		// at any time, e.g. in setup().
+		input::bindings& input() noexcept { return input_; }
 
 	private:
 		window* window_{nullptr};
 		bool quit_{false};
+		input::bindings input_{};
 		std::vector<info_line> backend_info_{};
 	};
 }  // namespace pyxel::app
