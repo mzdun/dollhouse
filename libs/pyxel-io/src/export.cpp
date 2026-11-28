@@ -211,6 +211,18 @@ namespace pyxel::io {
 			material->AddProperty(&metallic, 1, AI_MATKEY_METALLIC_FACTOR);
 			material->AddProperty(&roughness, 1, AI_MATKEY_ROUGHNESS_FACTOR);
 
+			// The glTF 2 exporter writes the color as emissiveFactor, and the
+			// strength, unless it is 1, as KHR_materials_emissive_strength;
+			// the other exporters write the color only (Ke in an MTL file),
+			// and the strength is lost. The alpha is not used.
+			auto const& emissive = paint.emissive;
+			if (emissive.r != 0 || emissive.g != 0 || emissive.b != 0) {
+				aiColor3D const linear{to_linear(emissive.r), to_linear(emissive.g), to_linear(emissive.b)};
+				material->AddProperty(&linear, 1, AI_MATKEY_COLOR_EMISSIVE);
+				if (paint.emissive_strength != 1.0f)
+					material->AddProperty(&paint.emissive_strength, 1, AI_MATKEY_EMISSIVE_INTENSITY);
+			}
+
 			return material;
 		}
 

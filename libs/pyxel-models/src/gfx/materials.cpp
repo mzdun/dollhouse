@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Marcin Zdun
 // This code is licensed under MIT license (see LICENSE for details)
 
+#include <cmath>
 #include <format>
 #include <pyxel/gfx/materials.hpp>
 #include <stdexcept>
@@ -13,6 +14,10 @@ namespace pyxel::gfx {
 			throw std::invalid_argument(std::format("paint: roughness must be within [0, 1], not {}", opts.roughness));
 		if (!(opts.metallic >= 0.0f && opts.metallic <= 1.0f))
 			throw std::invalid_argument(std::format("paint: metallic must be within [0, 1], not {}", opts.metallic));
+		if (!(opts.emissive_strength >= 0.0f && std::isfinite(opts.emissive_strength))) {
+			throw std::invalid_argument(std::format("paint: emissive strength must be finite and not negative, not {}",
+			                                        opts.emissive_strength));
+		}
 		return register_material(name, opts);
 	}
 
