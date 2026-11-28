@@ -12,6 +12,8 @@ set(SRCS
   src/moving_average.hpp
   src/options.cpp
   src/options.hpp
+  src/panels/controls.cpp
+  src/panels/controls.hpp
   src/panels/log.cpp
   src/panels/log.hpp
   src/panels/sun.cpp

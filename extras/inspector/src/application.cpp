@@ -16,6 +16,7 @@
 #include <string>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace inspector {
 	using namespace std::literals;
@@ -61,12 +62,62 @@ namespace inspector {
 		draw_menu();
 		log_.draw(*this);
 		sun_panel_.draw(*this);
+		controls_panel_.draw(*this);
 		if (show_demo_) ImGui::ShowDemoWindow(&show_demo_);
 	}
 
 	void application::shutdown() {
 		// stops the watcher first, as it wakes the loader up
 		loader_.shutdown();
+	}
+
+	namespace {
+		namespace gfx_ia = pyxel::gfx::interactions;
+
+		// the value of the slot of the name, if it has the type T
+		template <typename T>
+		T slot_of(gfx_ia::loaded_object const& object, gfx_ia::storage const& storage, std::string_view name, T def) {
+			for (size_t index = 0; index < object.slots.size() && index < storage.slots.size(); ++index) {
+				if (object.slots[index].name != name) continue;
+				if (auto const* value = std::get_if<T>(&storage.slots[index])) return *value;
+				break;
+			}
+			return def;
+		}
+
+		// the update expression of a light source, `enabled ? intensity : 0`
+		double light_intensity(gfx_ia::loaded_object const& object, gfx_ia::storage const& storage) {
+			if (!slot_of(object, storage, "enabled"sv, true)) return 0.0;
+			return slot_of(object, storage, "intensity"sv, gfx_ia::factor_t{1.0}).value;
+		}
+	}  // namespace
+
+	void application::next_slot_value(size_t object_index, size_t slot_index, gfx_ia::slot_value const& next) {
+		if (object_index >= model_.objects.size() || object_index >= storage_.size()) return;
+		auto const& loaded = model_.objects[object_index];
+		auto& storage = storage_[object_index];
+		if (loaded.object.kind != gfx_ia::object_kind::light || slot_index >= storage.slots.size()) return;
+
+		auto& slot = storage.slots[slot_index];
+		if (slot == next || slot.index() != next.index()) return;
+		slot = next;
+
+		// TODO: a transition from the old intensity, once there is timing
+		storage.light = light_intensity(loaded.object, storage);
+		if (!loaded.glowing.empty()) redraw();
+	}
+
+	void application::redraw() {
+		if (!scene_) return;
+
+		// one per object; glow_factors() skips the geometry-based ones
+		std::vector<double> light_factors(model_.objects.size(), 1.0);
+		for (size_t index = 0; index < light_factors.size() && index < storage_.size(); ++index)
+			light_factors[index] = storage_[index].light.value_or(1.0);
+
+		auto const glows = model_.glow_factors(light_factors);
+		// TODO: the moves of the active objects, once they have states
+		scene_->set_draws(pyxel::draw_list(model_, {}, glows));
 	}
 
 	void application::aim_sun(inspector::sun_angles const& angles) {
@@ -117,12 +168,18 @@ namespace inspector {
 		if (auto* next = std::get_if<loaded>(&result)) {
 			model_ = std::move(next->model);
 			notes_ = std::move(next->notes);
+
+			// every reload starts the objects over, from their defaults
+			storage_.clear();
+			storage_.reserve(model_.objects.size());
+			for (auto const& object : model_.objects)
+				storage_.push_back(object.object.storage);
+
 			error_.clear();
 			update_title();
 			if (scene_) {
 				scene_->set_model(model_);
-				// TODO: the moves of the active objects, once they have states
-				scene_->set_draws(pyxel::draw_list(model_));
+				redraw();
 			}
 			if (next->resets != resets_applied_) {
 				resets_applied_ = next->resets;

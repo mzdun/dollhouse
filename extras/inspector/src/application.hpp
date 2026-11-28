@@ -18,6 +18,7 @@
 #include "controls.hpp"
 #include "loader.hpp"
 #include "options.hpp"
+#include "panels/controls.hpp"
 #include "panels/log.hpp"
 #include "panels/sun.hpp"
 
@@ -53,6 +54,13 @@ namespace inspector {
 		bool loading() const noexcept { return loader_.loading(); }
 		std::string const& error() const noexcept { return error_; }
 		std::vector<pyxel::io::interactions::note> const& notes() const noexcept { return notes_; }
+		pyxel::gfx::loaded_model const& model() const noexcept { return model_; }
+		// one per model().objects: the values of its slots and channels
+		std::vector<pyxel::gfx::interactions::storage> const& storage() const noexcept { return storage_; }
+		// sets a slot of a light source at once, with no transition, and
+		// redraws its glowing groups; ignores other objects, a value of
+		// another type and the indices out of range
+		void next_slot_value(size_t object, size_t slot, pyxel::gfx::interactions::slot_value const& next);
 		pyxel::camera const& camera() const noexcept { return camera_; }
 		pyxel::sun const& sun() const noexcept { return sun_; }
 		inspector::sun_angles const& sun_aim() const noexcept { return sun_angles_; }
@@ -80,9 +88,13 @@ namespace inspector {
 		// gets a new size
 		void update_camera();
 		void update_title();
+		// hands the draws over to the scene, with the groups glowing with
+		// the intensity of their light sources
+		void redraw();
 
 		options options_{};
 		pyxel::gfx::loaded_model model_{};
+		std::vector<pyxel::gfx::interactions::storage> storage_{};
 		std::vector<pyxel::io::interactions::note> notes_{};
 		std::string error_{};
 		pyxel::orbit orbit_{};
@@ -110,6 +122,7 @@ namespace inspector {
 		bool show_demo_{false};
 		panels::log log_{};
 		panels::sun sun_panel_{};
+		panels::controls controls_panel_{};
 		// last: its thread stops before anything else here is gone
 		loader loader_{};
 	};
