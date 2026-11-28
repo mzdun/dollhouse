@@ -11,14 +11,15 @@
 #include <vector>
 
 namespace pyxel::sdl3::gpu {
-	// Draws the meshes of a model with the scene shaders (diffuse, lit by
-	// the sun and the ambient light), into the renderer's depth buffer, with
-	// the back faces culled; the front faces are counter-clockwise, as in
-	// glTF 2. The meshes with an alpha under 1 are drawn after the opaque
-	// ones, from the farthest to the nearest (by the middle of each mesh),
-	// blended over what is behind them; they do not write the depth, and
-	// only their front faces are drawn. Meshes crossing each other may come
-	// out in the wrong order, as nothing is sorted within a mesh.
+	// Draws the meshes of a model with the scene shaders (the metallic/
+	// roughness materials of glTF 2, lit by the sun and the ambient light),
+	// into the renderer's depth buffer, with the back faces culled; the
+	// front faces are counter-clockwise, as in glTF 2. The meshes with an
+	// alpha under 1 are drawn after the opaque ones, from the farthest to
+	// the nearest (by the middle of each mesh), blended over what is behind
+	// them; they do not write the depth, and only their front faces are
+	// drawn. Meshes crossing each other may come out in the wrong order, as
+	// nothing is sorted within a mesh.
 	//
 	// Everything is called on the render thread. Create it after the
 	// renderer and destroy it before, with the GPU idle.
@@ -36,8 +37,9 @@ namespace pyxel::sdl3::gpu {
 		// what to draw; the meshes are indices into the model last set, and
 		// the ones it does not have are skipped
 		void set_draws(std::vector<draw_item> draws);
-		// the camera's projection times its view
-		void set_camera(glm::mat4 const& clip_from_world) noexcept;
+		// the camera's projection times its view, and where the camera is,
+		// in the world, which the reflections are seen from
+		void set_camera(glm::mat4 const& clip_from_world, glm::vec3 const& eye) noexcept;
 		void set_lighting(lighting const& light) noexcept;
 
 		void prepare(SDL_GPUCommandBuffer* commands) override;

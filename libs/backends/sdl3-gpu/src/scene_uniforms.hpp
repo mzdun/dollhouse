@@ -17,11 +17,17 @@ namespace pyxel::sdl3::gpu::scene {
 		glm::mat4 clip_from_model{1.0f};
 		// inverse transpose of the matrix of the node, in the upper 3x3
 		glm::mat4 normal_from_model{1.0f};
+		// the matrix of the node
+		glm::mat4 world_from_model{1.0f};
 	};
 
 	// fragment slot 0, for every draw
 	struct material_uniforms {
 		glm::vec4 base_color{1.0f};
+		float metallic{};
+		float roughness{1.0f};
+		float pad0{};
+		float pad1{};
 	};
 
 	// fragment slot 1, once a frame
@@ -32,6 +38,8 @@ namespace pyxel::sdl3::gpu::scene {
 		float pad0{};
 		glm::vec3 ambient_illuminance{};
 		float pad1{};
+		glm::vec3 camera_position{};
+		float pad2{};
 	};
 
 	inline constexpr unsigned draw_slot = 0;      // vertex
@@ -40,15 +48,19 @@ namespace pyxel::sdl3::gpu::scene {
 
 	static_assert(sizeof(glm::vec3) == 12 && sizeof(glm::vec4) == 16 && sizeof(glm::mat4) == 64);
 
-	static_assert(sizeof(draw_uniforms) == 128);
+	static_assert(sizeof(draw_uniforms) == 192);
 	static_assert(offsetof(draw_uniforms, normal_from_model) == 64);
+	static_assert(offsetof(draw_uniforms, world_from_model) == 128);
 
-	static_assert(sizeof(material_uniforms) == 16);
+	static_assert(sizeof(material_uniforms) == 32);
+	static_assert(offsetof(material_uniforms, metallic) == 16);
+	static_assert(offsetof(material_uniforms, roughness) == 20);
 
-	static_assert(sizeof(light_uniforms) == 48);
+	static_assert(sizeof(light_uniforms) == 64);
 	static_assert(offsetof(light_uniforms, exposure) == 12);
 	static_assert(offsetof(light_uniforms, sun_illuminance) == 16);
 	static_assert(offsetof(light_uniforms, ambient_illuminance) == 32);
+	static_assert(offsetof(light_uniforms, camera_position) == 48);
 
 	// the vertex buffer: positions and normals, interleaved, at the locations
 	// of vertex_input

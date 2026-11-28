@@ -26,7 +26,12 @@ namespace pyxel::sdl3::gpu {
 			    .first_index = checked<std::uint32_t>(result.indices.size()),
 			    .vertex_offset = checked<std::int32_t>(result.vertices.size()),
 			};
-			if (mesh.material < model.materials.size()) range.base_color = model.materials[mesh.material].base_color;
+			if (mesh.material < model.materials.size()) {
+				auto const& material = model.materials[mesh.material];
+				range.base_color = material.base_color;
+				range.metallic = material.metallic;
+				range.roughness = material.roughness;
+			}
 
 			auto const vertex_count = mesh.positions.size();
 			if (vertex_count > 0) {

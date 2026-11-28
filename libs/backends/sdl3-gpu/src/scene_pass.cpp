@@ -155,6 +155,7 @@ namespace pyxel::sdl3::gpu {
 		std::optional<packed_model> pending{};
 		std::vector<draw_item> draws{};
 		glm::mat4 clip_from_world{1.0f};
+		glm::vec3 eye{};
 		lighting light{};
 
 		void upload(SDL_GPUCommandBuffer* commands, packed_model const& model);
@@ -178,8 +179,9 @@ namespace pyxel::sdl3::gpu {
 
 	void scene_pass::set_draws(std::vector<draw_item> draws) { state_->draws = std::move(draws); }
 
-	void scene_pass::set_camera(glm::mat4 const& clip_from_world) noexcept {
+	void scene_pass::set_camera(glm::mat4 const& clip_from_world, glm::vec3 const& eye) noexcept {
 		state_->clip_from_world = clip_from_world;
+		state_->eye = eye;
 	}
 
 	void scene_pass::set_lighting(lighting const& light) noexcept { state_->light = light; }
@@ -250,6 +252,7 @@ namespace pyxel::sdl3::gpu {
 		    .exposure = current.light.exposure,
 		    .sun_illuminance = current.light.sun_illuminance,
 		    .ambient_illuminance = current.light.ambient_illuminance,
+		    .camera_position = current.eye,
 		};
 		SDL_PushGPUFragmentUniformData(commands, scene::light_slot, &light, sizeof(light));
 
@@ -282,10 +285,15 @@ namespace pyxel::sdl3::gpu {
 			scene::draw_uniforms const uniforms{
 			    .clip_from_model = clip_from_world * draw.world_from_model,
 			    .normal_from_model = draw.normal_from_model,
+			    .world_from_model = draw.world_from_model,
 			};
 			SDL_PushGPUVertexUniformData(commands, scene::draw_slot, &uniforms, sizeof(uniforms));
 
-			scene::material_uniforms const material{.base_color = mesh.base_color};
+			scene::material_uniforms const material{
+			    .base_color = mesh.base_color,
+			    .metallic = mesh.metallic,
+			    .roughness = mesh.roughness,
+			};
 			SDL_PushGPUFragmentUniformData(commands, scene::material_slot, &material, sizeof(material));
 
 			SDL_DrawGPUIndexedPrimitives(target, mesh.index_count, 1, mesh.first_index, mesh.vertex_offset, 0);

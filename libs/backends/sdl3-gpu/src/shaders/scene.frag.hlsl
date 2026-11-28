@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Marcin Zdun
 // This code is licensed under MIT license (see LICENSE for details)
 
+#include "brdf.hlsli"
 #include "scene.hlsli"
 
 // The sRGB transfer function; the swapchain is in the SDR composition, with
@@ -11,13 +12,15 @@ float3 linear_to_srgb(float3 color) {
 	return select(color <= 0.0031308f, low, high);
 }
 
-// A Lambertian surface: the luminance is albedo / pi times the illuminance
-// reaching the surface, the sun's falling with the cosine of its angle.
+// The metallic/roughness material of glTF 2, lit by the sun and by the
+// ambient light coming evenly from every direction (see brdf.hlsli).
 float4 main(fragment_input input) : SV_Target0 {
 	float3 normal = normalize(input.normal);
-	float facing = saturate(dot(normal, towards_sun));
-	float3 illuminance = ambient_illuminance + sun_illuminance * facing;
-	float3 luminance = base_color.rgb / PI * illuminance;
+	float3 to_camera = normalize(camera_position - input.world_position);
+	surface material = surface_of(base_color.rgb, metallic, roughness);
+
+	float3 luminance = directional_light(material, normal, towards_sun, to_camera, sun_illuminance) +
+	                   ambient_light(material, roughness, normal, to_camera, ambient_illuminance);
 
 	// no tone mapping yet: whatever is over 1 is clipped
 	float3 color = saturate(luminance * exposure);

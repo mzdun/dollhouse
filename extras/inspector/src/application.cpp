@@ -187,7 +187,7 @@ namespace inspector {
 		                        ? static_cast<float>(frame_size_.width) / static_cast<float>(frame_size_.height)
 		                        : 1.0f;
 		camera_ = orbit_.camera();
-		if (scene_) scene_->set_camera(camera_.projection(aspect) * camera_.view());
+		if (scene_) scene_->set_camera(camera_.projection(aspect) * camera_.view(), camera_.eye);
 	}
 
 	void application::update_title() {

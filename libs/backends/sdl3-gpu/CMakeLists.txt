@@ -36,6 +36,7 @@ add_shaders(pyxel-sdl3-gpu
         src/shaders/scene.frag.hlsl
         src/shaders/scene.vert.hlsl
     INCLUDES
+        src/shaders/brdf.hlsli
         src/shaders/scene.hlsli
 )
 
