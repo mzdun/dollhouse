@@ -55,6 +55,8 @@ namespace pyxel::sdl3 {
 	private:
 		void new_frame(app::window const& target, app::seconds dt) override;
 		void end_frame() override;
+		bool wants_mouse() const noexcept override { return ui_.wants_mouse(); }
+		bool wants_keyboard() const noexcept override { return ui_.wants_keyboard(); }
 
 		// destroyed bottom-up: the ImGui backends, the ImGui context, the
 		// scene pass, the window claim, the device, the window and SDL

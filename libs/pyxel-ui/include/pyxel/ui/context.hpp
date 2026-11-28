@@ -30,6 +30,9 @@ namespace pyxel::ui {
 
 		void new_frame(app::window const& target, app::seconds dt) override;
 		void end_frame() override;
+		// as ImGui tells it after the last frame
+		bool wants_mouse() const noexcept override;
+		bool wants_keyboard() const noexcept override;
 
 		ImGuiContext* get() const noexcept { return ctx_.get(); }
 
