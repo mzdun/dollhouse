@@ -4,6 +4,7 @@
 #pragma once
 
 #include <functional>
+#include <map>
 #include <memory>
 #include <pyxel/app/backends.hpp>
 #include <pyxel/sdl3/handles.hpp>
@@ -20,7 +21,8 @@ namespace pyxel::sdl3 {
 	};
 
 	// SDL itself: initialized in the constructor, quit in the destructor, so
-	// it has to outlive every window
+	// it has to outlive every window. Opens each gamepad SDL finds, also the
+	// ones connected before the start, and closes it once it is gone.
 	class platform : public app::platform {
 	public:
 		platform();
@@ -45,6 +47,7 @@ namespace pyxel::sdl3 {
 		static bool SDLCALL watch_events(void* self, SDL_Event* event);
 
 		sdl_session session_;
+		std::map<SDL_JoystickID, gamepad_ptr> gamepads_{};
 		event_listener* listener_{};
 		std::function<void()> redraw_{};
 	};
