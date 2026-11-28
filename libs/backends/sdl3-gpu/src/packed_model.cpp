@@ -3,6 +3,7 @@
 
 #include "packed_model.hpp"
 
+#include <cmath>
 #include <cstddef>
 #include <limits>
 #include <stdexcept>
@@ -15,7 +16,30 @@ namespace pyxel::sdl3::gpu {
 				throw std::length_error{"the model is too big for the scene pass"};
 			return static_cast<Target>(value);
 		}
+
+		// the texture, unless its image or its set of texture coordinates is
+		// not there
+		std::optional<gfx::loaded_model::texture> usable(gfx::loaded_model const& model,
+		                                                 std::optional<gfx::loaded_model::texture> const& texture) {
+			if (texture && texture->image < model.images.size() && texture->uv_set < gfx::loaded_model::uv_sets)
+				return texture;
+			return std::nullopt;
+		}
 	}  // namespace
+
+	scene::texture_coords coords_of(std::optional<gfx::loaded_model::texture> const& texture) noexcept {
+		if (!texture) return {};
+		// T(offset) · R(rotation) · S(scale), as KHR_texture_transform has it
+		auto const& transform = texture->transform;
+		auto const cos = std::cos(transform.rotation);
+		auto const sin = std::sin(transform.rotation);
+		auto const sx = transform.scale.x;
+		auto const sy = transform.scale.y;
+		return {
+		    .u_row = {cos * sx, sin * sy, transform.offset.x, static_cast<float>(texture->uv_set)},
+		    .v_row = {-sin * sx, cos * sy, transform.offset.y, 0.0f},
+		};
+	}
 
 	packed_model pack(gfx::loaded_model const& model) {
 		packed_model result{};
@@ -31,6 +55,12 @@ namespace pyxel::sdl3::gpu {
 				range.base_color = material.base_color;
 				range.metallic = material.metallic;
 				range.roughness = material.roughness;
+				range.alpha = material.alpha;
+				range.alpha_cutoff = material.alpha_cutoff;
+				range.base_color_texture = usable(model, material.base_color_texture);
+				range.metallic_roughness_texture = usable(model, material.metallic_roughness_texture);
+				range.occlusion_texture = usable(model, material.occlusion_texture);
+				range.occlusion_strength = material.occlusion_strength;
 			}
 
 			auto const vertex_count = mesh.positions.size();
@@ -43,10 +73,16 @@ namespace pyxel::sdl3::gpu {
 				}
 				range.center = (low + high) * 0.5f;
 			}
+			auto const uv = [&mesh](size_t set, size_t index) {
+				auto const& uvs = mesh.uvs[set];
+				return index < uvs.size() ? uvs[index] : glm::vec2{};
+			};
 			for (size_t index = 0; index < vertex_count; ++index) {
 				result.vertices.push_back({
 				    .position = mesh.positions[index],
 				    .normal = index < mesh.normals.size() ? mesh.normals[index] : glm::vec3{},
+				    .uv0 = uv(0, index),
+				    .uv1 = uv(1, index),
 				});
 			}
 
@@ -65,6 +101,7 @@ namespace pyxel::sdl3::gpu {
 
 		checked<std::uint32_t>(result.vertices.size() * sizeof(scene::vertex));
 		checked<std::uint32_t>(result.indices.size() * sizeof(std::uint32_t));
+		result.images = model.images;
 		return result;
 	}
 }  // namespace pyxel::sdl3::gpu

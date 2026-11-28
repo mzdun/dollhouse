@@ -62,6 +62,7 @@ find_package(glm REQUIRED)
 find_package(assimp REQUIRED)
 find_package(RapidJSON REQUIRED)
 find_package(SDL3 REQUIRED)
+find_package(stb REQUIRED)
 find_package(imgui REQUIRED)
 
 # mbits-args comes from external/args (branch feat/hooks) until a release

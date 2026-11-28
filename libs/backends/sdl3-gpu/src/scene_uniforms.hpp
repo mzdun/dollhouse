@@ -22,13 +22,27 @@ namespace pyxel::sdl3::gpu::scene {
 		glm::mat4 world_from_model{1.0f};
 	};
 
+	// Where a texture is read: its KHR_texture_transform, as the rows of a
+	// 2x3 matrix, u' = dot(u_row.xyz, (u, v, 1)) and v' with v_row, of the
+	// set of texture coordinates in u_row.w (0 or 1); v_row.w is not used.
+	struct texture_coords {
+		glm::vec4 u_row{1.0f, 0.0f, 0.0f, 0.0f};
+		glm::vec4 v_row{0.0f, 1.0f, 0.0f, 0.0f};
+	};
+
 	// fragment slot 0, for every draw
 	struct material_uniforms {
 		glm::vec4 base_color{1.0f};
 		float metallic{};
 		float roughness{1.0f};
-		float pad0{};
-		float pad1{};
+		// a pixel with its alpha under it is discarded: the cutoff of a
+		// mask, 0 for the other modes, which discards nothing
+		float alpha_cutoff{};
+		// how much of the occlusion there is: 0 is none, 1 all of it
+		float occlusion_strength{1.0f};
+		texture_coords base_color_coords{};
+		texture_coords metallic_roughness_coords{};
+		texture_coords occlusion_coords{};
 	};
 
 	// fragment slot 1, once a frame
@@ -48,15 +62,27 @@ namespace pyxel::sdl3::gpu::scene {
 	inline constexpr unsigned material_slot = 0;  // fragment
 	inline constexpr unsigned light_slot = 1;     // fragment
 
+	// the samplers of the fragment shader, in the order of their slots
+	enum class sampler_slot : unsigned { base_color, metallic_roughness, occlusion };
+	inline constexpr unsigned fragment_samplers = 3;
+
 	static_assert(sizeof(glm::vec3) == 12 && sizeof(glm::vec4) == 16 && sizeof(glm::mat4) == 64);
 
 	static_assert(sizeof(draw_uniforms) == 192);
 	static_assert(offsetof(draw_uniforms, normal_from_model) == 64);
 	static_assert(offsetof(draw_uniforms, world_from_model) == 128);
 
-	static_assert(sizeof(material_uniforms) == 32);
+	static_assert(sizeof(texture_coords) == 32);
+	static_assert(offsetof(texture_coords, v_row) == 16);
+
+	static_assert(sizeof(material_uniforms) == 128);
 	static_assert(offsetof(material_uniforms, metallic) == 16);
 	static_assert(offsetof(material_uniforms, roughness) == 20);
+	static_assert(offsetof(material_uniforms, alpha_cutoff) == 24);
+	static_assert(offsetof(material_uniforms, occlusion_strength) == 28);
+	static_assert(offsetof(material_uniforms, base_color_coords) == 32);
+	static_assert(offsetof(material_uniforms, metallic_roughness_coords) == 64);
+	static_assert(offsetof(material_uniforms, occlusion_coords) == 96);
 
 	static_assert(sizeof(light_uniforms) == 64);
 	static_assert(offsetof(light_uniforms, exposure) == 12);
@@ -65,12 +91,16 @@ namespace pyxel::sdl3::gpu::scene {
 	static_assert(offsetof(light_uniforms, ambient_illuminance) == 32);
 	static_assert(offsetof(light_uniforms, camera_position) == 48);
 
-	// the vertex buffer: positions and normals, interleaved, at the locations
-	// of vertex_input
+	// the vertex buffer: positions, normals and both sets of texture
+	// coordinates, interleaved, at the locations of vertex_input
 	struct vertex {
 		glm::vec3 position{};
 		glm::vec3 normal{};
+		glm::vec2 uv0{};
+		glm::vec2 uv1{};
 	};
-	static_assert(sizeof(vertex) == 24);
+	static_assert(sizeof(vertex) == 40);
 	static_assert(offsetof(vertex, normal) == 12);
+	static_assert(offsetof(vertex, uv0) == 24);
+	static_assert(offsetof(vertex, uv1) == 32);
 }  // namespace pyxel::sdl3::gpu::scene

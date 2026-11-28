@@ -54,6 +54,15 @@ namespace pyxel::io::sources {
 	// escape that is cut short or not hexadecimal stays as it is
 	std::string percent_decoded(std::string_view uri);
 
+	// The file of a texture named `name` in the materials, against
+	// `model_dir`; empty for the embedded ones ("*0" or a name of a texture
+	// in the scene) and the data URIs. The glTF 2 textures are URIs, so they
+	// are percent-decoded first, when `uri_paths` is set.
+	std::optional<std::filesystem::path> texture_file(aiScene const& scene,
+	                                                  std::string_view name,
+	                                                  std::filesystem::path const& model_dir,
+	                                                  bool uri_paths);
+
 	// The external textures of the materials, against `model_dir`. Skips
 	// the embedded ones ("*0" or a name of a texture in the scene) and the
 	// data URIs. The glTF 2 textures are URIs, so they are percent-decoded

@@ -7,9 +7,11 @@
 #include <assimp/postprocess.h>
 #include <assimp/scene.h>
 #include <assimp/Importer.hpp>
+#include <cmath>
 #include <cstdint>
 #include <filesystem>
 #include <format>
+#include <map>
 #include <memory>
 #include <numbers>
 #include <optional>
@@ -23,6 +25,7 @@
 #include <utility>
 #include <vector>
 #include "gltf2.hpp"
+#include "images.hpp"
 #include "sources.hpp"
 
 namespace pyxel::io {
@@ -82,6 +85,14 @@ namespace pyxel::io {
 				for (unsigned index = 0; index < source.mNumVertices; ++index)
 					result.normals.push_back(to_glm(source.mNormals[index]));
 			}
+			for (size_t channel = 0; channel < loaded_model::uv_sets; ++channel) {
+				auto const* uvs = source.mTextureCoords[channel];
+				if (!uvs) continue;
+				auto& target = result.uvs[channel];
+				target.reserve(source.mNumVertices);
+				for (unsigned index = 0; index < source.mNumVertices; ++index)
+					target.push_back({uvs[index].x, uvs[index].y});
+			}
 			// points and lines are left out
 			for (unsigned index = 0; index < source.mNumFaces; ++index) {
 				auto const& face = source.mFaces[index];
@@ -91,7 +102,152 @@ namespace pyxel::io {
 			return result;
 		}
 
-		loaded_model::material to_material(aiMaterial const& source) {
+		loaded_model::wrap to_wrap(int mode) noexcept {
+			switch (mode) {
+				case aiTextureMapMode_Clamp:
+					return loaded_model::wrap::clamp_to_edge;
+				case aiTextureMapMode_Mirror:
+					return loaded_model::wrap::mirrored_repeat;
+				default:
+					break;
+			}
+			return loaded_model::wrap::repeat;
+		}
+
+		// the filters of glTF 2, as the samplers have them
+		namespace gl {
+			inline constexpr int nearest = 9728;
+			inline constexpr int nearest_mipmap_nearest = 9984;
+			inline constexpr int linear_mipmap_nearest = 9985;
+			inline constexpr int nearest_mipmap_linear = 9986;
+			inline constexpr int linear_mipmap_linear = 9987;
+		}  // namespace gl
+
+		loaded_model::sampler to_sampler(aiMaterial const& source, aiTextureType type, unsigned index) {
+			using enum loaded_model::filter;
+			loaded_model::sampler result{};
+			if (int mode{}; source.Get(AI_MATKEY_MAPPINGMODE_U(type, index), mode) == aiReturn_SUCCESS)
+				result.wrap_u = to_wrap(mode);
+			if (int mode{}; source.Get(AI_MATKEY_MAPPINGMODE_V(type, index), mode) == aiReturn_SUCCESS)
+				result.wrap_v = to_wrap(mode);
+			if (int mag{}; source.Get(AI_MATKEY_GLTF_MAPPINGFILTER_MAG(type, index), mag) == aiReturn_SUCCESS)
+				result.mag = mag == gl::nearest ? nearest : linear;
+			if (int min{}; source.Get(AI_MATKEY_GLTF_MAPPINGFILTER_MIN(type, index), min) == aiReturn_SUCCESS) {
+				switch (min) {
+					case gl::nearest:
+						result.min = nearest;
+						result.mip = std::nullopt;
+						break;
+					case gl::nearest_mipmap_nearest:
+						result.min = nearest;
+						result.mip = nearest;
+						break;
+					case gl::linear_mipmap_nearest:
+						result.min = linear;
+						result.mip = nearest;
+						break;
+					case gl::nearest_mipmap_linear:
+						result.min = nearest;
+						result.mip = linear;
+						break;
+					case gl::linear_mipmap_linear:
+						result.min = linear;
+						result.mip = linear;
+						break;
+					default:  // LINEAR
+						result.min = linear;
+						result.mip = std::nullopt;
+						break;
+				}
+			}
+			return result;
+		}
+
+		// KHR_texture_transform, from what Assimp makes of it. Its glTF 2
+		// importer keeps the scale, negates the rotation, and moves the
+		// offset to Assimp's bottom-left origin, with the rotation around
+		// the middle of the image; FlipUVs then negates the rotation and
+		// the Y of the translation again. This undoes both (see
+		// SetMaterialTextureProperty in glTF2Importer.cpp and
+		// FlipUVsProcess::ProcessMaterial in ConvertToLHProcess.cpp).
+		loaded_model::uv_transform from_assimp(aiUVTransform const& source) noexcept {
+			auto const sx = static_cast<float>(source.mScaling.x);
+			auto const sy = static_cast<float>(source.mScaling.y);
+			auto const rotation = static_cast<float>(source.mRotation);
+			auto const cos = std::cos(rotation);
+			auto const sin = std::sin(rotation);
+			return {
+			    .offset = {static_cast<float>(source.mTranslation.x) - 0.5f * sx * (-cos + sin + 1.0f),
+			               0.5f * sy * (sin + cos - 1.0f) + 1.0f - sy + static_cast<float>(source.mTranslation.y)},
+			    .rotation = rotation,
+			    .scale = {sx, sy},
+			};
+		}
+
+		// Reads the images of the textures, each one once, however many
+		// materials use it.
+		class texture_reader {
+		public:
+			texture_reader(aiScene const& scene,
+			               std::filesystem::path model_dir,
+			               bool uri_paths,
+			               std::vector<loaded_model::image>& images)
+			    : scene_{scene}, model_dir_{std::move(model_dir)}, uri_paths_{uri_paths}, images_{images} {}
+
+			// the texts are glTF 2 URIs, and the material keys are the ones
+			// of its importer
+			bool gltf() const noexcept { return uri_paths_; }
+
+			// the texture of the type at the index; empty, if there is none,
+			// or if its image cannot be read
+			std::optional<loaded_model::texture> read(aiMaterial const& source,
+			                                          aiTextureType type,
+			                                          unsigned index = 0) {
+				aiString name{};
+				if (source.GetTexture(type, index, &name) != aiReturn_SUCCESS) return std::nullopt;
+				auto const image = image_of(name.C_Str());
+				if (!image) return std::nullopt;
+
+				loaded_model::texture result{.image = *image, .sampling = to_sampler(source, type, index)};
+				if (int set{}; source.Get(AI_MATKEY_UVWSRC(type, index), set) == aiReturn_SUCCESS && set > 0)
+					result.uv_set = static_cast<size_t>(set);
+				// the other formats mean something else by it
+				if (aiUVTransform transform{};
+				    uri_paths_ && source.Get(AI_MATKEY_UVTRANSFORM(type, index), transform) == aiReturn_SUCCESS)
+					result.transform = from_assimp(transform);
+				return result;
+			}
+
+		private:
+			std::optional<size_t> image_of(std::string const& name) {
+				if (auto const it = known_.find(name); it != known_.end()) return it->second;
+
+				std::optional<loaded_model::image> image{};
+				if (auto const* embedded = scene_.GetEmbeddedTexture(name.c_str())) {
+					image = images::from_embedded(*embedded, name);
+				} else if (auto const path = sources::texture_file(scene_, name, model_dir_, uri_paths_)) {
+					image = images::read(*path, name);
+				}
+
+				std::optional<size_t> index{};
+				if (image) {
+					index = images_.size();
+					images_.push_back(std::move(*image));
+				}
+				known_.emplace(name, index);
+				return index;
+			}
+
+			aiScene const& scene_;
+			std::filesystem::path model_dir_;
+			bool uri_paths_;
+			std::vector<loaded_model::image>& images_;
+			// by the name the materials use, with the images which cannot be
+			// read, too, so they are tried once
+			std::map<std::string, std::optional<size_t>> known_{};
+		};
+
+		loaded_model::material to_material(aiMaterial const& source, texture_reader& textures) {
 			loaded_model::material result{};
 			if (aiString name{}; source.Get(AI_MATKEY_NAME, name) == aiReturn_SUCCESS) result.name = name.C_Str();
 
@@ -106,22 +262,41 @@ namespace pyxel::io {
 					result.base_color.a = opacity;
 			}
 
-			// glTF 2 uses the alpha only in the BLEND mode: OPAQUE (the
-			// default) ignores it, MASK cuts it at alphaCutoff into fully
-			// opaque or fully transparent; with no textures, that is the
-			// whole material at once
+			// The alpha stays as the file has it; the mode says what it
+			// does. The glTF 2 importer always gives the mode, OPAQUE when
+			// the file has none; the other formats blend a material which
+			// is not fully opaque.
+			using enum loaded_model::alpha_mode;
 			if (aiString mode{}; source.Get(AI_MATKEY_GLTF_ALPHAMODE, mode) == aiReturn_SUCCESS) {
 				std::string_view const name{mode.C_Str()};
-				if (name == "OPAQUE") {
-					result.base_color.a = 1.0f;
-				} else if (name == "MASK") {
-					float cutoff{0.5f};
-					source.Get(AI_MATKEY_GLTF_ALPHACUTOFF, cutoff);
-					result.base_color.a = result.base_color.a >= cutoff ? 1.0f : 0.0f;
-				}
+				result.alpha = name == "MASK" ? mask : name == "BLEND" ? blend : opaque;
+				source.Get(AI_MATKEY_GLTF_ALPHACUTOFF, result.alpha_cutoff);
+			} else {
+				result.alpha = result.base_color.a < 1.0f ? blend : opaque;
 			}
 			source.Get(AI_MATKEY_METALLIC_FACTOR, result.metallic);
 			source.Get(AI_MATKEY_ROUGHNESS_FACTOR, result.roughness);
+
+			// the glTF 2 importer puts the base color texture under both
+			// types; other formats have the diffuse one only
+			result.base_color_texture = textures.read(source, aiTextureType_BASE_COLOR);
+			if (!result.base_color_texture) result.base_color_texture = textures.read(source, aiTextureType_DIFFUSE);
+			// glTF 2 only: the other formats have no such packed map; the
+			// type is aiTextureType_UNKNOWN up to Assimp 5.4, and one of its
+			// own after that, which the key names in either
+			if (textures.gltf())
+				result.metallic_roughness_texture =
+				    textures.read(source, AI_MATKEY_GLTF_PBRMETALLICROUGHNESS_METALLICROUGHNESS_TEXTURE);
+			// The glTF 2 importer keeps the occlusion as a light map; in the
+			// other formats, a light map is baked lighting, which has no
+			// place here. Assimp 5.4 puts the strength under a key of its
+			// own, not the one its header names.
+			if (textures.gltf()) {
+				result.occlusion_texture = textures.read(source, aiTextureType_LIGHTMAP);
+				if (source.Get(AI_MATKEY_GLTF_TEXTURE_STRENGTH(aiTextureType_LIGHTMAP, 0), result.occlusion_strength) !=
+				    aiReturn_SUCCESS)
+					source.Get("$tex.file.strength", aiTextureType_LIGHTMAP, 0, result.occlusion_strength);
+			}
 			return result;
 		}
 
@@ -227,8 +402,11 @@ namespace pyxel::io {
 
 		// Assimp takes the path as UTF-8 (see export_scene)
 		auto const path_u8 = as_str(path.u8string());
-		auto const* scene =
-		    importer.ReadFile(path_u8, aiProcess_Triangulate | aiProcess_GenNormals | aiProcess_ValidateDataStructure);
+		// The glTF 2 importer turns V upside down, to the bottom-left origin
+		// of Assimp; FlipUVs takes every format back to the top-left origin
+		// of glTF 2, where the first row of an image is.
+		auto const* scene = importer.ReadFile(path_u8, aiProcess_Triangulate | aiProcess_GenNormals |
+		                                                   aiProcess_FlipUVs | aiProcess_ValidateDataStructure);
 		if (!scene || !scene->mRootNode) {
 			throw import_error(std::format("cannot read {}: {}", path_u8, importer.GetErrorString()),
 			                   std::move(files).take());
@@ -237,7 +415,8 @@ namespace pyxel::io {
 		imported_model result{};
 		auto& model = result.model;
 
-		sources::add_textures(*scene, std::filesystem::absolute(path).parent_path(), is_gltf2(path), files);
+		auto const model_dir = std::filesystem::absolute(path).parent_path();
+		sources::add_textures(*scene, model_dir, is_gltf2(path), files);
 		result.sources = std::move(files).take();
 
 		std::vector<aiNode const*> sources{};
@@ -247,9 +426,10 @@ namespace pyxel::io {
 		model.meshes.reserve(scene->mNumMeshes);
 		for (unsigned index = 0; index < scene->mNumMeshes; ++index)
 			model.meshes.push_back(to_mesh(*scene->mMeshes[index]));
+		texture_reader textures{*scene, model_dir, is_gltf2(path), model.images};
 		model.materials.reserve(scene->mNumMaterials);
 		for (unsigned index = 0; index < scene->mNumMaterials; ++index)
-			model.materials.push_back(to_material(*scene->mMaterials[index]));
+			model.materials.push_back(to_material(*scene->mMaterials[index], textures));
 		for (unsigned index = 0; index < scene->mNumLights; ++index)
 			add_light(*scene->mLights[index], model, sources);
 

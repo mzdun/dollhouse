@@ -3,7 +3,9 @@
 
 #pragma once
 
+#include <array>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <pyxel/gfx/light.hpp>
 #include <pyxel/gfx/loaded_object.hpp>
@@ -42,23 +44,116 @@ namespace pyxel::gfx {
 			bool operator==(node const&) const = default;
 		};
 
-		// triangles, with a normal for every vertex
+		// the texture coordinates of a mesh: glTF 2 has TEXCOORD_0 and
+		// TEXCOORD_1
+		static constexpr size_t uv_sets = 2;
+
+		// Triangles, with a normal for every vertex, and up to two sets of
+		// texture coordinates, as glTF 2 has them: (0, 0) is the top left
+		// corner of an image, (1, 1) the bottom right one.
 		struct mesh {
 			std::vector<glm::vec3> positions{};
 			std::vector<glm::vec3> normals{};
+			// each one empty, or one per vertex
+			std::array<std::vector<glm::vec2>, uv_sets> uvs{};
 			std::vector<unsigned> indices{};  // three per triangle
 			size_t material{};                // into `materials`
 
 			bool operator==(mesh const&) const = default;
 		};
 
+		// how a texture is read past its edges
+		enum class wrap { repeat, clamp_to_edge, mirrored_repeat };
+		// how a texture is read between its pixels
+		enum class filter { nearest, linear };
+
+		// The samplers of glTF 2. With no sampler, or no filters in it, a
+		// texture is read with the trilinear filtering.
+		struct sampler {
+			wrap wrap_u{wrap::repeat};
+			wrap wrap_v{wrap::repeat};
+			// for a texture larger on the screen than in its image
+			filter mag{filter::linear};
+			// for a texture smaller on the screen than in its image
+			filter min{filter::linear};
+			// between the mipmaps; empty, if the image is read without them
+			std::optional<filter> mip{filter::linear};
+
+			bool operator==(sampler const&) const = default;
+		};
+
+		// Decoded pixels: RGBA, 8 bits a channel, row after row from the
+		// top. The color channels are as the file has them: the color
+		// textures are in sRGB, the others are linear.
+		struct image {
+			// the file, or the name of the image embedded in the model
+			std::string name{};
+			unsigned width{};
+			unsigned height{};
+			std::vector<std::uint8_t> pixels{};  // width · height · 4
+
+			bool operator==(image const&) const = default;
+		};
+
+		// KHR_texture_transform: the texture coordinates of a mesh, as they
+		// are read for a texture, are
+		//
+		//     uv' = offset + R(rotation) · (scale · uv)
+		//
+		// with R(r) = [cos r, sin r; -sin r, cos r]; a positive rotation
+		// turns the image counter-clockwise on the surface.
+		struct uv_transform {
+			glm::vec2 offset{};
+			float rotation{};  // radians
+			glm::vec2 scale{1.0f};
+
+			bool operator==(uv_transform const&) const = default;
+		};
+
+		// an image of the model on a material
+		struct texture {
+			size_t image{};   // into `images`
+			size_t uv_set{};  // into mesh::uvs
+			sampler sampling{};
+			uv_transform transform{};
+
+			bool operator==(texture const&) const = default;
+		};
+
+		// What the alpha of a material, its base color times its texture,
+		// does: glTF 2 has the three modes.
+		enum class alpha_mode {
+			// nothing: the material is opaque, whatever its alpha
+			opaque,
+			// cuts the material where the alpha is under the cutoff, and
+			// leaves it opaque everywhere else
+			mask,
+			// blends the material over what is behind it
+			blend,
+		};
+
 		// metallic/roughness, as in glTF 2
 		struct material {
 			std::string name{};
-			// linear RGB, with the opacity as alpha
+			// linear RGB, with the alpha as the file has it, which only some
+			// of the alpha modes use
 			glm::vec4 base_color{1.0f};
 			float metallic{};
 			float roughness{1.0f};
+			// multiplied by base_color; empty for a texture which cannot be
+			// read, too
+			std::optional<texture> base_color_texture{};
+			alpha_mode alpha{alpha_mode::opaque};
+			// for the mask: an alpha under it is cut away
+			float alpha_cutoff{0.5f};
+			// linear; the blue channel multiplies `metallic`, the green one
+			// `roughness`
+			std::optional<texture> metallic_roughness_texture{};
+			// linear; the red channel is the share of the ambient light
+			// reaching the surface
+			std::optional<texture> occlusion_texture{};
+			// how much of the occlusion there is: 0 is none, 1 all of it
+			float occlusion_strength{1.0f};
 
 			bool operator==(material const&) const = default;
 		};
@@ -105,6 +200,8 @@ namespace pyxel::gfx {
 		std::vector<node> nodes{};
 		std::vector<mesh> meshes{};
 		std::vector<material> materials{};
+		// each one once, however many textures use it
+		std::vector<image> images{};
 		std::vector<light> lights{};
 		std::vector<active_object> objects{};
 

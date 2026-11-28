@@ -3,6 +3,7 @@
 
 #include <gtest/gtest.h>
 #include <cstdint>
+#include <numbers>
 #include <packed_model.hpp>
 #include <vector>
 
@@ -26,8 +27,9 @@ namespace pyxel::sdl3::gpu::testing {
 
 		TEST(packed_model, meshes_one_after_another) {
 			gfx::loaded_model model{};
-			model.materials = {{.name = "red", .base_color = {1, 0, 0, 1}},
-			                   {.name = "glass", .base_color = {0, 0, 1, 0.5f}}};
+			model.materials = {
+			    {.name = "red", .base_color = {1, 0, 0, 1}},
+			    {.name = "glass", .base_color = {0, 0, 1, 0.5f}, .alpha = gfx::loaded_model::alpha_mode::blend}};
 			model.meshes = {triangle(1), triangle(0, {0, 1, 0})};
 			// a quad: two triangles over four vertices
 			model.meshes[1].positions.push_back({1, 1, 0});
@@ -48,7 +50,8 @@ namespace pyxel::sdl3::gpu::testing {
 			                                        .index_count = 3,
 			                                        .vertex_offset = 0,
 			                                        .base_color = {0, 0, 1, 0.5f},
-			                                        .center = {0.5f, 0.5f, 0}}));
+			                                        .center = {0.5f, 0.5f, 0},
+			                                        .alpha = gfx::loaded_model::alpha_mode::blend}));
 			EXPECT_EQ(packed.meshes[1], (mesh_range{.first_index = 3,
 			                                        .index_count = 6,
 			                                        .vertex_offset = 3,
@@ -86,6 +89,111 @@ namespace pyxel::sdl3::gpu::testing {
 			EXPECT_EQ(packed.meshes[0].roughness, 0.25f);
 			EXPECT_EQ(packed.meshes[1].metallic, 0.0f);
 			EXPECT_EQ(packed.meshes[1].roughness, 1.0f);
+		}
+
+		TEST(packed_model, the_alpha_mode_decides_the_blending) {
+			using enum gfx::loaded_model::alpha_mode;
+			gfx::loaded_model model{};
+			model.materials = {
+			    // the alpha of an opaque material does nothing
+			    {.name = "opaque", .base_color = {1, 1, 1, 0.5f}},
+			    // a texture may bring an alpha the color does not have
+			    {.name = "blend", .alpha = blend},
+			    {.name = "mask", .base_color = {1, 1, 1, 0.5f}, .alpha = mask, .alpha_cutoff = 0.25f},
+			};
+			model.meshes = {triangle(0), triangle(1), triangle(2)};
+			auto const packed = pack(model);
+			ASSERT_EQ(packed.meshes.size(), 3u);
+			EXPECT_FALSE(packed.meshes[0].transparent());
+			EXPECT_TRUE(packed.meshes[1].transparent());
+			// cut in the shader, and drawn with the opaque meshes
+			EXPECT_FALSE(packed.meshes[2].transparent());
+			EXPECT_EQ(packed.meshes[2].alpha, mask);
+			EXPECT_EQ(packed.meshes[2].alpha_cutoff, 0.25f);
+		}
+
+		TEST(packed_model, coords_of_a_texture) {
+			auto const apply = [](gfx::loaded_model::uv_transform const& transform, glm::vec2 uv) {
+				auto const coords = coords_of(gfx::loaded_model::texture{.transform = transform});
+				glm::vec3 const point{uv, 1.0f};
+				return glm::vec2{glm::dot(glm::vec3{coords.u_row}, point), glm::dot(glm::vec3{coords.v_row}, point)};
+			};
+			auto const expect_near = [](glm::vec2 actual, glm::vec2 expected) {
+				EXPECT_NEAR(actual.x, expected.x, 1e-6f);
+				EXPECT_NEAR(actual.y, expected.y, 1e-6f);
+			};
+
+			expect_near(apply({}, {0.25f, 0.75f}), {0.25f, 0.75f});
+			// V upside down
+			expect_near(apply({.offset = {0, 1}, .scale = {1, -1}}, {0.25f, 0.75f}), {0.25f, 0.25f});
+			// scaled first, then turned, then moved: a quarter turn takes
+			// (1, 0) to (0, -1), as the matrix of the extension has it
+			expect_near(
+			    apply({.offset = {0.5f, 0.5f}, .rotation = std::numbers::pi_v<float> / 2, .scale = {2, 1}}, {0.5f, 0}),
+			    {0.5f, -0.5f});
+
+			// the set of texture coordinates goes along, in u_row.w
+			EXPECT_EQ(coords_of(gfx::loaded_model::texture{.uv_set = 1}).u_row.w, 1.0f);
+			// with no texture, the first set, as it is
+			auto const none = coords_of(std::nullopt);
+			EXPECT_EQ(none.u_row, (glm::vec4{1, 0, 0, 0}));
+			EXPECT_EQ(none.v_row, (glm::vec4{0, 1, 0, 0}));
+		}
+
+		TEST(packed_model, metallic_roughness_and_occlusion_textures) {
+			using gfx::loaded_model;
+			loaded_model model{};
+			model.images = {{.name = "orm", .width = 1, .height = 1, .pixels = {255, 128, 0, 255}}};
+			model.materials = {
+			    {.name = "stone",
+			     .metallic_roughness_texture = loaded_model::texture{.image = 0},
+			     .occlusion_texture = loaded_model::texture{.image = 0, .uv_set = 1},
+			     .occlusion_strength = 0.5f},
+			    // an image the model does not have
+			    {.name = "lost", .occlusion_texture = loaded_model::texture{.image = 3}},
+			};
+			model.meshes = {triangle(0), triangle(1)};
+			auto const packed = pack(model);
+			ASSERT_EQ(packed.meshes.size(), 2u);
+			EXPECT_EQ(packed.meshes[0].metallic_roughness_texture, loaded_model::texture{.image = 0});
+			EXPECT_EQ(packed.meshes[0].occlusion_texture, (loaded_model::texture{.image = 0, .uv_set = 1}));
+			EXPECT_EQ(packed.meshes[0].occlusion_strength, 0.5f);
+			EXPECT_EQ(packed.meshes[1].occlusion_texture, std::nullopt);
+		}
+
+		TEST(packed_model, texture_coordinates_of_both_sets) {
+			gfx::loaded_model model{};
+			model.meshes = {triangle(0)};
+			model.meshes[0].uvs[0] = {{0, 0}, {1, 0}, {0, 1}};
+			// a set shorter than the vertices: the rest is (0, 0)
+			model.meshes[0].uvs[1] = {{0.5f, 0.25f}};
+			auto const packed = pack(model);
+			ASSERT_EQ(packed.vertices.size(), 3u);
+			EXPECT_EQ(packed.vertices[1].uv0, (glm::vec2{1, 0}));
+			EXPECT_EQ(packed.vertices[2].uv0, (glm::vec2{0, 1}));
+			EXPECT_EQ(packed.vertices[0].uv1, (glm::vec2{0.5f, 0.25f}));
+			EXPECT_EQ(packed.vertices[2].uv1, (glm::vec2{0, 0}));
+		}
+
+		TEST(packed_model, base_color_texture_with_its_image) {
+			using gfx::loaded_model;
+			loaded_model model{};
+			loaded_model::texture const texture{
+			    .image = 0, .uv_set = 1, .sampling = {.wrap_u = loaded_model::wrap::clamp_to_edge}};
+			model.images = {{.name = "checker", .width = 1, .height = 1, .pixels = {1, 2, 3, 4}}};
+			model.materials = {
+			    {.name = "textured", .base_color_texture = texture},
+			    // an image the model does not have, and a set no mesh has
+			    {.name = "lost", .base_color_texture = loaded_model::texture{.image = 1}},
+			    {.name = "third set", .base_color_texture = loaded_model::texture{.image = 0, .uv_set = 2}},
+			};
+			model.meshes = {triangle(0), triangle(1), triangle(2)};
+			auto const packed = pack(model);
+			EXPECT_EQ(packed.images, model.images);
+			ASSERT_EQ(packed.meshes.size(), 3u);
+			EXPECT_EQ(packed.meshes[0].base_color_texture, texture);
+			EXPECT_EQ(packed.meshes[1].base_color_texture, std::nullopt);
+			EXPECT_EQ(packed.meshes[2].base_color_texture, std::nullopt);
 		}
 
 		TEST(packed_model, missing_normals_are_zero) {

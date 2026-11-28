@@ -89,6 +89,18 @@ namespace pyxel::io::sources {
 		return result;
 	}
 
+	std::optional<std::filesystem::path> texture_file(aiScene const& scene,
+	                                                  std::string_view name,
+	                                                  std::filesystem::path const& model_dir,
+	                                                  bool uri_paths) {
+		if (name.empty() || name.starts_with('*') || name.starts_with("data:")) return std::nullopt;
+		if (scene.GetEmbeddedTexture(std::string{name}.c_str())) return std::nullopt;
+
+		auto path = from_u8(uri_paths ? percent_decoded(name) : std::string{name});
+		if (path.is_relative()) path = model_dir / path;
+		return path;
+	}
+
 	void add_textures(aiScene const& scene, std::filesystem::path const& model_dir, bool uri_paths, file_list& files) {
 		for (unsigned material = 0; material < scene.mNumMaterials; ++material) {
 			auto const& source = *scene.mMaterials[material];
@@ -98,15 +110,11 @@ namespace pyxel::io::sources {
 					aiString name{};
 					if (source.GetTexture(texture_type, index, &name) != aiReturn_SUCCESS) continue;
 
-					std::string_view const view{name.C_Str()};
-					if (view.empty() || view.starts_with('*') || view.starts_with("data:")) continue;
-					if (scene.GetEmbeddedTexture(name.C_Str())) continue;
-
-					auto path = from_u8(uri_paths ? percent_decoded(view) : std::string{view});
-					if (path.is_relative()) path = model_dir / path;
+					auto const path = texture_file(scene, name.C_Str(), model_dir, uri_paths);
+					if (!path) continue;
 					std::error_code ec{};
-					auto const exists = std::filesystem::is_regular_file(path, ec);
-					files.add(path, exists);
+					auto const exists = std::filesystem::is_regular_file(*path, ec);
+					files.add(*path, exists);
 				}
 			}
 		}

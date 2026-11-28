@@ -6,6 +6,7 @@ pybind11/3.0.1
 assimp/5.4.3
 rapidjson/cci.20230929
 sdl/3.4.16
+stb/cci.20230920
 imgui/1.93.0-docking
 
 [options]
