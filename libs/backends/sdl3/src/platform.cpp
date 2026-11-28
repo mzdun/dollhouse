@@ -7,6 +7,8 @@
 #include <stdexcept>
 #include <utility>
 
+#include "translate.hpp"
+
 #if defined(__SANITIZE_THREAD__)  // GCC
 #define PYXEL_TSAN 1
 #elif defined(__has_feature)
@@ -52,7 +54,18 @@ namespace pyxel::sdl3 {
 				case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
 					events.emplace_back(app::window_close_requested{.window = event.window.windowID});
 					break;
+				case SDL_EVENT_GAMEPAD_ADDED:
+					// a gamepad SDL cannot open sends nothing; there is
+					// nobody to tell
+					if (gamepad_ptr pad{SDL_OpenGamepad(event.gdevice.which)})
+						gamepads_.insert_or_assign(event.gdevice.which, std::move(pad));
+					break;
+				case SDL_EVENT_GAMEPAD_REMOVED:
+					gamepads_.erase(event.gdevice.which);
+					events.emplace_back(app::gamepad_removed{.gamepad = event.gdevice.which});
+					break;
 				default:
+					if (auto translated = to_input_event(event)) events.push_back(std::move(*translated));
 					break;
 			}
 		}

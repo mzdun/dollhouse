@@ -7,6 +7,8 @@ set(SRCS
     include/pyxel/sdl3/window.hpp
 
     src/platform.cpp
+    src/translate.cpp
+    src/translate.hpp
     src/window.cpp
 )
 
@@ -29,10 +31,12 @@ set_target_properties(pyxel-sdl3 PROPERTIES FOLDER libs/backends)
 if(DOLLHOUSE_TESTING)
     set(TEST_SRCS
         tests/platform.test.cpp
+        tests/translate.test.cpp
     )
     source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/tests FILES ${TEST_SRCS})
 
     add_project_test(pyxel-sdl3 ${TEST_SRCS})
+    target_include_directories(pyxel-sdl3-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(pyxel-sdl3-test PUBLIC pyxel-sdl3 GTest::gmock_main)
 
     add_test(NAME pyxel-sdl3 COMMAND pyxel-sdl3-test "--gtest_output=xml:${TEST_REPORT_DIR}/pyxel-sdl3/${TEST_REPORT_FILE}")
