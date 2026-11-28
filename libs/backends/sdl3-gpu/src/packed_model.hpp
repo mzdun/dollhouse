@@ -11,7 +11,7 @@
 #include "scene_uniforms.hpp"
 
 namespace pyxel::sdl3::gpu {
-	// where a mesh is in the buffers of a packed_model, with its color
+	// where a mesh is in the buffers of a packed_model, with its material
 	struct mesh_range {
 		std::uint32_t first_index{};
 		std::uint32_t index_count{};
@@ -19,6 +19,9 @@ namespace pyxel::sdl3::gpu {
 		std::int32_t vertex_offset{};
 		// linear RGB, with the opacity as alpha
 		glm::vec4 base_color{1.0f};
+		// metallic/roughness, as in glTF 2
+		float metallic{};
+		float roughness{1.0f};
 		// the middle of the box around the vertices, in the space of the
 		// model; where the semi-transparent meshes are sorted by
 		glm::vec3 center{};
@@ -42,7 +45,7 @@ namespace pyxel::sdl3::gpu {
 	// Packs the meshes of the model. A vertex with no normal gets a zero one,
 	// a triangle pointing at a vertex the mesh does not have is left out,
 	// and so is an unfinished triangle at the end; a mesh with no material in
-	// the model is white. Throws std::length_error for a model too big for
+	// the model is white, rough and not metallic. Throws std::length_error for a model too big for
 	// 32-bit indices.
 	packed_model pack(gfx::loaded_model const& model);
 }  // namespace pyxel::sdl3::gpu

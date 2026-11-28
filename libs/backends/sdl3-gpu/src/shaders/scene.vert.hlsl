@@ -4,8 +4,11 @@
 #include "scene.hlsli"
 
 fragment_input main(vertex_input input) {
+	float4 position = float4(input.position, 1.0f);
+
 	fragment_input output;
-	output.position = mul(clip_from_model, float4(input.position, 1.0f));
+	output.position = mul(clip_from_model, position);
 	output.normal = mul((float3x3)normal_from_model, input.normal);
+	output.world_position = mul(world_from_model, position).xyz;
 	return output;
 }

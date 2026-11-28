@@ -72,6 +72,20 @@ namespace pyxel::sdl3::gpu::testing {
 			auto const packed = pack(model);
 			ASSERT_EQ(packed.meshes.size(), 1u);
 			EXPECT_EQ(packed.meshes[0].base_color, glm::vec4{1.0f});
+			EXPECT_EQ(packed.meshes[0].metallic, 0.0f);
+			EXPECT_EQ(packed.meshes[0].roughness, 1.0f);
+		}
+
+		TEST(packed_model, metallic_and_roughness_of_the_material) {
+			gfx::loaded_model model{};
+			model.materials = {{.name = "matte"}, {.name = "gold", .metallic = 1.0f, .roughness = 0.25f}};
+			model.meshes = {triangle(1), triangle(0)};
+			auto const packed = pack(model);
+			ASSERT_EQ(packed.meshes.size(), 2u);
+			EXPECT_EQ(packed.meshes[0].metallic, 1.0f);
+			EXPECT_EQ(packed.meshes[0].roughness, 0.25f);
+			EXPECT_EQ(packed.meshes[1].metallic, 0.0f);
+			EXPECT_EQ(packed.meshes[1].roughness, 1.0f);
 		}
 
 		TEST(packed_model, missing_normals_are_zero) {
