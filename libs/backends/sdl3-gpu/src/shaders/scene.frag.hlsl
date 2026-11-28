@@ -20,7 +20,8 @@ float2 texture_uv(texture_coords coords, fragment_input input) {
 }
 
 // The metallic/roughness material of glTF 2, lit by the sun and by the
-// ambient light coming evenly from every direction (see brdf.hlsli).
+// ambient light coming evenly from every direction (see brdf.hlsli), with
+// the light it emits on its own.
 float4 main(fragment_input input) : SV_Target0 {
 	float3 normal = normalize(input.normal);
 	float3 to_camera = normalize(camera_position - input.world_position);
@@ -40,8 +41,12 @@ float4 main(fragment_input input) : SV_Target0 {
 	float occluded = occlusion_map.Sample(occlusion_sampler, texture_uv(occlusion_coords, input)).r;
 	float occlusion = 1.0f + occlusion_strength * (occluded - 1.0f);
 
+	// the light of the surface itself, which nothing occludes
+	float3 emitted = emissive.rgb * emissive_map.Sample(emissive_sampler, texture_uv(emissive_coords, input)).rgb;
+
 	float3 luminance = directional_light(material, normal, towards_sun, to_camera, sun_illuminance) +
-	                   occlusion * ambient_light(material, surface_roughness, normal, to_camera, ambient_illuminance);
+	                   occlusion * ambient_light(material, surface_roughness, normal, to_camera, ambient_illuminance) +
+	                   emitted * emissive_luminance;
 
 	float3 color = apply_tone_map(tone_map, luminance * exposure);
 	// The alpha is what the transparent pipeline blends with; neither of the

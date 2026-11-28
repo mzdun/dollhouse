@@ -61,6 +61,8 @@ namespace pyxel::sdl3::gpu {
 				range.metallic_roughness_texture = usable(model, material.metallic_roughness_texture);
 				range.occlusion_texture = usable(model, material.occlusion_texture);
 				range.occlusion_strength = material.occlusion_strength;
+				range.emissive = material.emissive * material.emissive_strength;
+				range.emissive_texture = usable(model, material.emissive_texture);
 			}
 
 			auto const vertex_count = mesh.positions.size();

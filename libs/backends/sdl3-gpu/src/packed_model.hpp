@@ -38,6 +38,10 @@ namespace pyxel::sdl3::gpu {
 		std::optional<gfx::loaded_model::texture> metallic_roughness_texture{};
 		std::optional<gfx::loaded_model::texture> occlusion_texture{};
 		float occlusion_strength{1.0f};
+		// linear RGB, with the strength in it
+		glm::vec3 emissive{0.0f};
+		// sRGB, multiplied by emissive
+		std::optional<gfx::loaded_model::texture> emissive_texture{};
 
 		// drawn after the opaque meshes, blended over them
 		bool transparent() const noexcept { return alpha == gfx::loaded_model::alpha_mode::blend; }

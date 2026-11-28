@@ -43,6 +43,9 @@ namespace pyxel::sdl3::gpu::scene {
 		texture_coords base_color_coords{};
 		texture_coords metallic_roughness_coords{};
 		texture_coords occlusion_coords{};
+		// linear RGB, with the strength in it; w is not used
+		glm::vec4 emissive{0.0f};
+		texture_coords emissive_coords{};
 	};
 
 	// fragment slot 1, once a frame
@@ -53,7 +56,8 @@ namespace pyxel::sdl3::gpu::scene {
 		// the values of pyxel::tone_map
 		std::uint32_t tone_map{};
 		glm::vec3 ambient_illuminance{};
-		float pad1{};
+		// the luminance of an emissive 1
+		float emissive_luminance{};
 		glm::vec3 camera_position{};
 		float pad2{};
 	};
@@ -63,8 +67,8 @@ namespace pyxel::sdl3::gpu::scene {
 	inline constexpr unsigned light_slot = 1;     // fragment
 
 	// the samplers of the fragment shader, in the order of their slots
-	enum class sampler_slot : unsigned { base_color, metallic_roughness, occlusion };
-	inline constexpr unsigned fragment_samplers = 3;
+	enum class sampler_slot : unsigned { base_color, metallic_roughness, occlusion, emissive };
+	inline constexpr unsigned fragment_samplers = 4;
 
 	static_assert(sizeof(glm::vec3) == 12 && sizeof(glm::vec4) == 16 && sizeof(glm::mat4) == 64);
 
@@ -75,7 +79,9 @@ namespace pyxel::sdl3::gpu::scene {
 	static_assert(sizeof(texture_coords) == 32);
 	static_assert(offsetof(texture_coords, v_row) == 16);
 
-	static_assert(sizeof(material_uniforms) == 128);
+	static_assert(sizeof(material_uniforms) == 176);
+	static_assert(offsetof(material_uniforms, emissive) == 128);
+	static_assert(offsetof(material_uniforms, emissive_coords) == 144);
 	static_assert(offsetof(material_uniforms, metallic) == 16);
 	static_assert(offsetof(material_uniforms, roughness) == 20);
 	static_assert(offsetof(material_uniforms, alpha_cutoff) == 24);
@@ -89,6 +95,7 @@ namespace pyxel::sdl3::gpu::scene {
 	static_assert(offsetof(light_uniforms, sun_illuminance) == 16);
 	static_assert(offsetof(light_uniforms, tone_map) == 28);
 	static_assert(offsetof(light_uniforms, ambient_illuminance) == 32);
+	static_assert(offsetof(light_uniforms, emissive_luminance) == 44);
 	static_assert(offsetof(light_uniforms, camera_position) == 48);
 
 	// the vertex buffer: positions, normals and both sets of texture

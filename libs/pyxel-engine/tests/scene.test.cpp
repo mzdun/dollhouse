@@ -3,6 +3,7 @@
 
 #include <gtest/gtest.h>
 #include <array>
+#include <numbers>
 #include <pyxel/math/glm.hpp>
 #include <pyxel/scene.hpp>
 #include <pyxel/sun.hpp>
@@ -105,6 +106,8 @@ namespace pyxel::testing {
 			expect_near(light.ambient_illuminance, glm::vec3{0.2f});
 			EXPECT_EQ(light.exposure, 1.0f);
 			EXPECT_EQ(light.tone, tone_map::neutral);
+			// an emissive 1 as bright as white facing the sun of 1 lux
+			EXPECT_FLOAT_EQ(light.emissive_luminance, std::numbers::inv_pi_v<float>);
 		}
 
 		TEST(lighting, of_a_colored_sun) {
