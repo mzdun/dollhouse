@@ -44,6 +44,12 @@ namespace pyxel::io::interactions {
 				check_name(item.name);
 				if (!model_.lights.contains(item.name)) report("describes no light of the model"s);
 				if (!item.light.empty()) check_rule("the transition of the light"s, item.light, value_channels);
+
+				std::set<std::string_view> seen{};
+				for (auto const& group : item.glows) {
+					check_group(group, "in `glows`"sv);
+					if (!seen.insert(group).second) report(std::format("names group `{}` in `glows` twice", group));
+				}
 			}
 
 			void check(decl::geo_active_object const& item) {

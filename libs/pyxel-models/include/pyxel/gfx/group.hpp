@@ -113,12 +113,21 @@ namespace pyxel::gfx {
 		// name already declared on this group.
 		group& set_light_transition(std::string name, interactions::transition rule);
 
+		// Names the groups glowing with the light `name` (see Glowing groups
+		// in docs/model-interactions.md), adding an
+		// interactions::light_active_object to the list of active objects,
+		// or replacing the glows of the one of the same name already
+		// declared on this group, which keeps its transition.
+		group& set_light_glows(std::string name, std::vector<std::string> groups);
+
 		// Both kinds of objects, in the order they were added.
 		std::vector<interactions::active_object> const& active_objects() const noexcept { return active_objects_; }
 
 		void output(sink&, glm::dmat4 const& current) const override;
 
 	private:
+		// the object describing the light `name`, added, if there is none
+		interactions::light_active_object& light_declaration(std::string name);
 		void add_active_objects(sink& out) const;
 
 		std::string name_{};

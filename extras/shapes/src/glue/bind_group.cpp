@@ -166,6 +166,16 @@ namespace shapes::glue {
 		        "name"_a, "rule"_a, ref,
 		        "Declares the transition of the intensity of the light `name`, e.g. `\"150ms ease-out\"`, "
 		        "replacing the one declared on this group before; returns the group.")
+		    .def(
+		        "set_light_glows",
+		        [](group& self, std::string name, std::vector<std::string> groups) -> group& {
+			        return change(self,
+			                      [&](group& value) { value.set_light_glows(std::move(name), std::move(groups)); });
+		        },
+		        "name"_a, "groups"_a, ref,
+		        "Names the groups glowing with the light `name`: their emissive follows the intensity of the "
+		        "light. Replaces the groups named on this group before for that light, keeping its transition; "
+		        "returns the group. The names are checked when the model is exported.")
 		    .def_property_readonly(
 		        "active_objects",
 		        [](group const& self) { return read(self, [](group const& value) { return value.active_objects(); }); },

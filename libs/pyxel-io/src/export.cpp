@@ -600,7 +600,9 @@ namespace pyxel::io {
 						continue;
 					}
 					if (auto const* name = renamed_in(id, light->name)) {
-						result.push_back(decl::light_active_object{.name = *name, .light = light->light});
+						auto renamed_light = *light;
+						renamed_light.name = *name;
+						result.push_back(std::move(renamed_light));
 					} else if (written.contains(light->name)) {
 						result.push_back(item);
 					}
@@ -650,18 +652,22 @@ namespace pyxel::io {
 			throw std::runtime_error(message);
 		}
 
-		// the groups the geometry-based objects name, in their states and
-		// transitions; their nodes are kept, even with nothing in them
-		std::set<std::string, std::less<>> moved_groups(decl::active_objects const& objects) {
+		// the groups the active objects name: the geometry-based ones in
+		// their states and transitions, the ones describing lights in their
+		// glows; their nodes are kept, even with nothing in them
+		std::set<std::string, std::less<>> named_groups(decl::active_objects const& objects) {
 			std::set<std::string, std::less<>> result{};
 			for (auto const& item : objects) {
-				auto const* geo = std::get_if<decl::geo_active_object>(&item);
-				if (!geo) continue;
-				for (auto const& state : geo->states) {
+				if (auto const* light = std::get_if<decl::light_active_object>(&item)) {
+					result.insert(light->glows.begin(), light->glows.end());
+					continue;
+				}
+				auto const& geo = std::get<decl::geo_active_object>(item);
+				for (auto const& state : geo.states) {
 					for (auto const& [group, changes] : state.groups)
 						result.insert(group);
 				}
-				for (auto const& [group, rule] : geo->transitions.groups)
+				for (auto const& [group, rule] : geo.transitions.groups)
 					result.insert(group);
 			}
 			return result;
@@ -703,9 +709,9 @@ namespace pyxel::io {
 			                                     gltf2::text_base_format_id));
 		}
 
-		// the groups moved by the geometry-based objects do not depend on the
-		// names of the lights; the objects describing lights do
-		auto const [scene, lights] = make_scene(out, repo, is_gltf2, moved_groups(collect_active_objects(out, {})));
+		// the groups named by the objects do not depend on the names of the
+		// lights; the names of the objects describing lights do
+		auto const [scene, lights] = make_scene(out, repo, is_gltf2, named_groups(collect_active_objects(out, {})));
 		auto const objects = collect_active_objects(out, lights);
 
 		Assimp::ExportProperties properties{};
