@@ -22,16 +22,20 @@ namespace pyxel {
 		return glm::mat4{glm::transpose(glm::inverse(upper))};
 	}
 
-	std::vector<draw_item> draw_list(gfx::loaded_model const& model, std::span<glm::mat4 const> moves) {
+	std::vector<draw_item> draw_list(gfx::loaded_model const& model,
+	                                 std::span<glm::mat4 const> moves,
+	                                 std::span<float const> glows) {
 		auto const world = model.world_matrices(moves);
 		std::vector<draw_item> result{};
 		for (size_t index = 0; index < model.nodes.size(); ++index) {
 			auto const& meshes = model.nodes[index].meshes;
 			if (meshes.empty()) continue;
 			auto const normal = normal_matrix(world[index]);
+			auto const glow = index < glows.size() ? glows[index] : 1.0f;
 			for (auto const mesh : meshes) {
 				if (mesh >= model.meshes.size()) continue;
-				result.push_back({.mesh = mesh, .world_from_model = world[index], .normal_from_model = normal});
+				result.push_back(
+				    {.mesh = mesh, .world_from_model = world[index], .normal_from_model = normal, .glow = glow});
 			}
 		}
 		return result;

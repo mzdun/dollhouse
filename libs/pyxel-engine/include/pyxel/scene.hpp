@@ -24,14 +24,21 @@ namespace pyxel {
 		// inverse transpose of world_from_model, in the upper 3x3, for the
 		// normals; the rest is the identity
 		glm::mat4 normal_from_model{1.0f};
+		// multiplies the emissive of the mesh (see
+		// loaded_model::glow_factors)
+		float glow{1.0f};
 
 		bool operator==(draw_item const&) const = default;
 	};
 
 	// Every mesh of every node, in the order of the nodes and then of their
 	// meshes, placed by loaded_model::world_matrices(moves). Meshes not in
-	// the model are left out.
-	std::vector<draw_item> draw_list(gfx::loaded_model const& model, std::span<glm::mat4 const> moves = {});
+	// the model are left out. Each mesh glows with the factor of its node
+	// from `glows`, one per node; a node past the end of `glows` glows with
+	// 1.
+	std::vector<draw_item> draw_list(gfx::loaded_model const& model,
+	                                 std::span<glm::mat4 const> moves = {},
+	                                 std::span<float const> glows = {});
 
 	// the inverse transpose of the upper 3x3 of `world`, as a 4x4; the
 	// matrix itself, when it has no inverse (a scale of zero)

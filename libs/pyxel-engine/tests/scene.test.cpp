@@ -64,6 +64,21 @@ namespace pyxel::testing {
 			expect_near(glm::vec3{draws[1].world_from_model[3]}, {11, 2, 3});
 		}
 
+		TEST(draw_list, glows_with_its_node) {
+			EXPECT_EQ(draw_list(two_nodes())[0].glow, 1.0f);
+
+			std::vector<float> const glows{0.25f, 0.5f, 0.75f};
+			auto const draws = draw_list(two_nodes(), {}, glows);
+			ASSERT_EQ(draws.size(), 3u);
+			EXPECT_EQ(draws[0].glow, 0.25f);
+			EXPECT_EQ(draws[1].glow, 0.5f);
+			EXPECT_EQ(draws[2].glow, 0.5f);
+
+			// a node past the end glows with 1
+			std::vector<float> const only_root{0.0f};
+			EXPECT_EQ(draw_list(two_nodes(), {}, only_root)[1].glow, 1.0f);
+		}
+
 		TEST(draw_list, empty_model) { EXPECT_TRUE(draw_list(gfx::loaded_model{}).empty()); }
 
 		TEST(normal_matrix, rotation_stays) {
