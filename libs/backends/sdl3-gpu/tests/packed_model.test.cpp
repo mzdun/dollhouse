@@ -161,6 +161,27 @@ namespace pyxel::sdl3::gpu::testing {
 			EXPECT_EQ(packed.meshes[1].occlusion_texture, std::nullopt);
 		}
 
+		TEST(packed_model, emissive_with_its_strength) {
+			using gfx::loaded_model;
+			loaded_model model{};
+			model.images = {{.name = "glow", .width = 1, .height = 1, .pixels = {255, 255, 255, 255}}};
+			model.materials = {
+			    {.name = "lamp",
+			     .emissive = {1, 0.5f, 0},
+			     .emissive_strength = 4.0f,
+			     .emissive_texture = loaded_model::texture{.image = 0}},
+			    {.name = "plain"},
+			};
+			model.meshes = {triangle(0), triangle(1)};
+			auto const packed = pack(model);
+			ASSERT_EQ(packed.meshes.size(), 2u);
+			// the strength goes into the color
+			EXPECT_EQ(packed.meshes[0].emissive, (glm::vec3{4, 2, 0}));
+			EXPECT_EQ(packed.meshes[0].emissive_texture, loaded_model::texture{.image = 0});
+			EXPECT_EQ(packed.meshes[1].emissive, glm::vec3{0.0f});
+			EXPECT_EQ(packed.meshes[1].emissive_texture, std::nullopt);
+		}
+
 		TEST(packed_model, texture_coordinates_of_both_sets) {
 			gfx::loaded_model model{};
 			model.meshes = {triangle(0)};

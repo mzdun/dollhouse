@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <numbers>
 #include <pyxel/gfx/loaded_model.hpp>
 #include <pyxel/gfx/materials.hpp>
 #include <pyxel/math/glm.hpp>
@@ -64,6 +65,12 @@ namespace pyxel {
 		float exposure{1.0f};
 		// applied after the exposure
 		tone_map tone{tone_map::neutral};
+		// The luminance of an emissive 1 (see loaded_model::material). glTF 2
+		// gives the emissive no unit; the viewers show an emissive 1 about
+		// as bright as a white surface lit head-on by a light of intensity
+		// 1. With the sun at 1 lux, that is 1 / π, a placeholder until the
+		// sun and the exposure have units of their own.
+		float emissive_luminance{std::numbers::inv_pi_v<float>};
 
 		bool operator==(lighting const&) const = default;
 	};

@@ -49,6 +49,9 @@ cbuffer material_uniforms : register(b0, space3) {
 	texture_coords base_color_coords;
 	texture_coords metallic_roughness_coords;
 	texture_coords occlusion_coords;
+	// linear RGB, with the strength in it; w is not used
+	float4 emissive;
+	texture_coords emissive_coords;
 };
 
 // The fragment samplers, in the order of scene::sampler_slot; white for a
@@ -69,6 +72,9 @@ COMBINED_IMAGE_SAMPLER SamplerState metallic_roughness_sampler : register(s1, sp
 // linear: the share of the ambient light reaching the surface, in red
 COMBINED_IMAGE_SAMPLER Texture2D<float4> occlusion_map : register(t2, space2);
 COMBINED_IMAGE_SAMPLER SamplerState occlusion_sampler : register(s2, space2);
+// sRGB, decoded by the GPU on reading
+COMBINED_IMAGE_SAMPLER Texture2D<float4> emissive_map : register(t3, space2);
+COMBINED_IMAGE_SAMPLER SamplerState emissive_sampler : register(s3, space2);
 
 // fragment slot 1, pushed once a frame
 cbuffer light_uniforms : register(b1, space3) {
@@ -82,7 +88,8 @@ cbuffer light_uniforms : register(b1, space3) {
 	uint tone_map;
 	// the same, coming from every direction at once
 	float3 ambient_illuminance;
-	float pad1;
+	// the luminance of an emissive 1
+	float emissive_luminance;
 	// where the camera is, in the world
 	float3 camera_position;
 	float pad2;

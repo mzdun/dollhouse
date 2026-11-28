@@ -304,6 +304,13 @@ namespace pyxel::io {
 				    aiReturn_SUCCESS)
 					source.Get("$tex.file.strength", aiTextureType_LIGHTMAP, 0, result.occlusion_strength);
 			}
+
+			// every format has an emissive color (Ke in an MTL file) and its
+			// texture; only glTF 2 has the strength
+			if (aiColor3D emissive{}; source.Get(AI_MATKEY_COLOR_EMISSIVE, emissive) == aiReturn_SUCCESS)
+				result.emissive = to_glm(emissive);
+			source.Get(AI_MATKEY_EMISSIVE_INTENSITY, result.emissive_strength);
+			result.emissive_texture = textures.read(source, aiTextureType_EMISSIVE);
 			return result;
 		}
 

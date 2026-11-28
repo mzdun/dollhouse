@@ -154,6 +154,14 @@ namespace pyxel::gfx {
 			std::optional<texture> occlusion_texture{};
 			// how much of the occlusion there is: 0 is none, 1 all of it
 			float occlusion_strength{1.0f};
+			// The light of the surface itself, linear RGB; the viewer gives it
+			// a luminance (see pyxel::lighting::emissive_luminance). glTF 2
+			// keeps it in [0, 1], with the strength of
+			// KHR_materials_emissive_strength multiplying it.
+			glm::vec3 emissive{0.0f};
+			float emissive_strength{1.0f};
+			// sRGB, multiplied by emissive
+			std::optional<texture> emissive_texture{};
 
 			bool operator==(material const&) const = default;
 		};

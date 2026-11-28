@@ -436,6 +436,7 @@ namespace pyxel::sdl3::gpu {
 			mark(srgb, mesh.base_color_texture);
 			mark(linear, mesh.metallic_roughness_texture);
 			mark(linear, mesh.occlusion_texture);
+			mark(srgb, mesh.emissive_texture);
 		}
 		srgb_images = upload_images(device, commands, model.images, srgb, color_space::srgb);
 		linear_images = upload_images(device, commands, model.images, linear, color_space::linear);
@@ -446,6 +447,7 @@ namespace pyxel::sdl3::gpu {
 			    binding_of(mesh.base_color_texture, srgb_images),
 			    binding_of(mesh.metallic_roughness_texture, linear_images),
 			    binding_of(mesh.occlusion_texture, linear_images),
+			    binding_of(mesh.emissive_texture, srgb_images),
 			});
 		}
 	}
@@ -476,6 +478,7 @@ namespace pyxel::sdl3::gpu {
 		    .sun_illuminance = current.light.sun_illuminance,
 		    .tone_map = static_cast<std::uint32_t>(current.light.tone),
 		    .ambient_illuminance = current.light.ambient_illuminance,
+		    .emissive_luminance = current.light.emissive_luminance,
 		    .camera_position = current.eye,
 		};
 		SDL_PushGPUFragmentUniformData(commands, scene::light_slot, &light, sizeof(light));
@@ -522,6 +525,8 @@ namespace pyxel::sdl3::gpu {
 			    .base_color_coords = coords_of(mesh.base_color_texture),
 			    .metallic_roughness_coords = coords_of(mesh.metallic_roughness_texture),
 			    .occlusion_coords = coords_of(mesh.occlusion_texture),
+			    .emissive = glm::vec4{mesh.emissive, 0.0f},
+			    .emissive_coords = coords_of(mesh.emissive_texture),
 			};
 			SDL_PushGPUFragmentUniformData(commands, scene::material_slot, &material, sizeof(material));
 			auto const& textures = bindings[draw.mesh];

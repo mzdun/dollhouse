@@ -383,8 +383,9 @@ namespace pyxel::io::testing {
 		// coordinates in both sets, and the buffer in a data URI. The first
 		// material reads `image_uri` through a sampler, the second reads it
 		// from the second set, with no sampler, and has the image as its
-		// metallic-roughness map and, from the second set, as its occlusion map,
-		// at half the strength. `transform` goes, as the
+		// metallic-roughness map, from the second set, as its occlusion map,
+		// at half the strength, and as its emissive map, four times as strong
+		// as its factor. `transform` goes, as the
 		// KHR_texture_transform of the first texture, into its extensions.
 		std::string textured_gltf(std::string_view image_uri, std::string_view transform = {}) {
 			auto const extensions = transform.empty()
@@ -408,11 +409,13 @@ namespace pyxel::io::testing {
 			    "bufferViews": [{{"buffer": 0, "byteLength": 36}},
 			                    {{"buffer": 0, "byteOffset": 36, "byteLength": 24}}],
 			    "buffers": [{{"byteLength": 60, "uri": "data:application/octet-stream;base64,{}"}}],
-			    "extensionsUsed": ["KHR_texture_transform"],
+			    "extensionsUsed": ["KHR_texture_transform", "KHR_materials_emissive_strength"],
 			    "materials": [{{"pbrMetallicRoughness": {{"baseColorTexture": {{"index": 0{}}}}}}},
 			                  {{"pbrMetallicRoughness": {{"baseColorTexture": {{"index": 1, "texCoord": 1}},
 			                                             "metallicRoughnessTexture": {{"index": 1}}}},
-			                   "occlusionTexture": {{"index": 1, "texCoord": 1, "strength": 0.5}}}}],
+			                   "occlusionTexture": {{"index": 1, "texCoord": 1, "strength": 0.5}},
+			                   "emissiveTexture": {{"index": 1}}, "emissiveFactor": [1, 0.5, 0.25],
+			                   "extensions": {{"KHR_materials_emissive_strength": {{"emissiveStrength": 4}}}}}}],
 			    "samplers": [{{"magFilter": 9728, "minFilter": 9985, "wrapS": 33071, "wrapT": 33648}}],
 			    "textures": [{{"source": 0, "sampler": 0}}, {{"source": 0}}],
 			    "images": [{{"uri": "{}"}}]}})",
@@ -449,6 +452,12 @@ namespace pyxel::io::testing {
 			EXPECT_EQ(model.materials[0].metallic_roughness_texture, std::nullopt);
 			EXPECT_EQ(model.materials[0].occlusion_texture, std::nullopt);
 			EXPECT_EQ(model.materials[0].occlusion_strength, 1.0f);
+			EXPECT_EQ(model.materials[1].emissive_texture, loaded_model::texture{.image = 0});
+			EXPECT_EQ(model.materials[1].emissive, (glm::vec3{1, 0.5f, 0.25f}));
+			EXPECT_EQ(model.materials[1].emissive_strength, 4.0f);
+			EXPECT_EQ(model.materials[0].emissive_texture, std::nullopt);
+			EXPECT_EQ(model.materials[0].emissive, glm::vec3{0.0f});
+			EXPECT_EQ(model.materials[0].emissive_strength, 1.0f);
 
 			// as the file has them: Assimp turns V upside down, and the
 			// importer turns it back
