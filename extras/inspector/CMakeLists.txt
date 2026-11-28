@@ -14,6 +14,8 @@ set(SRCS
   src/options.hpp
   src/panels/log.cpp
   src/panels/log.hpp
+  src/panels/sun.cpp
+  src/panels/sun.hpp
 )
 
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${SRCS})
