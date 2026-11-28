@@ -5,6 +5,11 @@
 #include <pyxel/sun.hpp>
 
 namespace pyxel {
+	glm::vec3 sun::direction(math::radians yaw, math::radians pitch) noexcept {
+		auto const flat = math::cos(pitch);
+		return glm::vec3{glm::dvec3{math::sin(yaw) * flat, math::sin(pitch), math::cos(yaw) * flat}};
+	}
+
 	glm::mat4 sun::placement() const noexcept {
 		auto const z = glm::normalize(towards);
 		// a sun straight above or below has no "up" in the world; use -Z,

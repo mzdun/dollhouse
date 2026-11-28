@@ -7,6 +7,15 @@
 #include <pyxel/math/glm.hpp>
 #include <pyxel/sun.hpp>
 
+#ifdef __GNUC__
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wnull-dereference"
+#endif
+#include <glm/gtc/matrix_transform.hpp>
+#ifdef __GNUC__
+#pragma GCC diagnostic pop
+#endif
+
 namespace pyxel::testing {
 	namespace {
 		void expect_near(glm::vec3 const& actual, glm::vec3 const& expected) {
@@ -47,6 +56,28 @@ namespace pyxel::testing {
 			EXPECT_GT(top, front);
 			EXPECT_GT(front, side);
 			EXPECT_GT(side, 0.0f);
+		}
+
+		TEST(sun, direction_starts_at_the_front) {
+			using namespace math::literals;
+			expect_near(sun::direction(0_deg, 0_deg), {0, 0, 1});
+			expect_near(sun::direction(90_deg, 0_deg), {1, 0, 0});
+			expect_near(sun::direction(-90_deg, 0_deg), {-1, 0, 0});
+			expect_near(sun::direction(180_deg, 0_deg), {0, 0, -1});
+			expect_near(sun::direction(0_deg, 90_deg), {0, 1, 0});
+			expect_near(sun::direction(0_deg, -90_deg), {0, -1, 0});
+			EXPECT_NEAR(glm::length(sun::direction(37_deg, 21_deg)), 1.0f, 1e-6f);
+		}
+
+		TEST(sun, yaw_turns_as_the_model_does) {
+			// glm::rotate around +Y is the right-handed turn of the model space
+			using namespace math::literals;
+			auto const turn = glm::rotate(glm::mat4{1.0f}, glm::radians(30.0f), glm::vec3{0, 1, 0});
+			auto const level = apply(turn, glm::dvec3{0, 0, 1});
+			expect_near(sun::direction(30_deg, 0_deg), level);
+
+			auto const raised = sun::direction(0_deg, 40_deg);
+			expect_near(sun::direction(30_deg, 40_deg), apply(turn, glm::dvec3{raised}));
 		}
 
 		struct placement_case {
