@@ -18,6 +18,11 @@ namespace inspector::panels {
 			changed |= ImGui::SliderInt("Yaw", &angles.yaw, -180, 180, "%d\xC2\xB0", flags);
 			ImGui::SetItemTooltip("0\xC2\xB0 is in front of the model (+Z), 90\xC2\xB0 on its +X side");
 			if (changed) app.aim_sun(angles);
+
+			ImGui::Separator();
+			auto stops = app.exposure_stops();
+			if (ImGui::SliderFloat("Exposure", &stops, -4.0f, 4.0f, "%+.1f EV", flags)) app.set_exposure(stops);
+			ImGui::SetItemTooltip("in stops: every +1 EV doubles the brightness");
 		}
 		ImGui::End();
 	}

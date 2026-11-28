@@ -57,9 +57,15 @@ namespace inspector {
 		inspector::sun_angles const& sun_aim() const noexcept { return sun_angles_; }
 		// moves the sun and lights the scene with it
 		void aim_sun(inspector::sun_angles const& angles);
+		// in stops: the luminance is multiplied by 2^stops before it is
+		// written out
+		float exposure_stops() const noexcept { return exposure_stops_; }
+		void set_exposure(float stops);
 
 	private:
 		void draw_menu();
+		// hands the sun and the exposure over to the scene
+		void relight();
 		void apply(load_result result);
 		// the commands of controls.hpp
 		void bind_controls();
@@ -87,6 +93,10 @@ namespace inspector {
 		// close to the default of pyxel::sun, normalize(1, 4, 3): about
 		// 18.4° and 51.7°
 		inspector::sun_angles sun_angles_{.yaw = 18, .pitch = 52};
+		// a white surface facing the sun, with the ambient light of 0.2 of
+		// the sun, has a luminance of about 1.2 / π, which 2^1.4 brings up
+		// to about 1
+		float exposure_stops_{1.4f};
 		pyxel::app::extent frame_size_{};
 		// owned by the stack from create_stack(), which outlives setup() to
 		// shutdown(), where it is used
