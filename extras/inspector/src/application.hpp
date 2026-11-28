@@ -55,6 +55,8 @@ namespace inspector {
 		void bind_controls();
 		// the orbit looks at the whole model again; after every reset
 		void frame_camera();
+		// the orbit looks at the whole model again, from where it looks now
+		void center_camera();
 		// hands the camera over to the scene, after it moves or the window
 		// gets a new size
 		void update_camera();

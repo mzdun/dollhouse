@@ -14,18 +14,24 @@ namespace pyxel {
 
 	orbit orbit::framing(AABB const& box, float aspect, math::radians fov_y) noexcept {
 		auto const view = camera::framing(box, aspect, fov_y);
-		auto const offset = view.target - view.eye;
-		auto const direction = glm::normalize(offset);
+		auto const direction = glm::normalize(view.target - view.eye);
 
 		orbit result{};
-		result.origin_ = view.target;
-		result.distance_ = glm::length(offset);
-		result.max_distance_ = result.distance_ * 100.0f;
 		result.yaw_ = std::atan2(-direction.x, -direction.z);
 		result.pitch_ = std::asin(std::clamp(direction.y, -1.0f, 1.0f));
 		result.fov_y_ = fov_y;
-		result.set_subject(box);
+		result.frame(box, aspect);
 		return result;
+	}
+
+	void orbit::frame(AABB const& box, float aspect) noexcept {
+		// camera::framing() fits the bounding sphere, which looks the same
+		// from every side, so its distance holds for any yaw and pitch
+		auto const view = camera::framing(box, aspect, fov_y_);
+		origin_ = view.target;
+		distance_ = glm::length(view.target - view.eye);
+		max_distance_ = distance_ * 100.0f;
+		set_subject(box);
 	}
 
 	void orbit::set_subject(AABB const& box) noexcept {

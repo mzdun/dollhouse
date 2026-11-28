@@ -79,6 +79,8 @@ namespace inspector {
 			ImGui::EndMenu();
 		}
 		if (ImGui::BeginMenu("View")) {
+			if (ImGui::MenuItem("Center camera", "C")) center_camera();
+			ImGui::Separator();
 			ImGui::MenuItem("ImGui demo", nullptr, &show_demo_);
 			ImGui::EndMenu();
 		}
@@ -153,6 +155,14 @@ namespace inspector {
 		keys.add_listener(cmd::truck_down, [this, truck](auto value) { orbit_.truck(0.0f, -truck(value)); });
 		keys.add_listener(cmd::truck_left, [this, truck](auto value) { orbit_.truck(-truck(value), 0.0f); });
 		keys.add_listener(cmd::truck_right, [this, truck](auto value) { orbit_.truck(truck(value), 0.0f); });
+		keys.add_listener(cmd::center_camera, [this] { center_camera(); });
+	}
+
+	void application::center_camera() {
+		auto const size = pixel_size();
+		auto const aspect = size.height > 0 ? static_cast<float>(size.width) / static_cast<float>(size.height) : 1.0f;
+		orbit_.frame(model_.bounds(), aspect);
+		camera_moved_ = true;
 	}
 
 	void application::frame_camera() {

@@ -111,6 +111,23 @@ namespace pyxel::testing {
 		expect_near(view.origin() - before, level_forward);
 	}
 
+	TEST(orbit, frame_brings_the_camera_back_from_the_same_side) {
+		auto const box = unit_box();
+		auto const framed = orbit::framing(box, 1.0f);
+		auto view = framed;
+		view.turn(1.0f, 0.5f);
+		view.truck(50.0f, -20.0f);
+		view.zoom(-3.0f);
+		auto const yaw = view.yaw();
+		auto const pitch = view.pitch();
+
+		view.frame(box, 1.0f);
+		expect_near(view.origin(), box.mid());
+		EXPECT_NEAR(view.distance(), framed.distance(), eps);
+		EXPECT_NEAR(view.yaw(), yaw, eps);
+		EXPECT_NEAR(view.pitch(), pitch, eps);
+	}
+
 	TEST(orbit, new_subject_moves_the_planes_not_the_camera) {
 		auto view = orbit::framing(unit_box(), 1.0f);
 		auto const before = view.camera();
