@@ -9,6 +9,7 @@ Each stage ends with something that runs. Stage 3 (Plans) does not depend on the
 - [x] Implement `pyxel-models` up to and including groups
 - [x] Simple cube
 - [x] Add proper diffusion materials (paints and glass/metal)
+- [x] Emissive paints: a color and a strength, written as the `emissiveFactor` of glTF 2 and `KHR_materials_emissive_strength`; the other formats keep the color only
 - [x] Solid operations
 - [x] Export models with diffusion materials
 - [x] Add random number generator with seeding

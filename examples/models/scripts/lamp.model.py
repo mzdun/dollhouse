@@ -6,10 +6,12 @@ from shapes import I, at_y, cleanup, cm, group, library, light, rgb, solid
 _wood = library.register_paint(rgb(226, 196, 152), roughness=0.55)
 _black_plastic = library.register_paint(rgb(22, 22, 22), roughness=0.4)
 _glass = library.register_paint(rgb(255, 242, 244, 0.35), roughness=0.05)
+_emissive_glass = library.register_paint(
+    rgb(255, 242, 244), roughness=0.05, emissive=rgb(255, 242, 244)
+)
 
 
-@library.model
-def simple_lamp(root: group):
+def _model(root: group, glass_material: str):
     sides = 32
     base = solid.revolve(
         [
@@ -36,6 +38,16 @@ def simple_lamp(root: group):
     socket.add(solid.prism(cm(2), cm(2.9), sides=sides))
 
     bulb = socket.add_group(pos=at_y(cm(6)), name="bulb")
-    bulb.material = _glass
+    bulb.material = glass_material
     bulb.add(cleanup(bulb_sphere | bulb_neck))
     bulb.add(light(name="bulb-light", color=rgb(255, 255, 255)))
+
+
+@library.model
+def simple_lamp(root: group):
+    _model(root, _glass)
+
+
+@library.model
+def simple_lamp_emissive(root: group):
+    _model(root, _emissive_glass)

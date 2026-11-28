@@ -9,6 +9,7 @@
 #include <pyxel/gfx/sink.hpp>
 #include <pyxel/gfx/transform.hpp>
 #include <stdexcept>
+#include <variant>
 #include <vector>
 
 // NaN breaks the ordering of the vertex maps (std::map with lexicographic
@@ -169,5 +170,30 @@ namespace pyxel::gfx::testing {
 		EXPECT_THROW(repo.register_paint(paint(-0.1f, 0.0f)), std::invalid_argument);
 		EXPECT_THROW(repo.register_paint(paint(1.0f, 1.5f)), std::invalid_argument);
 		EXPECT_NO_THROW(repo.register_paint(paint(0.0f, 1.0f)));
+	}
+
+	TEST(gfx_finite, paint_rejects_bad_emissive_strength) {
+		materials repo{};
+		auto const glow = [](float strength) {
+			return materials::paint_opts{.emissive = rgb(255, 200, 100), .emissive_strength = strength};
+		};
+		EXPECT_THROW(repo.register_paint(glow(std::numeric_limits<float>::quiet_NaN())), std::invalid_argument);
+		EXPECT_THROW(repo.register_paint(glow(std::numeric_limits<float>::infinity())), std::invalid_argument);
+		EXPECT_THROW(repo.register_paint(glow(-1.0f)), std::invalid_argument);
+		// no upper limit, and 0 emits nothing
+		EXPECT_NO_THROW(repo.register_paint(glow(0.0f)));
+		EXPECT_NO_THROW(repo.register_paint(glow(1000.0f)));
+	}
+
+	TEST(gfx_finite, paint_keeps_its_emissive) {
+		materials repo{};
+		materials::paint_opts const lamp{.emissive = rgb(255, 230, 180), .emissive_strength = 4.0f};
+		auto const found = repo.lookup(repo.register_paint(lamp));
+		auto const* paint = std::get_if<materials::paint_opts>(&found);
+		ASSERT_NE(paint, nullptr);
+		EXPECT_EQ(*paint, lamp);
+		// the default emits nothing
+		EXPECT_EQ(materials::paint_opts{}.emissive, rgb(0, 0, 0));
+		EXPECT_EQ(materials::paint_opts{}.emissive_strength, 1.0f);
 	}
 }  // namespace pyxel::gfx::testing

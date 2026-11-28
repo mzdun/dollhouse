@@ -104,6 +104,14 @@ class TestArguments:
             shapes.library.register_paint(shapes.rgb(255, 0, 0), roughness=bad)
         with pytest.raises(ValueError, match="metallic"):
             shapes.library.register_paint(shapes.rgb(255, 0, 0), metallic=bad)
+        with pytest.raises(ValueError, match="emissive strength"):
+            shapes.library.register_paint(
+                shapes.rgb(255, 0, 0), emissive=shapes.rgb(255, 255, 255), emissive_strength=bad
+            )
+
+    def test_negative_emissive_strength(self):
+        with pytest.raises(ValueError, match="emissive strength"):
+            shapes.library.register_paint(shapes.rgb(255, 0, 0), emissive_strength=-1.0)
 
 
 class TestDivisionByZero:

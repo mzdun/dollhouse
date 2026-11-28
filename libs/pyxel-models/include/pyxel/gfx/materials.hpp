@@ -32,6 +32,11 @@ namespace pyxel::gfx {
 			gfx::color color{};
 			float roughness{1.0f};
 			float metallic{0.0f};
+			// The light of the surface itself, as in glTF 2: the color, whose
+			// alpha is not used, times the strength. It has no unit: 1 is as
+			// bright as a white surface fully lit. Black emits nothing.
+			gfx::color emissive{};
+			float emissive_strength{1.0f};
 
 			auto operator<=>(paint_opts const&) const = default;
 		};
@@ -39,7 +44,8 @@ namespace pyxel::gfx {
 		using material_t = std::variant<std::monostate, paint_opts>;
 
 		// Registering the same material twice returns the same name; throws
-		// std::invalid_argument for roughness or metallic outside [0, 1]
+		// std::invalid_argument for roughness or metallic outside [0, 1], and
+		// for an emissive strength which is negative or not finite
 		std::string register_paint(std::string const& name, paint_opts const& opts);
 		std::string register_paint(paint_opts const& opts) { return register_paint({}, opts); }
 		// Returns std::monostate for unknown names

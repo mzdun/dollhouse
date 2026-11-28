@@ -182,6 +182,59 @@ namespace pyxel::io::testing {
 		EXPECT_EQ(frame->alpha, gfx::loaded_model::alpha_mode::opaque);
 	}
 
+	TEST_P(import_model_test, paints_keep_their_emissive) {
+		// one box for each paint, in a group named after it
+		auto const write = [&](std::string_view stem,
+		                       std::vector<std::pair<std::string, gfx::materials::paint_opts>> const& paints) {
+			gfx::materials materials{};
+			gfx::group root{};
+			for (auto const& [name, paint] : paints) {
+				root.add_group({.name = name, .material = materials.register_paint(name, paint)})
+				    .add<gfx::solid_object>(gfx::solid::cube(gfx::cm(10), gfx::cm(10), gfx::cm(10)));
+			}
+			gfx::sink out{};
+			root.output(out, glm::dmat4{1.0});
+			auto const path = file_for(GetParam(), stem);
+			export_scene(std::string{stem}, out, materials, GetParam(), path);
+			return path;
+		};
+		auto const text_of = [](std::filesystem::path const& path) {
+			std::ifstream file{path, std::ios::binary};
+			return std::string{std::istreambuf_iterator<char>{file}, std::istreambuf_iterator<char>{}};
+		};
+		static constexpr std::string_view extension{"KHR_materials_emissive_strength"};
+
+		// the alpha of the emissive color is not used
+		auto const path =
+		    write("lamp", {{"lamp", {.emissive = gfx::rgb(255, 128, 0, 0.25f), .emissive_strength = 4.0f}},
+		                   {"wood", {.color = gfx::rgb(160, 110, 60)}}});
+		auto const model = import_model(path).model;
+		auto const material = [&](std::string_view name) -> gfx::loaded_model::material const* {
+			for (auto const& candidate : model.materials) {
+				if (candidate.name == name) return &candidate;
+			}
+			return nullptr;
+		};
+		auto const* lamp = material("lamp");
+		auto const* wood = material("wood");
+		ASSERT_NE(lamp, nullptr);
+		ASSERT_NE(wood, nullptr);
+		// in linear RGB: 128 in sRGB is about 0.2158
+		expect_vec3(lamp->emissive, {1.0f, 0.2158605f, 0.0f});
+		EXPECT_FLOAT_EQ(lamp->emissive_strength, 4.0f);
+		expect_vec3(wood->emissive, {0.0f, 0.0f, 0.0f});
+		EXPECT_FLOAT_EQ(wood->emissive_strength, 1.0f);
+		EXPECT_NE(text_of(path).find(extension), std::string::npos);
+
+		// a strength of 1 needs no extension
+		auto const plain = write("sign", {{"sign", {.emissive = gfx::rgb(0, 255, 0)}}});
+		EXPECT_EQ(text_of(plain).find(extension), std::string::npos);
+		auto const sign = import_model(plain).model;
+		ASSERT_FALSE(sign.materials.empty());
+		expect_vec3(sign.materials[0].emissive, {0.0f, 1.0f, 0.0f});
+		EXPECT_FLOAT_EQ(sign.materials[0].emissive_strength, 1.0f);
+	}
+
 	TEST_P(import_model_test, objects_find_their_nodes_and_lights) {
 		auto const path = file_for(GetParam(), "door");
 		export_scene("door", door_sink(), gfx::materials{}, GetParam(), path);

@@ -53,14 +53,24 @@ namespace shapes::glue {
 		constexpr auto register_paint_doc =
 		    "Registers a paint material and returns its name, to use as a `group.material`. Without a `name`, "
 		    "the paint is named `Material`, `Material.001`, and so on. Registering the same paint again returns "
-		    "the same name.";
+		    "the same name.\n\n"
+		    "`emissive` is the light of the surface itself, as glTF 2 has it: the color, whose alpha is not used, "
+		    "times `emissive_strength`, which must be finite and not negative. It has no unit: 1 is as bright as "
+		    "a white surface fully lit. Black, the default, emits nothing. The formats other than glTF 2 keep the "
+		    "emissive color only, without the strength.";
 
 		std::string register_paint(library& self,
 		                           std::string const& name,
-		                           color const& color,
+		                           color const& base,
 		                           float roughness,
-		                           float metallic) {
-			return self.register_paint(name, {.color = color, .roughness = roughness, .metallic = metallic});
+		                           float metallic,
+		                           color const& emissive,
+		                           float emissive_strength) {
+			return self.register_paint(name, {.color = base,
+			                                  .roughness = roughness,
+			                                  .metallic = metallic,
+			                                  .emissive = emissive,
+			                                  .emissive_strength = emissive_strength});
 		}
 	}  // namespace
 
@@ -152,16 +162,20 @@ namespace shapes::glue {
 
 		    .def_static(
 		        "register_paint",
-		        [](color const& color, float roughness, float metallic) {
-			        return register_paint(library::python_instance(), {}, color, roughness, metallic);
+		        [](color const& base, float roughness, float metallic, color const& emissive, float emissive_strength) {
+			        return register_paint(library::python_instance(), {}, base, roughness, metallic, emissive,
+			                              emissive_strength);
 		        },
-		        "color"_a, "roughness"_a = 1.0f, "metallic"_a = 0.0f, "Registers the paint with the library in use.")
+		        "color"_a, "roughness"_a = 1.0f, "metallic"_a = 0.0f, "emissive"_a = color{},
+		        "emissive_strength"_a = 1.0f, register_paint_doc)
 		    .def_static(
 		        "register_paint",
-		        [](std::string const& name, color const& color, float roughness, float metallic) {
-			        return register_paint(library::python_instance(), name, color, roughness, metallic);
+		        [](std::string const& name, color const& base, float roughness, float metallic, color const& emissive,
+		           float emissive_strength) {
+			        return register_paint(library::python_instance(), name, base, roughness, metallic, emissive,
+			                              emissive_strength);
 		        },
-		        "name"_a, "color"_a, "roughness"_a = 1.0f, "metallic"_a = 0.0f,
-		        "Registers the paint with the library in use.");
+		        "name"_a, "color"_a, "roughness"_a = 1.0f, "metallic"_a = 0.0f, "emissive"_a = color{},
+		        "emissive_strength"_a = 1.0f, register_paint_doc);
 	}
 }  // namespace shapes::glue
