@@ -43,3 +43,4 @@ super-linter.log
 
 /.context.yaml
 imgui.ini
+args.txt
