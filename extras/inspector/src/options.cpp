@@ -56,6 +56,7 @@ namespace inspector {
 		    .opt();
 		parser.arg(result.model_path).meta("<model>").help("inspect model from the path");
 
+		parser.use_answer_file();
 		parser.parse();
 
 		if (auto& path = result.model_path) {
