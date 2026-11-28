@@ -4,6 +4,7 @@
 #include "application.hpp"
 
 #include <imgui.h>
+#include <cmath>
 #include <format>
 #include <memory>
 #include <pyxel/base/str.hpp>
@@ -72,7 +73,16 @@ namespace inspector {
 		sun_angles_ = angles;
 		sun_.towards = pyxel::sun::direction(pyxel::math::degrees{static_cast<double>(angles.yaw)},
 		                                     pyxel::math::degrees{static_cast<double>(angles.pitch)});
-		if (scene_) scene_->set_lighting(pyxel::lighting_of(sun_));
+		relight();
+	}
+
+	void application::set_exposure(float stops) {
+		exposure_stops_ = stops;
+		relight();
+	}
+
+	void application::relight() {
+		if (scene_) scene_->set_lighting(pyxel::lighting_of(sun_, std::exp2(exposure_stops_)));
 	}
 
 	void application::report_error(std::string_view message) { pyxel::dialogs::report_issue(title(), message); }

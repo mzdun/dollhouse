@@ -83,7 +83,7 @@ Each stage ends with something that runs. Stage 3 (Plans) does not depend on the
 - [x] Simplest shaders, with diffusion materials
 - [x] Back-face culling and depth test
 - [x] Orbit camera around the model
-- [ ] Metallic and roughness factors of plain-color materials, already read from the model, used by the shaders
+- [x] Metallic and roughness factors of plain-color materials, already read from the model, used by the shaders
 - [ ] A simple tone map (Reinhard or an ACES fit) in place of the clipping, so the highlights fade into white instead of burning out
 - [ ] Textured materials: base color, normal, metallic-roughness, occlusion and emissive maps
 - [ ] Fallback sky box (the only one in Inspector)
