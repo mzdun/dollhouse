@@ -74,7 +74,7 @@ Each stage ends with something that runs. Stage 3 (Plans) does not depend on the
   - [ ] ImGui context fed from engine events, with ProggyForever as the font
   - [ ] Docking, with the Inspector layout kept with the window state
   - [ ] Log view (warnings, errors)
-  - [ ] Controls for the sun
+  - [x] Controls for the sun
 - [ ] Model loader/reloader, with a file watcher (the model and the files it depends on, such as the `.bin` of a `.gltf`)
   - [x] List of the files to watch, from an `Assimp::IOSystem` wrapper used by the import: the files opened, the ones looked for but missing, and the external textures of the materials (Assimp does not open those)
   - [x] The stats of each file, taken when it is opened, before it is read

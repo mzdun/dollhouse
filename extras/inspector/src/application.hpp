@@ -18,12 +18,19 @@
 #include "loader.hpp"
 #include "options.hpp"
 #include "panels/log.hpp"
+#include "panels/sun.hpp"
 
 namespace pyxel::sdl3::gpu {
 	class scene_pass;
 }  // namespace pyxel::sdl3::gpu
 
 namespace inspector {
+	// where the sun is, in whole degrees (see pyxel::sun::direction())
+	struct sun_angles {
+		int yaw{};
+		int pitch{};
+	};
+
 	class application : public pyxel::app::application {
 	public:
 		std::string_view name() const noexcept override;
@@ -47,6 +54,9 @@ namespace inspector {
 		std::vector<pyxel::io::interactions::note> const& notes() const noexcept { return notes_; }
 		pyxel::camera const& camera() const noexcept { return camera_; }
 		pyxel::sun const& sun() const noexcept { return sun_; }
+		inspector::sun_angles const& sun_aim() const noexcept { return sun_angles_; }
+		// moves the sun and lights the scene with it
+		void aim_sun(inspector::sun_angles const& angles);
 
 	private:
 		void draw_menu();
@@ -74,6 +84,9 @@ namespace inspector {
 		// fixed in the world, so it lights the model the same way after
 		// every framing of the camera
 		pyxel::sun sun_{};
+		// close to the default of pyxel::sun, normalize(1, 4, 3): about
+		// 18.4° and 51.7°
+		inspector::sun_angles sun_angles_{.yaw = 18, .pitch = 52};
 		pyxel::app::extent frame_size_{};
 		// owned by the stack from create_stack(), which outlives setup() to
 		// shutdown(), where it is used
@@ -82,6 +95,7 @@ namespace inspector {
 		unsigned resets_applied_{0};
 		bool show_demo_{false};
 		panels::log log_{};
+		panels::sun sun_panel_{};
 		// last: its thread stops before anything else here is gone
 		loader loader_{};
 	};

@@ -44,7 +44,7 @@ namespace inspector {
 
 	void application::setup() {
 		log_.header = std::format("{} {}", title(), PYXEL_VERSION_STR);
-		if (scene_) scene_->set_lighting(pyxel::lighting_of(sun_));
+		aim_sun(sun_angles_);
 		bind_controls();
 		frame_camera();
 	}
@@ -59,12 +59,20 @@ namespace inspector {
 		ImGui::DockSpaceOverViewport(0, nullptr, ImGuiDockNodeFlags_PassthruCentralNode);
 		draw_menu();
 		log_.draw(*this);
+		sun_panel_.draw(*this);
 		if (show_demo_) ImGui::ShowDemoWindow(&show_demo_);
 	}
 
 	void application::shutdown() {
 		// stops the watcher first, as it wakes the loader up
 		loader_.shutdown();
+	}
+
+	void application::aim_sun(inspector::sun_angles const& angles) {
+		sun_angles_ = angles;
+		sun_.towards = pyxel::sun::direction(pyxel::math::degrees{static_cast<double>(angles.yaw)},
+		                                     pyxel::math::degrees{static_cast<double>(angles.pitch)});
+		if (scene_) scene_->set_lighting(pyxel::lighting_of(sun_));
 	}
 
 	void application::report_error(std::string_view message) { pyxel::dialogs::report_issue(title(), message); }
