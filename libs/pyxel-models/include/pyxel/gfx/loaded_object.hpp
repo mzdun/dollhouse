@@ -140,6 +140,8 @@ namespace pyxel::gfx::interactions {
 		std::vector<slot_channel> slot_channels{};
 		// the transition of the intensity factor of a light source
 		timing light{};
+		// the groups glowing with a light source (see Glowing groups)
+		std::vector<group_name> glows{};
 		interactions::storage storage{};
 
 		bool operator==(loaded_object const&) const = default;

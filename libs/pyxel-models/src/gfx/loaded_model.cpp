@@ -2,6 +2,7 @@
 // This code is licensed under MIT license (see LICENSE for details)
 
 #include <algorithm>
+#include <optional>
 #include <pyxel/gfx/loaded_model.hpp>
 #include <pyxel/gfx/transform.hpp>
 #include <utility>
@@ -120,6 +121,30 @@ namespace pyxel::gfx {
 		return result;
 	}
 
+	std::vector<float> loaded_model::glow_factors(std::span<double const> light_factors) const {
+		// the largest factor of the light sources naming each node
+		std::vector<std::optional<float>> reached(nodes.size());
+		for (size_t index = 0; index < objects.size(); ++index) {
+			auto const factor = index < light_factors.size() ? static_cast<float>(light_factors[index]) : 1.0f;
+			for (auto const& node : objects[index].glowing) {
+				if (!node || *node >= nodes.size()) continue;
+				auto& value = reached[*node];
+				value = value ? std::max(*value, factor) : factor;
+			}
+		}
+
+		// a parent comes before its children, so it is settled already
+		std::vector<float> result(nodes.size(), 1.0f);
+		for (size_t index = 0; index < nodes.size(); ++index) {
+			if (auto const parent = nodes[index].parent; parent && *parent < index && reached[*parent]) {
+				auto& value = reached[index];
+				value = value ? std::max(*value, *reached[*parent]) : *reached[*parent];
+			}
+			if (reached[index]) result[index] = *reached[index];
+		}
+		return result;
+	}
+
 	void loaded_model::resolve(interactions::loaded_objects loaded) {
 		objects.clear();
 		objects.reserve(loaded.size());
@@ -128,6 +153,9 @@ namespace pyxel::gfx {
 			if (item.object.kind == interactions::object_kind::light) {
 				auto const it = std::ranges::find(lights, item.object.name, &light::name);
 				if (it != lights.end()) item.light = static_cast<size_t>(it - lights.begin());
+				item.glowing.reserve(item.object.glows.size());
+				for (auto const& group : item.object.glows)
+					item.glowing.push_back(find_node(group));
 			} else {
 				item.nodes.reserve(item.object.groups.size());
 				for (auto const& group : item.object.groups)

@@ -165,6 +165,10 @@ namespace pyxel::io::interactions {
 					if (key == "name"sv || key == "version"sv) continue;
 					if (key == "slots"sv || key == "states"sv || key == "actions"sv)
 						fail(std::format("describes a light, but has `{}`", key));
+					if (key == "glows"sv) {
+						result.glows = glows(value);
+						continue;
+					}
 					if (key != "transitions"sv) {
 						unknown(std::format("key `{}`", key));
 						continue;
@@ -197,6 +201,8 @@ namespace pyxel::io::interactions {
 						result.actions = actions(value);
 					} else if (key == "transitions"sv) {
 						result.transitions = transitions(value);
+					} else if (key == "glows"sv) {
+						fail("has `glows`, but describes no light"s);
 					} else {
 						unknown(std::format("key `{}`", key));
 					}
@@ -208,6 +214,19 @@ namespace pyxel::io::interactions {
 			void unknown(std::string what) {
 				if (!lenient_) fail(std::format("has an unknown {}", what));
 				ignored_.push_back(std::move(what));
+			}
+
+			// the names of the groups, which the rules check
+			static std::vector<decl::group_name> glows(json const& value) {
+				if (!value.IsArray()) fail("has `glows`, which are not a list"s);
+				std::vector<decl::group_name> result{};
+				result.reserve(value.Size());
+				for (auto const& name : value.GetArray()) {
+					if (!name.IsString() || name.GetStringLength() == 0)
+						fail("has `glows` with an entry, which is not a name"s);
+					result.emplace_back(view(name));
+				}
+				return result;
 			}
 
 			// ---- slots ---------------------------------------------------------
