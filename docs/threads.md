@@ -6,12 +6,12 @@ The proposal:
 
 ## Render (main) thread
 
-1. On `init(argv)`, if there is a path, wakes the loader up and starts the watcher (`watcher::init()`).
+1. On `init(argv)`, if there is a path, gives it to the loader and wakes the loader up. The watcher (`pyxel::watcher`) belongs to the loader and starts with it, idle until the first import gives it a list of files.
 2. Is ready to receive a "load in progress" notification. For now, it only shows "Loading..." in the log; later it will start an animation and freeze the state for the reload.
 3. Is ready to receive a new model. For now, it only moves the camera, updates the title and shows the import notes in the log. Later, it will thaw the state and keep, drop or rebuild each part of it (slots and states, but also the sun and the camera's yaw, pitch and pivot point), then render the model with the current setup (camera, sun, the model's own lights, and the configuration: a grid plane, some artificial walls).
 4. If the loader reports a failed load, shows the diagnostics and keeps the previous model.
 5. May wake the loader up at any time, not only at start-up, from the "Reload" menu item. Unlike a reload from the watcher, it starts the model over: once the new model arrives, its states go back to their defaults and the camera frames it again. A failed reload keeps the old model and its state. The first load, from `init(argv)`, starts over the same way. See [Starting over](#starting-over).
-6. On shutdown, stops the watcher first, then the loader (`watcher::shutdown()`, then the loader's `task_thread::shutdown()`), as the watcher wakes the loader up.
+6. On shutdown, stops the loader, which stops its watcher first, then its own thread (`watcher::shutdown()`, then `task_thread::shutdown()`), as the watcher wakes the loader up.
 
 ### Handing the model over
 
@@ -63,7 +63,7 @@ The watcher gets a list of files and wakes the loader up when one of them change
 - the **polling** backend sleeps between checks of the file stats;
 - a **native** backend (inotify on Linux, `ReadDirectoryChangesW` on Windows, FSEvents on macOS) waits for the system to report a change in the directories of the files. It watches directories, not files: most editors save by writing a temporary file and renaming it over the old one, which a watch on the file itself does not survive.
 
-With the polling backend:
+For now, there is only the polling backend, `pyxel::watcher`, which checks the files every 250 ms. Its checks are in `pyxel::watch_list`, which knows no threads. With the polling backend:
 
 1. Always runs; sleeps, checking the stop token whenever it wakes up.
 2. When the list changes, takes the stats of each file from the list, as the loader recorded them.

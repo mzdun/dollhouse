@@ -27,7 +27,9 @@
 namespace pyxel::io {
 	// for the messages of failed expectations
 	void PrintTo(source_file const& file, std::ostream* out) {
-		*out << '{' << as_sv(file.path.u8string()) << (file.exists ? "" : ", missing") << '}';
+		*out << '{' << as_sv(file.path.u8string()) << (file.exists ? "" : ", missing");
+		if (file.stats) *out << ", " << file.stats->size << " bytes";
+		*out << '}';
 	}
 }  // namespace pyxel::io
 
@@ -263,7 +265,8 @@ namespace pyxel::io::testing {
 		auto const sources = import_model(path).sources;
 
 		ASSERT_FALSE(sources.empty());
-		EXPECT_EQ(sources[0], (source_file{.path = std::filesystem::weakly_canonical(path), .exists = true}));
+		auto const model = std::filesystem::weakly_canonical(path);
+		EXPECT_EQ(sources[0], (source_file{.path = model, .exists = true, .stats = stats_of(model)}));
 		if (GetParam() == "glb2") {
 			EXPECT_EQ(sources.size(), 1u);
 			return;
@@ -273,6 +276,7 @@ namespace pyxel::io::testing {
 		EXPECT_EQ(sources[1].path.extension(), ".bin");
 		EXPECT_EQ(sources[1].path.parent_path(), sources[0].path.parent_path());
 		EXPECT_TRUE(sources[1].exists);
+		EXPECT_EQ(sources[1].stats, stats_of(sources[1].path));
 	}
 
 	INSTANTIATE_TEST_SUITE_P(formats, import_model_test, ::testing::Values("glb2", "gltf2"));
@@ -309,11 +313,13 @@ namespace pyxel::io::testing {
 		auto const expected = std::filesystem::weakly_canonical(texture);
 		// the embedded image is no file to watch
 		EXPECT_EQ(import_model(path).sources,
-		          (std::vector<source_file>{{.path = model, .exists = true}, {.path = expected, .exists = false}}));
+		          (std::vector<source_file>{{.path = model, .exists = true, .stats = stats_of(model)},
+		                                    {.path = expected, .exists = false}}));
 
 		std::ofstream{texture} << "not really a PNG";
 		EXPECT_EQ(import_model(path).sources,
-		          (std::vector<source_file>{{.path = model, .exists = true}, {.path = expected, .exists = true}}));
+		          (std::vector<source_file>{{.path = model, .exists = true, .stats = stats_of(model)},
+		                                    {.path = expected, .exists = true, .stats = stats_of(expected)}}));
 	}
 
 	TEST(import_model, alpha_follows_the_alpha_mode) {

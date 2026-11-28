@@ -4,6 +4,8 @@
 #include "sources.hpp"
 #include <gtest/gtest.h>
 #include <filesystem>
+#include <fstream>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -38,5 +40,41 @@ namespace pyxel::io::sources::testing {
 		EXPECT_EQ(result[1].path.filename(), "a.gltf");
 		EXPECT_TRUE(result[1].exists);  // found once stays found
 		EXPECT_TRUE(result[0].path.is_absolute());
+		EXPECT_EQ(result[0].stats, std::nullopt);  // there is no such file
+	}
+
+	TEST(stats_of, follows_the_file) {
+		auto const path = std::filesystem::temp_directory_path() / "pyxel-io-test-stats_of.txt";
+		std::filesystem::remove(path);
+		EXPECT_EQ(stats_of(path), std::nullopt);
+		EXPECT_EQ(stats_of(path.parent_path()), std::nullopt);  // not a regular file
+
+		std::ofstream{path} << "four";
+		auto const first = stats_of(path);
+		ASSERT_TRUE(first);
+		EXPECT_EQ(first->size, 4u);
+		EXPECT_EQ(first->modified, std::filesystem::last_write_time(path));
+
+		std::ofstream{path} << "longer";
+		EXPECT_NE(stats_of(path), first);
+		std::filesystem::remove(path);
+	}
+
+	TEST(file_list, keeps_the_stats_of_the_first_read) {
+		auto const path = std::filesystem::temp_directory_path() / "pyxel-io-test-first-read.txt";
+		std::filesystem::remove(path);
+		file_list files{};
+		files.add(path, false);
+		std::ofstream{path} << "one";
+		files.add(path, true);  // found: the stats are taken now
+		auto const read = stats_of(path);
+		std::ofstream{path} << "changed";
+		files.add(path, true);  // read again: the first stats stay
+
+		auto const result = std::move(files).take();
+		ASSERT_EQ(result.size(), 1u);
+		EXPECT_TRUE(result[0].exists);
+		EXPECT_EQ(result[0].stats, read);
+		std::filesystem::remove(path);
 	}
 }  // namespace pyxel::io::sources::testing

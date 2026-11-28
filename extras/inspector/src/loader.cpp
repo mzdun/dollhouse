@@ -33,11 +33,12 @@ namespace inspector {
 			auto imported = pyxel::io::import_model(*path);
 			// a result coming in during shutdown is dropped
 			if (!token.stop_requested()) {
-				observe(std::move(imported.sources), observe_mode::reset);
+				watcher_.watch(std::move(imported.sources), pyxel::watch_list::mode::replace);
 				results_.post(loaded{std::move(imported.model), std::move(imported.notes), resets});
 			}
 		} catch (pyxel::io::import_error const& error) {
-			observe(error.sources(), observe_mode::append);
+			// the files of the last good import stay on the list
+			watcher_.watch(error.sources(), pyxel::watch_list::mode::append);
 			results_.post(failed{error.what()});
 		} catch (std::exception const& error) {
 			results_.post(failed{error.what()});
@@ -46,6 +47,4 @@ namespace inspector {
 		}
 		loading_.store(false, std::memory_order_relaxed);
 	}
-
-	void loader::observe(std::vector<pyxel::io::source_file> /*sources*/, observe_mode /*mode*/) {}
 }  // namespace inspector

@@ -16,7 +16,8 @@ namespace pyxel::io::sources {
 	// the files of one import, each one once, in the order they were added
 	class file_list {
 	public:
-		// a file found once stays found
+		// a file found once stays found; the stats of a found file are
+		// taken now, so call it before the file is read
 		void add(std::filesystem::path const& path, bool exists);
 		// with the path in UTF-8, as Assimp has it
 		void add_u8(char const* path, bool exists);
