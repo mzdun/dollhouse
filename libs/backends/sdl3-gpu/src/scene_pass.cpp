@@ -525,7 +525,7 @@ namespace pyxel::sdl3::gpu {
 			    .base_color_coords = coords_of(mesh.base_color_texture),
 			    .metallic_roughness_coords = coords_of(mesh.metallic_roughness_texture),
 			    .occlusion_coords = coords_of(mesh.occlusion_texture),
-			    .emissive = glm::vec4{mesh.emissive, 0.0f},
+			    .emissive = glm::vec4{mesh.emissive * draw.glow, 0.0f},
 			    .emissive_coords = coords_of(mesh.emissive_texture),
 			};
 			SDL_PushGPUFragmentUniformData(commands, scene::material_slot, &material, sizeof(material));
