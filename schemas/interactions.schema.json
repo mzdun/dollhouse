@@ -36,7 +36,7 @@
     },
     "activeObject_1_0": {
       "type": "object",
-      "description": "An active object of version 1.0. If `name` is the name of a light of the model, the object describes that light and may only have `transitions`, with the single target `light`; otherwise it is geometry-based.",
+      "description": "An active object of version 1.0. If `name` is the name of a light of the model, the object describes that light and may only have `transitions`, with the single target `light`, and `glows`; otherwise it is geometry-based.",
       "required": ["name", "version"],
       "properties": {
         "name": { "$ref": "#/$defs/name" },
@@ -54,7 +54,13 @@
           "type": "array",
           "items": { "$ref": "#/$defs/action" }
         },
-        "transitions": { "$ref": "#/$defs/transitions" }
+        "transitions": { "$ref": "#/$defs/transitions" },
+        "glows": {
+          "type": "array",
+          "description": "The groups whose emissive follows the light, in an object describing a light.",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        }
       },
       "additionalProperties": false
     },
