@@ -49,6 +49,8 @@ Each stage ends with something that runs. Stage 3 (Plans) does not depend on the
 - [x] Fix "Order within a tick" in the spec: step 5 registers only the changes made in steps 1 and 4, so a state change that takes no time (it stops at once in step 2 or 3) never sends its new value along the wires; register every output and variable whose value changed anywhere in steps 1 to 4. Resolve before Dollhouse work (stage 4) starts.
 - [x] A CLI tool for quick checks of models: read a `.glb` or `.gltf` file and print its bounding box and active objects, with their states, actions, slots, variables and transitions
 - [x] Sample models: a door, a light switch, a lamp
+- [ ] **Soon:** visibility, the reserved `visible` group channel (as in `KHR_node_visibility`) and the predefined `visible` slot of geometry-based objects, to show and hide groups by state
+- [ ] Emissive groups that follow their light (`glows`): a light source names the groups whose emissive fades with it, by its current `enabled` and `intensity`; a group listed by several lights takes the largest factor
 
 ## Stage 1: Inspector as a viewer
 
@@ -175,6 +177,7 @@ Independent of stages 1 and 2; a library, tested without UI.
   - [ ] By hand
 - [ ] Export texture materials without bumps and normals
 - [ ] Export texture materials with bumps and normals
+- [ ] Emissive textures on paints, multiplied by the emissive color and strength
 - [ ] Textures in the shaders (Inspector and Dollhouse)
 - [ ] Tiling materials in Plans, with the pattern continued across neighboring faces
 

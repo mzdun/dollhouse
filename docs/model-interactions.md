@@ -88,6 +88,29 @@ The update expression is evaluated once per tick, after all input slots of the l
 
 To keep the rest of this text simple, every change of the future value of the intensity factor is treated as a request for a synthesized state of the light source, which sets the factor to that future value with a `set` transformation. The transition of the factor then starts from its current value, as for any other request (see [Changing states](#changing-states)).
 
+#### Glowing groups
+
+A lamp is usually two things: a light, which lights the room, and a mesh that looks lit, such as a bulb, a shade or an LED strip, with an emissive material (the `emissiveFactor` of glTF 2, times the strength of `KHR_materials_emissive_strength`). The material is shared by every mesh using it and by every placement of the model, and never changes, so turning the light off would leave the bulb glowing.
+
+An active object describing a light may name, in `glows`, the groups that glow with it. Every mesh of a named group, and of every node below it, gets the current value of the light's intensity factor as its **glow factor**, and its emissive is multiplied by it when it is drawn. A lamp turned off shows a dark bulb, a dimmed one a dimmer bulb, and the bulb fades with the light, by the same transition.
+
+- Only the emissive changes. The base color, the metallic and roughness factors and the alpha stay as the material has them, and a mesh whose material emits nothing looks the same at any factor.
+- A mesh reached by more than one light, named by several of them or below groups named by different ones, takes the largest of their factors: it glows while any of them is on.
+- A mesh no light reaches keeps its full emissive. A part that should glow whatever the light does, such as a standby LED next to the bulb, belongs outside the named groups.
+- The glow factor is the intensity factor alone, not the intensity declared for the light: a fully lit lamp shows its bulb as bright as its material says, whatever the light's own intensity.
+- The glow factor belongs to the placement, as the intensity factor does, and adds nothing to the storage (see [Instantiation](#instantiation)). The [startup phase](#startup-phase) settles it with the light, so a lamp starting switched off shows a dark bulb in the first frame.
+- A viewer that does not read `PYXEL_interactions` draws every emissive at full, as it draws every light on.
+
+The names in `glows` follow the rules for groups (see [Names](#names) and [Rules](#rules)): each names exactly one node of the model, none is the name of a light or starts with `$`, and no list names a group twice. `glows` belongs only to an entry describing a light. A group may glow and be moved by a geometry-based object at the same time.
+
+```yaml
+# the bulb fades in and out with its light, over 150 ms
+- name: bulb-light
+  version: "1.0"
+  transitions: {light: 150ms}
+  glows: [bulb]
+```
+
 ### States
 
 `states` is a two-level mapping from state names to state declarations.
@@ -330,7 +353,7 @@ The differences from CSS:
 
 Every active object has a `name` and a `version` (see [Versions](#versions)).
 
-If the name is the name of a light in the same model, the active object describes that light. Apart from these two, its only property is `transitions`, and its only transition target is `light`. An entry describing a light that also has `slots`, `states` or `actions` is an error: the exporter fails on it, and the importer drops the entry, telling the user (see [The reading side](#the-reading-side)). No two active objects may describe the same light (see [Names](#names)).
+If the name is the name of a light in the same model, the active object describes that light. Apart from these two, its only properties are `transitions`, whose only target is `light`, and `glows` (see [Glowing groups](#glowing-groups)). An entry describing a light that also has `slots`, `states` or `actions` is an error: the exporter fails on it, and the importer drops the entry, telling the user (see [The reading side](#the-reading-side)). No two active objects may describe the same light (see [Names](#names)).
 
 Otherwise, the active object is geometry-based, and no two such objects should share a name (see [Names](#names)). It can have `slots`, `states`, `actions` and `transitions`. None of them is required, but in this version an object with no states and no actions offers nothing to interact with. Neither does an object whose actions move no group, such as one whose states set only slots: its states have no highlights, so the user has nothing to click or aim at.
 
@@ -620,7 +643,8 @@ The exporter fails on a violation of any of these rules. The importer checks tho
 | Slot names are unique within their object, and no slot is named `visible`. | yes | [Slots](#slots), [Geometry-based objects](#geometry-based-objects) |
 | Every slot has one of the types defined here; `int` and `color` are reserved. | yes | [Slots](#slots) |
 | A declared default value is one the slot's type accepts. | yes | [Slots](#slots) |
-| Every group named in `states` or `transitions` is the name of exactly one node of the model, and does not start with `$`. | yes | [Names](#names), [Which groups can move](#which-groups-can-move) |
+| Every group named in `states`, `transitions` or `glows` is the name of exactly one node of the model, and does not start with `$`. | yes | [Names](#names), [Which groups can move](#which-groups-can-move), [Glowing groups](#glowing-groups) |
+| `glows` is only in an entry describing a light, and names no group twice. | yes | [Glowing groups](#glowing-groups) |
 | Every slot named in a state is a declared output slot or variable. | yes | [Channels](#channels) |
 | Every transformation sets a channel its target has, with a value of the channel's type; no list names a channel twice; no state uses `visible`. | yes | [Channels](#channels), [States](#states) |
 | The channels of a group keep one order across all states of the object. | yes | [States](#states) |
@@ -655,9 +679,9 @@ Two more things may happen on import, and neither breaks an object. Assimp may s
 
 ## JSON Schema
 
-[`schemas/interactions.schema.json`](../schemas/interactions.schema.json) checks the `PYXEL_interactions` extra as JSON Schema (draft 2020-12). It checks an object of version 1.0 in full, and an object of any other version only for its `name` and `version`, leaving the rest to the importer (see [Versions](#versions)). The rules that need the whole model, such as which names are groups and which are lights, or which states are declared, are beyond it.
+[`schemas/interactions.schema.json`](../schemas/interactions.schema.json) checks the `PYXEL_interactions` extra as JSON Schema (draft 2020-12). It checks an object of version 1.0 in full, and an object of any other version only for its `name` and `version`, leaving the rest to the importer (see [Versions](#versions)). It cannot tell an entry describing a light from a geometry-based object, so it lets `glows` into either, and leaves that rule to the importer. The rules that need the whole model, such as which names are groups and which are lights, or which states are declared, are beyond it.
 
-The schema gives what the exporter writes and the importer accepts. Bindings in other languages may be laxer than the JSON: in the [C++ data structures](#c-data-structures), for example, a `light_active_object` may have an empty `light` transition, which the exporter writes as no entry at all, as in the JSON an entry describing a light exists only to declare its transition.
+The schema gives what the exporter writes and the importer accepts. Bindings in other languages may be laxer than the JSON: in the [C++ data structures](#c-data-structures), for example, a `light_active_object` may have an empty `light` transition and no `glows`, which the exporter writes as no entry at all, as in the JSON an entry describing a light exists only to declare its transition and its glowing groups.
 
 For the same objects in a readable form, see [`examples/interactions-stored.yaml`](../examples/interactions-stored.yaml), and [`examples/interactions-loaded.yaml`](../examples/interactions-loaded.yaml) for what an importer builds from them.
 
@@ -793,8 +817,9 @@ namespace pyxel::gfx::interactions {
     // ---- active objects ------------------------------------------------
 
     struct light_active_object {
-        std::string name;    // the name of a light in the same model
-        transition light{};  // "transitions": {"light": ...} in JSON
+        std::string name;                  // the name of a light in the same model
+        transition light{};                // "transitions": {"light": ...} in JSON
+        std::vector<std::string> glows{};  // the glowing groups
     };
 
     struct geo_active_object {
@@ -1129,6 +1154,13 @@ namespace pyxel::gfx {
         // name already declared on this group. Returns the group, so the
         // calls can be chained.
         group& set_light_transition(std::string name, interactions::transition rule);
+
+        // Names the groups glowing with the light `name` (see Glowing
+        // groups), adding an interactions::light_active_object to the list
+        // of active objects, or replacing the glows of the one of the same
+        // name already declared on this group, which keeps its transition.
+        // Returns the group.
+        group& set_light_glows(std::string name, std::vector<std::string> groups);
     };
 }  // namespace pyxel::gfx
 ```
@@ -1153,6 +1185,7 @@ The `shapes` module exposes the same members on `shapes.group`, and binds the he
 
 - `add_active_object(*, name, slots=[], states=[], actions=[], transitions=transitions())` declares a geometry-based object, as in the door above. `slots`, `states` and `actions` are lists, and `transitions` a single object, all built with the [helper structures](#object-helper-structures), so no name in them carries the `$` of the JSON. The arguments are keyword-only, so a declaration reads like its JSON. There is no `version`: a declaration built in code is always of the version of this specification. Arguments of the wrong type raise `TypeError`; the rules of this specification wait for the export. It returns the group, like the other `add_...` and `set_...` methods.
 - `set_light_transition(name, rule)` takes two strings, the name of the light and its transition, such as `"150ms ease-out"`, and returns the group.
+- `set_light_glows(name, groups)` takes the name of the light and a list of group names, and returns the group.
 - `active_objects` is a read-only property returning copies of the declarations, as `geo_active_object` and `light_active_object` objects. Their attributes follow the C++ structures, the helper structures included.
 - `channel`, `state`, `slot`, `slot_type`, `slot_direction`, `action` and `transitions` are the [helper structures](#object-helper-structures). They take the unit values of `shapes`, such as `deg()` and `cm()`, for angles and lengths.
 
@@ -1165,7 +1198,7 @@ A viewer, such as Inspector or Dollhouse, does not implement this specification 
 For every glTF 2 model it loads, `pyxel-io` gives the viewer:
 
 - the active objects of the model, read from the `PYXEL_interactions` extras of every node and merged in the order of the nodes (see [The reading side](#the-reading-side)), each read according to its [version](#versions);
-- an active object for every named light, with its two input slots and its transition, `none` unless an object describes the light;
+- an active object for every named light, with its two input slots, its transition, `none` unless an object describes the light, and its glowing groups;
 - for every geometry-based object, **start**, **actions**, **machine** and **state highlights** (see [Actions](#actions));
 - a list of the objects that were dropped, by a [rule](#rules) or by their version, and of those that were upgraded, each with the reason, for the viewer to show to the user (for Dollhouse, see [Hard warnings](plans-schema.md#hard-warnings) and [Warnings](plans-schema.md#warnings));
 - a storage template.
@@ -1194,9 +1227,10 @@ The libraries look the action up in the state machine and start the transition t
 For each placement, the libraries give the viewer:
 
 - for each group moved by an active object, the matrix `M` put together from the current values of its channels, composed over all the objects moving the group in the order they are declared (see [States](#states));
-- for each named light, the current value of its intensity factor.
+- for each named light, the current value of its intensity factor;
+- for each node in or below a glowing group, its glow factor (see [Glowing groups](#glowing-groups)).
 
-While traversing the scene for drawing, the viewer applies `local' = local · M` to each such node (see [Model space](#model-space)), and multiplies the intensity of each light by its factor. Neither changes the loaded model: the matrices and factors apply to this placement only, and only while it is drawn.
+While traversing the scene for drawing, the viewer applies `local' = local · M` to each such node (see [Model space](#model-space)), multiplies the intensity of each light by its factor, and the emissive of each mesh by the glow factor of its node. None of these changes the loaded model: the matrices and factors apply to this placement only, and only while it is drawn.
 
 ### Signals
 
