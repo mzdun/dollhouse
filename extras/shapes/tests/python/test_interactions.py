@@ -308,9 +308,13 @@ class TestGroup:
             with pytest.raises(TypeError):
                 root.add_active_object("door")  # type: ignore[misc]
             with pytest.raises(TypeError):
-                root.add_active_object(name="door", states=["closed"])  # type: ignore[list-item]
+                root.add_active_object(
+                    name="door", states=["closed"]  # type: ignore[list-item]
+                )
             with pytest.raises(TypeError):
-                root.add_active_object(name="door", transitions="1s")  # type: ignore[arg-type]
+                root.add_active_object(
+                    name="door", transitions="1s"  # type: ignore[arg-type]
+                )
             root.add_group(name="leaf").add(solid.cube(cm(1), cm(1), cm(1)))
 
         objects, _ = build(tmp_path, fill)
@@ -354,7 +358,8 @@ class TestGroup:
             root.set_light_glows("lamp-light", ["bulb", "shade"])
 
         objects, path = build(tmp_path, fill)
-        (lamp,) = objects
+        assert len(objects) == 1
+        lamp = objects[0]
         assert isinstance(lamp, light_active_object)
         assert lamp.name == "lamp-light"
         assert lamp.light == "150ms"

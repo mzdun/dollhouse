@@ -1,0 +1,4 @@
+[flake8]
+max-line-length = 88
+# black puts spaces around the colon of a slice with complex bounds
+extend-ignore = E203

@@ -273,11 +273,13 @@ def bootstrap_proj_flow(requirements: list[Package], with_venv: bool):
             print(f"Found no version of {pkg.name} package, installing from pypi.")
         elif runtime.major > pkg.version.major:
             print(
-                f"Found {pkg.name}=={runtime}, need >={pkg.version} and <{pkg.version.major + 1}, installing from pypi."
+                f"Found {pkg.name}=={runtime}, need >={pkg.version} and "
+                f"<{pkg.version.major + 1}, installing from pypi."
             )
         else:
             print(
-                f"Found {pkg.name}=={runtime}, need >={pkg.version}, installing from pypi."
+                f"Found {pkg.name}=={runtime}, need >={pkg.version}, "
+                "installing from pypi."
             )
 
     if versions:

@@ -132,9 +132,11 @@ class TestLight:
             shapes.light(type=shapes.light_type.spot, name="bulb", range=cm(300))
         )
         assert text == (
-            "light(type=light_type.spot, name='bulb', color=rgb(255, 255, 255), intensity=1, range=cm(300), "
+            "light(type=light_type.spot, name='bulb', color=rgb(255, 255, 255), "
+            "intensity=1, range=cm(300), "
             "cone=light_cone(inner_angle=deg(0), outer_angle=deg(45)), "
-            "area=light_area(shape=area_shape.square, width=cm(100), height=cm(100), spread=deg(180)))"
+            "area=light_area(shape=area_shape.square, width=cm(100), "
+            "height=cm(100), spread=deg(180)))"
         )
         assert "range=None" in repr(shapes.light())
 
@@ -197,9 +199,9 @@ class TestLightArea:
                 shape=shapes.area_shape.ellipse, width=cm(20), height=cm(10)
             )
         )
-        assert (
-            text
-            == "light_area(shape=area_shape.ellipse, width=cm(20), height=cm(10), spread=deg(180))"
+        assert text == (
+            "light_area(shape=area_shape.ellipse, width=cm(20), height=cm(10), "
+            "spread=deg(180))"
         )
 
 
