@@ -1,23 +1,21 @@
 // Copyright (c) 2026 Marcin Zdun
 // This code is licensed under MIT license (see LICENSE for details)
 
-#include "system_font.hpp"
-
-#ifdef _WIN32
+#ifndef NOMINMAX
 #define NOMINMAX
+#endif
 #include <Windows.h>
 
+#include <cstdint>
 #include <cwchar>
 #include <memory>
 #include <string>
 #include <type_traits>
-#endif
-
-#include <cstdint>
 #include <vector>
 
+#include "system_font.hpp"
+
 namespace pyxel::sdl3 {
-#ifdef _WIN32
 	namespace {
 		// GDI answers with this, not with an HRESULT or a NULL
 		inline constexpr DWORD gdi_error = GDI_ERROR;
@@ -78,7 +76,4 @@ namespace pyxel::sdl3 {
 		if (GetFontData(dc.get(), 0, 0, result.data.data(), size) != size) return std::nullopt;
 		return result;
 	}
-#else
-	std::optional<app::font_file> system_ui_font() { return std::nullopt; }
-#endif
 }  // namespace pyxel::sdl3
