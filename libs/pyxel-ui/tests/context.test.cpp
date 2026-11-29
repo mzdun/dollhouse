@@ -3,6 +3,7 @@
 
 #include <gtest/gtest.h>
 #include <imgui_impl_null.h>
+#include <imgui_internal.h>
 #include <cfloat>
 #include <initializer_list>
 #include <optional>
@@ -48,10 +49,7 @@ namespace pyxel::ui::testing {
 			// after the context, which it needs to be the current one
 			null_renderer renderer{ImGui_ImplNullRender_Init()};
 
-			void SetUp() override {
-				ImGui::GetIO().IniFilename = nullptr;
-				ASSERT_TRUE(renderer);
-			}
+			void SetUp() override { ASSERT_TRUE(renderer); }
 
 			// the events reach ImGui with the next frame
 			void frame(std::initializer_list<app::event> events = {}) {
@@ -75,6 +73,17 @@ namespace pyxel::ui::testing {
 		EXPECT_FALSE(io.BackendFlags & ImGuiBackendFlags_HasGamepad);
 		EXPECT_EQ(2.0f, ImGui::GetStyle().FontScaleDpi);
 		EXPECT_EQ(std::string_view{"pyxel-ui"}, io.BackendPlatformName);
+		// the layout goes to the loop
+		EXPECT_EQ(nullptr, io.IniFilename);
+	}
+
+	TEST(context, layout_is_loaded) {
+		context ui{};
+		ui.load_layout("[Window][panel]\nPos=10,20\nSize=300,200\nCollapsed=0\n");
+		auto const saved = ui.save_layout(true);
+		ASSERT_TRUE(saved);
+		EXPECT_NE(std::string::npos, saved->find("[Window][panel]\nPos=10,20\nSize=300,200\n")) << *saved;
+		EXPECT_FALSE(ui.save_layout(false));
 	}
 
 	TEST(context, proggy_forever_without_a_font_of_the_os) {
@@ -92,7 +101,6 @@ namespace pyxel::ui::testing {
 
 	TEST(context, headless_frame) {
 		context ui{};
-		ImGui::GetIO().IniFilename = nullptr;
 		null_renderer renderer{ImGui_ImplNullRender_Init()};
 		ASSERT_TRUE(renderer);
 
@@ -275,5 +283,26 @@ namespace pyxel::ui::testing {
 		ImGui::SetClipboardText("from ImGui");
 		EXPECT_EQ(platform.text, "from ImGui");
 		end();
+	}
+
+	TEST_F(headless, layout_after_a_change) {
+		EXPECT_FALSE(ui.save_layout(false));
+
+		std::optional<std::string> saved{};
+		// ImGui waits a while after the change; at 16 ms a frame, 30 frames
+		// are about 0.5 s
+		for (int index = 0; index < 30 && !saved; ++index) {
+			frame();
+			ImGui::SetNextWindowPos({10.0f, 20.0f});
+			ImGui::Begin("panel");
+			ImGui::End();
+			if (index == 0) ImGui::MarkIniSettingsDirty();
+			end();
+			saved = ui.save_layout(false);
+		}
+		ASSERT_TRUE(saved);
+		EXPECT_NE(std::string::npos, saved->find("[Window][panel]\nPos=10,20\n")) << *saved;
+		EXPECT_FALSE(ui.save_layout(false));
+		EXPECT_EQ(saved, ui.save_layout(true));
 	}
 }  // namespace pyxel::ui::testing

@@ -6,6 +6,8 @@ set(SRCS
   src/application.hpp
   src/controls.cpp
   src/controls.hpp
+  src/kept.cpp
+  src/kept.hpp
   src/loader.cpp
   src/loader.hpp
   src/main.cpp

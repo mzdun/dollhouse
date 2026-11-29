@@ -7,6 +7,7 @@
 #include <cstring>
 #include <optional>
 #include <pyxel/ui/context.hpp>
+#include <string>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -299,6 +300,10 @@ namespace pyxel::ui {
 		ImGuiIO& io = ImGui::GetIO();
 		io.BackendPlatformName = "pyxel-ui";
 		io.BackendFlags |= ImGuiBackendFlags_HasMouseCursors;
+		// the layout goes to the loop (see save_layout()), not to a file
+		// of its own; asked for soon after it changes
+		io.IniFilename = nullptr;
+		io.IniSavingRate = layout_saving_rate;
 		io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
 		if (options.docking) io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
 		add_font(io, platform_);
@@ -430,6 +435,19 @@ namespace pyxel::ui {
 			if (shape) target_->set_cursor(*shape);
 		}
 		target_ = nullptr;
+	}
+
+	void context::load_layout(std::string_view text) {
+		ImGui::SetCurrentContext(ctx_.get());
+		ImGui::LoadIniSettingsFromMemory(text.data(), text.size());
+	}
+
+	std::optional<std::string> context::save_layout(bool always) {
+		ImGui::SetCurrentContext(ctx_.get());
+		ImGuiIO& io = ImGui::GetIO();
+		if (!always && !io.WantSaveIniSettings) return std::nullopt;
+		io.WantSaveIniSettings = false;
+		return std::string{ImGui::SaveIniSettingsToMemory()};
 	}
 
 	bool context::wants_mouse() const noexcept {

@@ -3,7 +3,9 @@
 
 #pragma once
 
+#include <filesystem>
 #include <memory>
+#include <optional>
 #include <pyxel/app/application.hpp>
 #include <pyxel/camera.hpp>
 #include <pyxel/gfx/loaded_model.hpp>
@@ -16,6 +18,7 @@
 #include <vector>
 
 #include "controls.hpp"
+#include "kept.hpp"
 #include "loader.hpp"
 #include "options.hpp"
 #include "panels/controls.hpp"
@@ -49,6 +52,12 @@ namespace inspector {
 		void shutdown() override;
 		void report_error(std::string_view message) override;
 
+		// ~/.dollhouse-inspector: the menu options, and the camera, the
+		// light and the slots of each model (see kept_model)
+		std::filesystem::path settings_path() const override;
+		void load_settings(pyxel::app::settings const& file) override;
+		void save_settings(pyxel::app::settings& file) const override;
+
 		// for the panels
 		bool verbose() const noexcept { return options_.verbose; }
 		bool loading() const noexcept { return loader_.loading(); }
@@ -75,8 +84,14 @@ namespace inspector {
 
 	private:
 		void draw_menu();
+		// points the sun at sun_angles_ and lights the scene with it
+		void point_sun();
 		// hands the sun and the exposure over to the scene
 		void relight();
+		// what the settings keep of the model, as it is now
+		kept_model keep() const;
+		// the slots of the model, as they were left in the last run
+		void restore_slots(std::vector<kept_slot> const& slots);
 		void apply(load_result result);
 		// the commands of controls.hpp
 		void bind_controls();
@@ -120,6 +135,9 @@ namespace inspector {
 		// the last stamp of loaded::resets, which started the model over
 		unsigned resets_applied_{0};
 		bool show_demo_{false};
+		// what the last run left of the model, to be restored, once the
+		// model is loaded
+		std::optional<kept_model> kept_{};
 		panels::log log_{};
 		panels::sun sun_panel_{};
 		panels::controls controls_panel_{};

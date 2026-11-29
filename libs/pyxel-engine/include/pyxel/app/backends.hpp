@@ -95,6 +95,16 @@ namespace pyxel::app {
 		// input bindings; the releases always do.
 		virtual bool wants_mouse() const noexcept { return false; }
 		virtual bool wants_keyboard() const noexcept { return false; }
+
+		// The layout of the UI (where the panels are), as text, kept between
+		// runs. The loop loads it before the first frame and asks for it
+		// after each one: with `always`, the layout as it is now; without
+		// it, only once it changed, empty otherwise.
+		virtual void load_layout(std::string_view text) { static_cast<void>(text); }
+		virtual std::optional<std::string> save_layout(bool always) {
+			static_cast<void>(always);
+			return std::nullopt;
+		}
 	};
 
 	// the backends picked by the application, alive for the whole loop;

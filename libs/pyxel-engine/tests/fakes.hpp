@@ -6,9 +6,11 @@
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <optional>
 #include <pyxel/app/application.hpp>
 #include <pyxel/app/backends.hpp>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -19,6 +21,7 @@ namespace pyxel::app::testing {
 		window_id id_{7};
 		bool minimized_{false};
 		std::string title_{};
+		std::optional<window_state> state_{};
 
 		window_id id() const noexcept override { return id_; }
 		extent size() const noexcept override { return {640, 400}; }
@@ -27,6 +30,7 @@ namespace pyxel::app::testing {
 		bool minimized() const noexcept override { return minimized_; }
 		void show() override {}
 		void set_title(std::string const& title) override { title_ = title; }
+		std::optional<window_state> state() const override { return state_; }
 	};
 
 	// each poll() hands over the next batch of events; once the script runs
@@ -89,6 +93,18 @@ namespace pyxel::app::testing {
 			log.push_back(dt.count() >= 0 ? "new_frame" : "new_frame(negative dt)");
 		}
 		void end_frame() override { log.push_back("end_frame"); }
+
+		// the layout given to load_layout(); `layout` is handed over by
+		// save_layout(), always or when `layout_changed`
+		std::optional<std::string> loaded_layout{};
+		std::optional<std::string> layout{};
+		bool layout_changed{false};
+		void load_layout(std::string_view text) override { loaded_layout = std::string{text}; }
+		std::optional<std::string> save_layout(bool always) override {
+			if (!always && !layout_changed) return std::nullopt;
+			layout_changed = false;
+			return layout;
+		}
 		void describe(std::vector<info_line>& lines) const override {
 			lines.push_back({.source = "UI", .label = "Name", .value = "fake"});
 		}

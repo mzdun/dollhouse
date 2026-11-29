@@ -149,4 +149,30 @@ namespace pyxel::testing {
 		view.zoom(-std::log(2.0f));
 		EXPECT_NEAR(view.units_per_meter(800.0f), close / 2.0f, close * 1e-4f);
 	}
+
+	TEST(orbit, look_is_read_back) {
+		auto view = orbit::framing(unit_box(), 1.0f);
+		view.look({1.0f, 2.0f, 3.0f}, 4.0f, 0.5f, -0.25f);
+		expect_near(view.origin(), {1.0f, 2.0f, 3.0f});
+		EXPECT_NEAR(view.distance(), 4.0f, eps);
+		EXPECT_NEAR(view.yaw(), 0.5f, eps);
+		EXPECT_NEAR(view.pitch(), -0.25f, eps);
+
+		auto copy = orbit::framing(unit_box(), 1.0f);
+		copy.look(view.origin(), view.distance(), view.yaw(), view.pitch());
+		expect_near(copy.camera().eye, view.camera().eye);
+	}
+
+	TEST(orbit, look_keeps_the_ranges) {
+		auto view = orbit::framing(unit_box(), 1.0f);
+		auto const far = view.distance() * 1000.0f;
+		view.look({}, far, 7.0f, 3.0f);
+		EXPECT_LT(view.distance(), far);
+		EXPECT_NEAR(view.yaw(), 7.0f - 2.0f * pi, eps);
+		EXPECT_NEAR(view.pitch(), pi / 2.0f, eps);
+
+		view.look({}, 0.0f, 0.0f, -3.0f);
+		EXPECT_NEAR(view.distance(), orbit::min_distance, eps);
+		EXPECT_NEAR(view.pitch(), -pi / 2.0f, eps);
+	}
 }  // namespace pyxel::testing

@@ -5,12 +5,14 @@
 #include <gtest/gtest.h>
 #include <algorithm>
 #include <fakes.hpp>
+#include <filesystem>
 #include <functional>
 #include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <system_error>
 
 namespace pyxel::app::testing {
 	using ::testing::ElementsAre;
@@ -23,6 +25,7 @@ namespace pyxel::app::testing {
 		bool init_result{true};
 		std::optional<driver_hints> hints{};
 		driver_hints received_hints{.vsync = false, .preferred_api = gpu_api::native};
+		std::optional<window_options> received_options{};
 
 		explicit test_app(journal& log) : log{log} {}
 
@@ -35,6 +38,7 @@ namespace pyxel::app::testing {
 		std::unique_ptr<stack> create_stack(window_options const& options, driver_hints const& driver) override {
 			log.push_back("create_stack(" + options.title + ")");
 			received_hints = driver;
+			received_options = options;
 			if (!make_stack) throw std::runtime_error{"no backends"};
 			return make_stack();
 		}
@@ -331,5 +335,178 @@ namespace pyxel::app::testing {
 		EXPECT_EQ("test-app", options.title);
 		EXPECT_EQ((extent{1280, 800}), options.size);
 		EXPECT_THAT(log, IsEmpty());
+	}
+
+	namespace {
+		struct settings_app : test_app {
+			std::filesystem::path file{};
+			std::string value{"saved"};
+			std::optional<std::string> loaded{};
+
+			using test_app::test_app;
+
+			std::filesystem::path settings_path() const override { return file; }
+			void load_settings(settings const& kept) override {
+				if (auto const* section = kept.find("app")) {
+					if (auto const kept_value = section->get("value")) loaded = std::string{*kept_value};
+				}
+			}
+			void save_settings(settings& kept) const override { kept.section("app").set("value", value); }
+		};
+
+		struct temp_dir {
+			std::filesystem::path path{std::filesystem::temp_directory_path() / "pyxel-loop-settings-test"};
+
+			temp_dir() {
+				std::error_code ignored{};
+				std::filesystem::remove_all(path, ignored);
+				std::filesystem::create_directories(path);
+			}
+			~temp_dir() {
+				std::error_code ignored{};
+				std::filesystem::remove_all(path, ignored);
+			}
+		};
+	}  // namespace
+
+	TEST(settings, read_before_the_loop) {
+		temp_dir dir{};
+		journal log{};
+		settings_app app{log};
+		app.file = dir.path / ".settings";
+		ASSERT_TRUE(write_text(app.file,
+		                       "[app]\n"
+		                       "value = from the file\n"
+		                       "[window]\n"
+		                       "mode = maximized\n"
+		                       "normal = 10 20 300 200\n"
+		                       "maximized = -8 -8 1936 1056\n"
+		                       "[imgui]\n"
+		                       "[Window][A]\n"
+		                       "Pos=1,2\n"));
+
+		app.read_settings();
+		EXPECT_EQ("from the file", app.loaded);
+		EXPECT_EQ((window_state{.normal = {.x = 10, .y = 20, .width = 300, .height = 200},
+		                        .maximized = rect{.x = -8, .y = -8, .width = 1936, .height = 1056},
+		                        .mode = window_mode::maximized}),
+		          app.kept_window_state());
+
+		fake_stack backends{log};
+		app.run(backends);
+		EXPECT_EQ("[Window][A]\nPos=1,2\n", backends.ui_.loaded_layout);
+	}
+
+	TEST(settings, bad_window_state) {
+		temp_dir dir{};
+		journal log{};
+		settings_app app{log};
+		app.file = dir.path / ".settings";
+		for (auto const* text : {"[window]\nmode = normal\n", "[window]\nnormal = 1 2 3\n",
+		                         "[window]\nnormal = 1 2 3 0\n", "[window]\nnormal = 1 2 3 x\n"}) {
+			ASSERT_TRUE(write_text(app.file, text));
+			app.read_settings();
+			EXPECT_FALSE(app.kept_window_state()) << text;
+		}
+	}
+
+	TEST(settings, written_at_the_end_after_a_change) {
+		temp_dir dir{};
+		journal log{};
+		settings_app app{log};
+		app.file = dir.path / ".settings";
+		ASSERT_TRUE(write_text(app.file,
+		                       "[other]\n"
+		                       "of another instance = kept\n"
+		                       "[window]\n"
+		                       "mode = maximized\n"
+		                       "normal = 10 20 300 200\n"
+		                       "[imgui]\n"
+		                       "[Window][A]\n"));
+		app.read_settings();
+
+		fake_stack backends{log};
+		backends.window_.state_ = window_state{.normal = {.x = 30, .y = 40, .width = 500, .height = 400}};
+		backends.platform_.script = {{window_state_changed{.window = 99}}};
+		app.run(backends);
+		// nothing changed for this application
+		EXPECT_EQ(
+		    "[other]\n"
+		    "of another instance = kept\n"
+		    "[window]\n"
+		    "mode = maximized\n"
+		    "normal = 10 20 300 200\n"
+		    "[imgui]\n"
+		    "[Window][A]\n",
+		    read_text(app.file));
+
+		backends.platform_.script = {{window_state_changed{.window = backends.window_.id_}}};
+		backends.ui_.layout = "[Window][B]\n";
+		app.run(backends);
+		EXPECT_EQ(
+		    "[other]\n"
+		    "of another instance = kept\n"
+		    "\n"
+		    "[window]\n"
+		    "mode = normal\n"
+		    "normal = 30 40 500 400\n"
+		    "\n"
+		    "[app]\n"
+		    "value = saved\n"
+		    "\n"
+		    "[imgui]\n"
+		    "[Window][B]\n",
+		    read_text(app.file));
+		EXPECT_EQ(backends.window_.state_, app.kept_window_state());
+	}
+
+	TEST(settings, written_after_the_layout_changes) {
+		temp_dir dir{};
+		journal log{};
+		settings_app app{log};
+		app.file = dir.path / ".settings";
+		app.read_settings();
+
+		fake_stack backends{log};
+		backends.ui_.layout = "[Window][C]\n";
+		backends.ui_.layout_changed = true;
+		app.run(backends);
+		EXPECT_EQ(
+		    "[app]\n"
+		    "value = saved\n"
+		    "\n"
+		    "[imgui]\n"
+		    "[Window][C]\n",
+		    read_text(app.file));
+	}
+
+	TEST(settings, no_file_without_a_path) {
+		journal log{};
+		settings_app app{log};
+		app.read_settings();
+		EXPECT_FALSE(app.loaded);
+
+		fake_stack backends{log};
+		backends.ui_.layout = "[Window][C]\n";
+		backends.ui_.layout_changed = true;
+		app.settings_changed();
+		app.run(backends);
+		app.write_settings();
+	}
+
+	TEST(main, opens_the_window_where_it_was_left) {
+		temp_dir dir{};
+		journal log{};
+		settings_app app{log};
+		app.file = dir.path / ".settings";
+		ASSERT_TRUE(write_text(app.file, "[window]\nnormal = 10 20 300 200\n"));
+		app.make_stack = [&log] { return std::make_unique<fake_stack>(log); };
+
+		char arg0[] = "test-app";
+		char* argv[] = {arg0, nullptr};
+		EXPECT_EQ(0, app.main(1, argv));
+		ASSERT_TRUE(app.received_options);
+		EXPECT_EQ((window_state{.normal = {.x = 10, .y = 20, .width = 300, .height = 200}}),
+		          app.received_options->state);
 	}
 }  // namespace pyxel::app::testing

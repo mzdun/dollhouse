@@ -1,12 +1,16 @@
 // Copyright (c) 2026 Marcin Zdun
 // This code is licensed under MIT license (see LICENSE for details)
 
+#include <charconv>
 #include <cstdio>
 #include <exception>
+#include <format>
 #include <print>
 #include <pyxel/app/application.hpp>
 #include <string>
+#include <string_view>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace pyxel::app {
@@ -44,6 +48,59 @@ namespace pyxel::app {
 			    },
 			    ev);
 		}
+		bool changes_window(event const& ev, window_id main_window) noexcept {
+			auto const* changed = std::get_if<window_state_changed>(&ev);
+			return changed && changed->window == main_window;
+		}
+
+		// the raw sections of the file; the layout of the UI is not ours to
+		// read, so it goes last, and takes the rest of the file
+		constexpr auto layout_section = std::string_view{"imgui"};
+		constexpr auto window_section = std::string_view{"window"};
+
+		settings parse_settings(std::filesystem::path const& path) {
+			auto const text = read_text(path);
+			return text ? settings::parse(*text, {layout_section}) : settings{};
+		}
+
+		std::optional<rect> rect_of(std::optional<std::string_view> value) {
+			if (!value) return std::nullopt;
+			auto const words = split_words(*value);
+			if (words.size() != 4) return std::nullopt;
+
+			int numbers[4]{};
+			for (size_t index = 0; index < 4; ++index) {
+				auto const& word = words[index];
+				auto const [end, ec] = std::from_chars(word.data(), word.data() + word.size(), numbers[index]);
+				if (ec != std::errc{} || end != word.data() + word.size()) return std::nullopt;
+			}
+
+			rect const result{.x = numbers[0], .y = numbers[1], .width = numbers[2], .height = numbers[3]};
+			if (result.empty()) return std::nullopt;
+			return result;
+		}
+
+		std::string text_of(rect const& area) {
+			return std::format("{} {} {} {}", area.x, area.y, area.width, area.height);
+		}
+
+		std::optional<window_state> window_state_of(settings_section const* section) {
+			if (!section) return std::nullopt;
+			auto const normal = rect_of(section->get("normal"));
+			if (!normal) return std::nullopt;
+			return window_state{
+			    .normal = *normal,
+			    .maximized = rect_of(section->get("maximized")),
+			    .mode = section->get("mode") == "maximized" ? window_mode::maximized : window_mode::normal,
+			};
+		}
+
+		void write_window_state(settings_section& section, window_state const& state) {
+			section.entries.clear();
+			section.set("mode", state.mode == window_mode::maximized ? "maximized" : "normal");
+			section.set("normal", text_of(state.normal));
+			if (state.maximized) section.set("maximized", text_of(*state.maximized));
+		}
 	}  // namespace
 
 	window::~window() = default;
@@ -79,10 +136,64 @@ namespace pyxel::app {
 
 	extent application::window_size() const noexcept { return window_ ? window_->size() : extent{}; }
 
+	void application::settings_changed() noexcept {
+		if (settings_dirty_) return;
+		settings_dirty_ = true;
+		dirty_since_ = std::chrono::steady_clock::now();
+	}
+
+	void application::read_settings() {
+		settings_file_ = settings_path();
+		if (settings_file_.empty()) return;
+
+		auto const file = parse_settings(settings_file_);
+		window_state_ = window_state_of(file.find(window_section));
+		if (auto const* layout = file.find(layout_section); layout && layout->raw) layout_ = *layout->raw;
+		load_settings(file);
+	}
+
+	void application::write_settings() {
+		settings_dirty_ = false;
+		if (settings_file_.empty()) return;
+
+		// the other sections, as the other instances left them
+		auto file = parse_settings(settings_file_);
+		save_settings(file);
+
+		if (window_) {
+			if (auto state = window_->state()) window_state_ = std::move(state);
+		}
+		if (window_state_)
+			write_window_state(file.section(window_section), *window_state_);
+		else
+			file.erase(window_section);
+
+		file.erase(layout_section);
+		if (layout_) file.sections.push_back({.name = std::string{layout_section}, .raw = *layout_});
+
+		// nothing to do, if the OS does not let it; the next change tries
+		// again
+		static_cast<void>(write_text(settings_file_, file.text()));
+	}
+
+	void application::flush_settings(bool now) {
+		if (ui_) {
+			if (auto layout = ui_->save_layout(now); layout && layout != layout_) {
+				layout_ = std::move(layout);
+				settings_changed();
+			}
+		}
+		if (!settings_dirty_) return;
+		if (now || std::chrono::steady_clock::now() - dirty_since_ >= settings_delay) write_settings();
+	}
+
 	int application::main(int argc, char* argv[]) {
 		try {
 			if (!init(::args::from_main(argc, argv))) return 0;
-			auto const backends = create_stack(main_window(), driver());
+			read_settings();
+			auto options = main_window();
+			if (!options.state) options.state = window_state_;
+			auto const backends = create_stack(options, driver());
 			return run(*backends);
 		} catch (std::exception const& e) {
 			report_error(e.what());
@@ -108,12 +219,18 @@ namespace pyxel::app {
 		// the window outlives the loop, but not necessarily the application
 		struct forget_window {
 			app::window*& slot;
-			~forget_window() { slot = nullptr; }
-		} const forget{window_};
+			app::ui*& layer;
+			~forget_window() {
+				slot = nullptr;
+				layer = nullptr;
+			}
+		} const forget{window_, ui_};
 		window_ = &window;
+		ui_ = ui;
 
 		quit_ = false;
 		refresh_info();
+		if (ui && layout_) ui->load_layout(*layout_);
 		setup();
 
 		auto last = clock::now();
@@ -156,6 +273,7 @@ namespace pyxel::app {
 			if (live_error) std::rethrow_exception(live_error);
 			for (auto const& ev : events) {
 				if (closes(ev, window.id())) quit();
+				if (changes_window(ev, window.id())) settings_changed();
 				if (ui) ui->handle(ev);
 				if (reaches_bindings(ev, ui)) input_.handle(ev);
 				on_event(ev);
@@ -164,15 +282,18 @@ namespace pyxel::app {
 
 			if (window.minimized()) {
 				input_.release_all();
+				flush_settings(false);
 				platform.idle();
 				last = clock::now();
 				continue;
 			}
 
 			frame();
+			flush_settings(false);
 		}
 
 		shutdown();
+		flush_settings(true);
 		renderer.wait_idle();
 		return 0;
 	}
