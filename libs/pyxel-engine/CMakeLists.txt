@@ -35,6 +35,8 @@ set(SRCS
 
 if (WIN32)
     list(APPEND SRCS src/notifier_win32.cpp)
+elseif (LINUX)
+    list(APPEND SRCS src/notifier_inotify.cpp)
 else()
     list(APPEND SRCS src/notifier_poll.cpp)
 endif()

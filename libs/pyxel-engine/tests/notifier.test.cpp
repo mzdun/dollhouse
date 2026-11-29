@@ -58,7 +58,7 @@ namespace pyxel::detail::testing {
 		EXPECT_FALSE(events.listening());
 	}
 
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__linux__)
 	TEST_F(notifier_test, change_in_a_directory) {
 		ASSERT_TRUE(events.listen({dir}));
 		EXPECT_TRUE(events.listening());
@@ -67,6 +67,35 @@ namespace pyxel::detail::testing {
 		std::ofstream{dir / "door.gltf"} << "{}";
 		EXPECT_EQ(wake_reason::changed, events.wait(clock::now() + 5s));
 		EXPECT_TRUE(events.listening());
+	}
+
+	TEST_F(notifier_test, write_to_a_file) {
+		std::ofstream{dir / "door.bin"} << "1";
+		ASSERT_TRUE(events.listen({dir}));
+
+		std::ofstream{dir / "door.bin", std::ios::app} << "2";
+		EXPECT_EQ(wake_reason::changed, events.wait(clock::now() + 5s));
+		EXPECT_TRUE(events.listening());
+	}
+
+	TEST_F(notifier_test, file_renamed_over) {
+		std::ofstream{dir / "door.gltf"} << "{}";
+		ASSERT_TRUE(events.listen({dir}));
+
+		// how most editors save
+		std::ofstream{dir / "door.gltf~"} << "{\"asset\":{}}";
+		std::filesystem::rename(dir / "door.gltf~", dir / "door.gltf");
+		EXPECT_EQ(wake_reason::changed, events.wait(clock::now() + 5s));
+		EXPECT_TRUE(events.listening());
+	}
+
+	TEST_F(notifier_test, wake_beats_a_change) {
+		ASSERT_TRUE(events.listen({dir}));
+		std::ofstream{dir / "door.gltf"} << "{}";
+		events.wake();
+		EXPECT_EQ(wake_reason::woken, events.wait(clock::now() + 5s));
+		// the change still waits
+		EXPECT_EQ(wake_reason::changed, events.wait(clock::now() + 5s));
 	}
 
 	TEST_F(notifier_test, directory_removed) {
