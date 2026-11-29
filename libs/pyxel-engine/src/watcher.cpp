@@ -2,9 +2,12 @@
 // This code is licensed under MIT license (see LICENSE for details)
 
 #include <algorithm>
+#include <memory>
 #include <pyxel/watcher.hpp>
 #include <utility>
 #include <vector>
+
+#include "notifier.hpp"
 
 namespace pyxel {
 	void watch_list::update(std::vector<io::source_file> files, mode how) {
@@ -40,10 +43,32 @@ namespace pyxel {
 		return true;
 	}
 
-	watcher::watcher(callback on_change, std::chrono::milliseconds interval, watch_list::stat_function stat)
+	bool watch_list::pending() const noexcept {
+		return std::ranges::any_of(entries_, [](entry const& file) { return file.last_seen != file.built_from; });
+	}
+
+	std::vector<std::filesystem::path> watch_list::directories() const {
+		std::vector<std::filesystem::path> result{};
+		result.reserve(entries_.size());
+		for (auto const& file : entries_) {
+			auto dir = file.path.parent_path();
+			result.push_back(dir.empty() ? std::filesystem::path{"."} : std::move(dir));
+		}
+		std::ranges::sort(result);
+		auto const [first, last] = std::ranges::unique(result);
+		result.erase(first, last);
+		return result;
+	}
+
+	watcher::watcher(callback on_change,
+	                 std::chrono::milliseconds interval,
+	                 watch_list::stat_function stat,
+	                 watch_backend backend)
 	    : on_change_{std::move(on_change)}
 	    , interval_{interval}
 	    , stat_{std::move(stat)}
+	    , backend_{backend}
+	    , notifier_{std::make_unique<detail::notifier>()}
 	    , thread_{[this](std::stop_token token) { loop(std::move(token)); }} {}
 
 	watcher::~watcher() { shutdown(); }
@@ -54,25 +79,31 @@ namespace pyxel {
 			if (thread_.get_stop_token().stop_requested()) return;
 			queue_.push_back({.files = std::move(files), .how = how});
 		}
-		wakeup_.notify_one();
+		notifier_->wake();
 	}
 
 	void watcher::shutdown() {
 		thread_.request_stop();
+		notifier_->wake();
 		if (thread_.joinable()) thread_.join();
 	}
 
 	void watcher::loop(std::stop_token token) {
+		using clock = std::chrono::steady_clock;
+
 		watch_list files{};
-		auto next_check = std::chrono::steady_clock::now() + interval_;
+		std::vector<std::filesystem::path> directories{};
+		bool listening = false;
+		auto next_check = clock::now() + interval_;
 		while (true) {
+			// returns on a new list, on a change, at the time of the next
+			// check, or when stopped
+			auto const reason = notifier_->wait(next_check);
+			if (token.stop_requested()) return;
+
 			std::vector<message> messages{};
 			{
-				std::unique_lock lock{mutex_};
-				// returns on a new list, at the time of the next check, or
-				// when stopped
-				wakeup_.wait_until(lock, token, next_check, [this] { return !queue_.empty(); });
-				if (token.stop_requested()) return;
+				std::lock_guard lock{mutex_};
 				std::swap(messages, queue_);
 			}
 
@@ -81,14 +112,32 @@ namespace pyxel {
 				files.update(std::move(next.files), next.how);
 			}
 
-			// a new list does not bring the check closer: the changes
-			// settle over a whole interval
-			auto const now = std::chrono::steady_clock::now();
-			if (now < next_check) continue;
-			next_check = now + interval_;
+			if (!messages.empty() && backend_ == watch_backend::native) {
+				auto next = files.directories();
+				if (next != directories || !listening) {
+					directories = std::move(next);
+					listening = notifier_->listen(directories);
+				}
+			}
 
-			if (files.empty()) continue;
-			if (files.check(stat_) && !token.stop_requested()) on_change_();
+			auto const now = clock::now();
+			if (listening && !notifier_->listening()) {
+				// the system stopped telling; polling from now on, until
+				// the next list
+				listening = false;
+				next_check = std::min(next_check, now + interval_);
+			}
+
+			// a reported change is checked at once, as the start of its
+			// settling; a new list does not bring the check closer: the
+			// changes settle over a whole interval
+			if (reason == detail::wake_reason::changed) next_check = now;
+			if (now < next_check) continue;
+
+			auto const changed = !files.empty() && files.check(stat_);
+			auto const idle = listening && !files.pending();
+			next_check = now + (idle ? std::chrono::milliseconds{listening_interval} : interval_);
+			if (changed && !token.stop_requested()) on_change_();
 		}
 	}
 }  // namespace pyxel

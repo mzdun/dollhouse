@@ -6,11 +6,14 @@
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <map>
 #include <mutex>
 #include <optional>
 #include <pyxel/watcher.hpp>
 #include <semaphore>
+#include <string_view>
+#include <system_error>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -52,6 +55,32 @@ namespace pyxel::testing {
 		private:
 			std::mutex mutex_{};
 			std::map<std::filesystem::path, io::file_stats> files_{};
+		};
+
+		// a directory of real files, gone with the object
+		struct temp_dir {
+			std::filesystem::path path;
+
+			explicit temp_dir(std::string_view name) : path{std::filesystem::temp_directory_path() / name} {
+				std::error_code ignored{};
+				std::filesystem::remove_all(path, ignored);
+				std::filesystem::create_directories(path);
+			}
+			~temp_dir() {
+				std::error_code ignored{};
+				std::filesystem::remove_all(path, ignored);
+			}
+
+			std::filesystem::path write(std::string_view name, std::string_view text) const {
+				auto const file = path / name;
+				std::ofstream{file, std::ios::binary} << text;
+				return file;
+			}
+
+			static io::source_file source(std::filesystem::path const& file) {
+				auto stats = io::stats_of(file);
+				return {.path = file, .exists = stats.has_value(), .stats = stats};
+			}
 		};
 	}  // namespace
 
@@ -179,7 +208,7 @@ namespace pyxel::testing {
 		fake_files fs{};
 		fs.set("door.gltf", version(1));
 		std::counting_semaphore<> changed{0};
-		watcher watch{[&] { changed.release(); }, 1ms, fs.stat()};
+		watcher watch{[&] { changed.release(); }, 1ms, fs.stat(), watch_backend::polling};
 		watch.watch({fs.source("door.gltf")}, mode::replace);
 
 		EXPECT_FALSE(changed.try_acquire_for(50ms));
@@ -207,7 +236,7 @@ namespace pyxel::testing {
 		fake_files fs{};
 		fs.set("door.gltf", version(1));
 		std::atomic<int> calls{0};
-		watcher watch{[&] { ++calls; }, 1ms, fs.stat()};
+		watcher watch{[&] { ++calls; }, 1ms, fs.stat(), watch_backend::polling};
 		watch.watch({fs.source("door.gltf")}, mode::replace);
 		watch.shutdown();
 
@@ -216,5 +245,90 @@ namespace pyxel::testing {
 		std::this_thread::sleep_for(20ms);
 		watch.shutdown();
 		EXPECT_EQ(calls, 0);
+	}
+
+	TEST(watch_list, pending_until_the_change_settles) {
+		fake_files fs{};
+		fs.set("door.gltf", version(1));
+		watch_list list{};
+		list.update({fs.source("door.gltf")}, mode::replace);
+		EXPECT_FALSE(list.pending());
+
+		fs.set("door.gltf", version(2));
+		EXPECT_FALSE(list.check(fs.stat()));
+		EXPECT_TRUE(list.pending());
+		EXPECT_TRUE(list.check(fs.stat()));
+		EXPECT_FALSE(list.pending());
+	}
+
+	TEST(watch_list, directories) {
+		fake_files fs{};
+		watch_list list{};
+		EXPECT_TRUE(list.directories().empty());
+
+		auto const models = std::filesystem::path{"models"};
+		list.update({fs.source(models / "door.gltf"), fs.source(models / "door.bin"),
+		             fs.source(models / "textures" / "wood.png"), fs.source("lamp.glb")},
+		            mode::replace);
+		EXPECT_EQ((std::vector<std::filesystem::path>{".", models, models / "textures"}), list.directories());
+	}
+
+	TEST(watcher, native_backend_hears_a_write) {
+		temp_dir dir{"pyxel-watcher-write-test"};
+		auto const model = dir.write("door.gltf", "{}");
+		std::counting_semaphore<> changed{0};
+		watcher watch{[&] { changed.release(); }, 20ms};
+		watch.watch({temp_dir::source(model)}, mode::replace);
+
+		// past the first check; from here on, the system tells about the
+		// changes (or the watcher polls, where it cannot)
+		EXPECT_FALSE(changed.try_acquire_for(200ms));
+		dir.write("door.gltf", "{\"asset\":{}}");
+		// well before the check, which comes every listening_interval
+		EXPECT_TRUE(changed.try_acquire_for(2s));
+		EXPECT_FALSE(changed.try_acquire_for(200ms));  // once per change
+
+		// a file of another model in the same directory
+		dir.write("lamp.gltf", "{}");
+		EXPECT_FALSE(changed.try_acquire_for(200ms));
+	}
+
+	TEST(watcher, native_backend_hears_a_file_moved_over) {
+		temp_dir dir{"pyxel-watcher-rename-test"};
+		auto const model = dir.write("door.gltf", "{}");
+		std::counting_semaphore<> changed{0};
+		watcher watch{[&] { changed.release(); }, 20ms};
+		watch.watch({temp_dir::source(model)}, mode::replace);
+		EXPECT_FALSE(changed.try_acquire_for(200ms));
+
+		// as most editors save
+		auto const saved = dir.write("door.gltf.tmp", "{\"asset\":{}}");
+		std::filesystem::rename(saved, model);
+		EXPECT_TRUE(changed.try_acquire_for(2s));
+	}
+
+	TEST(watcher, native_backend_hears_a_missing_file_showing_up) {
+		temp_dir dir{"pyxel-watcher-missing-test"};
+		auto const texture = dir.path / "wood.png";
+		std::counting_semaphore<> changed{0};
+		watcher watch{[&] { changed.release(); }, 20ms};
+		watch.watch({temp_dir::source(texture)}, mode::replace);
+		EXPECT_FALSE(changed.try_acquire_for(200ms));
+
+		dir.write("wood.png", "png");
+		EXPECT_TRUE(changed.try_acquire_for(2s));
+	}
+
+	TEST(watcher, native_backend_polls_a_missing_directory) {
+		temp_dir dir{"pyxel-watcher-no-dir-test"};
+		auto const texture = dir.path / "textures" / "wood.png";
+		std::counting_semaphore<> changed{0};
+		watcher watch{[&] { changed.release(); }, 20ms};
+		watch.watch({temp_dir::source(texture)}, mode::replace);
+		EXPECT_FALSE(changed.try_acquire_for(200ms));
+
+		std::filesystem::create_directories(texture.parent_path());
+		dir.write("textures/wood.png", "png");
+		EXPECT_TRUE(changed.try_acquire_for(2s));
 	}
 }  // namespace pyxel::testing

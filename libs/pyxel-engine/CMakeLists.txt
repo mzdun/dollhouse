@@ -28,9 +28,16 @@ set(SRCS
     src/settings.cpp
     src/sun.cpp
     src/task_thread.cpp
+    src/notifier.hpp
     src/watcher.cpp
     src/window.cpp
 )
+
+if (WIN32)
+    list(APPEND SRCS src/notifier_win32.cpp)
+else()
+    list(APPEND SRCS src/notifier_poll.cpp)
+endif()
 
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${SRCS})
 
@@ -56,6 +63,7 @@ if(DOLLHOUSE_TESTING)
         tests/handles.test.cpp
         tests/handoff.test.cpp
         tests/loop.test.cpp
+        tests/notifier.test.cpp
         tests/orbit.test.cpp
         tests/scene.test.cpp
         tests/settings.test.cpp

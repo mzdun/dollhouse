@@ -4,9 +4,9 @@
 #pragma once
 
 #include <chrono>
-#include <condition_variable>
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <pyxel/io/import.hpp>
@@ -15,6 +15,10 @@
 #include <vector>
 
 namespace pyxel {
+	namespace detail {
+		class notifier;
+	}  // namespace detail
+
 	// The files a watcher looks at, each with the version the model was
 	// built from, and the checks of the polling backend. Knows no threads,
 	// so a check can be tested with made-up stats (see Watcher thread in
@@ -39,6 +43,12 @@ namespace pyxel {
 		bool check(stat_function const& stat);
 
 		bool empty() const noexcept { return entries_.empty(); }
+		// a file changed since the version the model was built from, but
+		// the change has not settled yet; the next check is to come soon
+		bool pending() const noexcept;
+		// the directories of the files, each once, sorted; a file with no
+		// directory in its path is in the current one
+		std::vector<std::filesystem::path> directories() const;
 
 	private:
 		struct entry {
@@ -52,19 +62,35 @@ namespace pyxel {
 		std::vector<entry> entries_{};
 	};
 
-	// The polling watcher: a thread checking the files on its list every
-	// `interval` and calling `on_change` once a change settles. The thread
-	// starts with the object. A new list may come from any thread at any
-	// time; the lists wait in a queue the thread empties before a check
-	// (see Messages between the threads in docs/threads.md).
+	enum class watch_backend {
+		// the system reports the changes in the directories of the files,
+		// where it can (Windows, so far); polling elsewhere
+		native,
+		// checks every interval
+		polling,
+	};
+
+	// A thread calling `on_change` once a change of a file on its list
+	// settles (see Watcher thread in docs/threads.md). The polling backend
+	// checks the files every `interval`. The native one checks them when
+	// the system reports a change in their directories, then every
+	// `interval` until the change settles; it falls back to polling, where
+	// the system cannot tell. The thread starts with the object. A new list
+	// may come from any thread at any time; the lists wait in a queue the
+	// thread empties before a check (see Messages between the threads in
+	// docs/threads.md).
 	class watcher {
 	public:
 		using callback = std::function<void()>;
 		static constexpr std::chrono::milliseconds default_interval{250};
+		// with the native backend and no change to settle: a check now and
+		// then, for the changes the system does not report
+		static constexpr std::chrono::seconds listening_interval{5};
 
 		explicit watcher(callback on_change,
 		                 std::chrono::milliseconds interval = default_interval,
-		                 watch_list::stat_function stat = io::stats_of);
+		                 watch_list::stat_function stat = io::stats_of,
+		                 watch_backend backend = watch_backend::native);
 		watcher(watcher const&) = delete;
 		watcher& operator=(watcher const&) = delete;
 		// shutdown()
@@ -87,9 +113,10 @@ namespace pyxel {
 		callback on_change_;
 		std::chrono::milliseconds interval_;
 		watch_list::stat_function stat_;
+		watch_backend backend_;
 		std::mutex mutex_{};
-		std::condition_variable_any wakeup_{};
 		std::vector<message> queue_{};
+		std::unique_ptr<detail::notifier> notifier_;
 		// last: starts after the members above, stops before them
 		std::jthread thread_;
 	};
