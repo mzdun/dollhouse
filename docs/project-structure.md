@@ -82,7 +82,7 @@ The reasons behind this split, the libraries considered and the event flow are i
 - uses `pyxel::sdl3` namespace
 - lives in `libs/backends/sdl3`
 - depends on `pyxel-engine` and SDL3
-- implements the window and platform interfaces: creates the window, drains the SDL event queue and translates it into engine events (keys by their place and by their label on the layout, mouse, text, focus, gamepad hotplug, buttons and axes), reads and applies the window state, sets the cursor shape, starts and stops the text input, reads and writes the clipboard, and hands over the UI font of the OS (Windows only, so far)
+- implements the window and platform interfaces: creates the window, drains the SDL event queue and translates it into engine events (keys by their place and by their label on the layout, mouse, text, focus, gamepad hotplug, buttons and axes), reads and applies the window state, sets the cursor shape, starts and stops the text input, reads and writes the clipboard, and hands over the UI font of the OS (Windows, and Linux through the XDG Desktop Portal and fontconfig)
 - knows nothing about the GPU; owns no camera, HUD or font
 
 ## Dialogs backend

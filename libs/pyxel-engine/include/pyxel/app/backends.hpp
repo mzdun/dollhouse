@@ -43,6 +43,8 @@ namespace pyxel::app {
 		// the height of a line, the ascent and the descent, in pixels at
 		// the scale of 1.0; the size Dear ImGui takes
 		float size{};
+		// of the font in the file, for a TrueType or OpenType collection
+		std::uint32_t index{};
 	};
 
 	// the OS side: the event queue of the whole process

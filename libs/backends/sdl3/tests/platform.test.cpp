@@ -83,16 +83,23 @@ namespace pyxel::sdl3::testing {
 	TEST_F(platform_test, ui_font) {
 		platform sdl{};
 		auto const font = sdl.ui_font();
-#ifdef _WIN32
+#if defined(_WIN32)
 		ASSERT_TRUE(font);
-		EXPECT_FALSE(font->name.empty());
-		EXPECT_GT(font->size, 0.0f);
-		// a TrueType or an OpenType file
-		ASSERT_GE(font->data.size(), 4u);
-		EXPECT_TRUE((font->data[0] == 0 && font->data[1] == 1) || (font->data[0] == 'O' && font->data[1] == 'T'));
+#elif defined(__linux__)
+		// without fontconfig, or with no font it can find, there is none
+		if (!font) GTEST_SKIP() << "no fontconfig, or no font in it";
 #else
 		EXPECT_FALSE(font);
 #endif
+		if (font) {
+			EXPECT_FALSE(font->name.empty());
+			EXPECT_GT(font->size, 0.0f);
+			// a TrueType or an OpenType file, or a collection of them
+			ASSERT_GE(font->data.size(), 4u);
+			auto const* head = font->data.data();
+			EXPECT_TRUE((head[0] == 0 && head[1] == 1) || (head[0] == 'O' && head[1] == 'T') ||
+			            (head[0] == 't' && head[1] == 't'));
+		}
 		std::vector<app::info_line> lines{};
 		sdl.describe(lines);
 		ASSERT_EQ(lines.size(), 2u);

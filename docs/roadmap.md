@@ -73,7 +73,7 @@ Each stage ends with something that runs. Stage 3 (Plans) does not depend on the
     - [x] Get DXC: a pinned release, downloaded while configuring (no recipe on Conan Center)
   - [x] UI pass drawing the ImGui draw data through `imgui_impl_sdlgpu3`
 - [x] UI in `libs/pyxel-ui` (Dear ImGui, independent of SDL)
-  - [x] ImGui context fed from engine events, with the UI font of the OS (Windows for now; ProggyForever elsewhere)
+  - [x] ImGui context fed from engine events, with the UI font of the OS (Windows and Linux; ProggyForever elsewhere)
   - [x] Docking, with the Inspector layout kept with the window state
   - [x] Controls for the sun
 - [x] Model loader/reloader, with a file watcher (the model and the files it depends on, such as the `.bin` of a `.gltf`)
