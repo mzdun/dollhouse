@@ -64,7 +64,7 @@ namespace pyxel {
 
 	enum class watch_backend {
 		// the system reports the changes in the directories of the files,
-		// where it can (Windows, so far); polling elsewhere
+		// where it can (Windows and Linux, so far); polling elsewhere
 		native,
 		// checks every interval
 		polling,

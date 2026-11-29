@@ -19,8 +19,8 @@ namespace pyxel::detail {
 
 	// What the watcher thread sleeps on: a deadline, a wake-up from another
 	// thread and, with a native backend, the changes in the directories of
-	// the files (ReadDirectoryChangesW on Windows; elsewhere, nothing yet,
-	// so the watcher polls). Everything but wake() is called from the
+	// the files (ReadDirectoryChangesW on Windows, inotify on Linux;
+	// elsewhere, nothing yet, so the watcher polls). Everything but wake() is called from the
 	// watcher thread only.
 	class notifier {
 	public:

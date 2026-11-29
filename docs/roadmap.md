@@ -76,13 +76,13 @@ Each stage ends with something that runs. Stage 3 (Plans) does not depend on the
   - [x] ImGui context fed from engine events, with the UI font of the OS (Windows for now; ProggyForever elsewhere)
   - [x] Docking, with the Inspector layout kept with the window state
   - [x] Controls for the sun
-- [ ] Model loader/reloader, with a file watcher (the model and the files it depends on, such as the `.bin` of a `.gltf`)
+- [x] Model loader/reloader, with a file watcher (the model and the files it depends on, such as the `.bin` of a `.gltf`)
   - [x] List of the files to watch, from an `Assimp::IOSystem` wrapper used by the import: the files opened, the ones looked for but missing, and the external textures of the materials (Assimp does not open those)
   - [x] The stats of each file, taken when it is opened, before it is read
   - [x] Polling watcher in `libs/pyxel-engine`, waking the Inspector loader once a change settles
-  - [ ] Native backends
+  - [x] Native backends
     - [x] `ReadDirectoryChangesW`
-    - [ ] inotify
+    - [x] inotify
 - [x] Simplest shaders, with diffusion materials
 - [x] Back-face culling and depth test
 - [x] Orbit camera around the model
