@@ -62,7 +62,7 @@ Each stage ends with something that runs. Stage 3 (Plans) does not depend on the
 - [x] Dependencies: `sdl`, `stb_image` and `imgui` (docking branch) in `conanfile.txt` (see [Dependencies](ui-framework-analysis.md#dependencies))
 - [ ] SDL3 backend in `libs/backends/sdl3`, replacing `libs/backends/glfw`
   - [x] Window and the main loop
-  - [ ] Mouse, keyboard and text events fed to the input binding engine
+  - [x] Mouse, keyboard and text events fed to the input binding engine
   - [ ] Window position, size and state, for keeping them between runs
   - [ ] Verify the application framework against it: an empty Inspector window that opens, takes input, closes and reopens where it was left
 - [ ] SDL3 GPU backend in `libs/backends/sdl3-gpu`
@@ -74,7 +74,7 @@ Each stage ends with something that runs. Stage 3 (Plans) does not depend on the
     - [ ] MSL for Metal, once macOS is built (SDL_shadercross from the SPIR-V)
   - [ ] UI pass drawing the ImGui draw data through `imgui_impl_sdlgpu3`
 - [ ] UI in `libs/pyxel-ui` (Dear ImGui, independent of SDL)
-  - [x] ImGui context fed from engine events, with ProggyForever as the font
+  - [x] ImGui context fed from engine events, with the UI font of the OS (Windows for now; ProggyForever elsewhere)
   - [ ] Docking, with the Inspector layout kept with the window state
   - [ ] Log view (warnings, errors)
   - [x] Controls for the sun
