@@ -77,6 +77,14 @@ namespace pyxel::ui::testing {
 		EXPECT_EQ(std::string_view{"pyxel-ui"}, io.BackendPlatformName);
 	}
 
+	TEST(context, proggy_forever_without_a_font_of_the_os) {
+		context ui{};
+		auto const& fonts = ImGui::GetIO().Fonts->Fonts;
+		ASSERT_EQ(fonts.Size, 1);
+		ASSERT_GE(fonts[0]->Sources.Size, 1);
+		EXPECT_EQ(std::string_view{fonts[0]->Sources[0]->Name}, "ProggyForever.ttf");
+	}
+
 	TEST(context, no_docking) {
 		context ui{{.docking = false}};
 		EXPECT_FALSE(ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_DockingEnable);

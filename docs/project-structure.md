@@ -71,7 +71,7 @@ The reasons behind this split, the libraries considered and the event flow are i
 
 - uses `pyxel::ui` namespace
 - depends on `pyxel-engine` and Dear ImGui (docking branch)
-- owns the ImGui context, feeds ImGui from engine events (not through `imgui_impl_sdl3`), sets up docking and the font (ProggyForever, embedded in ImGui)
+- owns the ImGui context, feeds ImGui from engine events (not through `imgui_impl_sdl3`), sets up docking and the font: the UI font of the OS, from the platform interface, or ProggyForever (embedded in ImGui) when the platform has none
 - sends the cursor shape and the text input (with the place for the IME) back through the window interface, and reaches the clipboard through the platform interface
 - hands over ImGui's draw data each frame without drawing it, so it runs headless in the tests
 - does not wrap the widgets; panels call ImGui directly
@@ -82,7 +82,7 @@ The reasons behind this split, the libraries considered and the event flow are i
 - uses `pyxel::sdl3` namespace
 - lives in `libs/backends/sdl3`
 - depends on `pyxel-engine` and SDL3
-- implements the window and platform interfaces: creates the window, drains the SDL event queue and translates it into engine events (keys by their place and by their label on the layout, mouse, text, focus, gamepad hotplug, buttons and axes), reads and applies the window state, sets the cursor shape, starts and stops the text input, and reads and writes the clipboard
+- implements the window and platform interfaces: creates the window, drains the SDL event queue and translates it into engine events (keys by their place and by their label on the layout, mouse, text, focus, gamepad hotplug, buttons and axes), reads and applies the window state, sets the cursor shape, starts and stops the text input, reads and writes the clipboard, and hands over the UI font of the OS (Windows only, so far)
 - knows nothing about the GPU; owns no camera, HUD or font
 
 ## Dialogs backend

@@ -19,12 +19,13 @@ namespace pyxel::ui {
 		// the content scale of the display, see app::window::content_scale()
 		float scale{1.0f};
 		bool docking{true};
-		// the clipboard of the OS; with none, ImGui keeps one of its own
+		// the clipboard and the UI font of the OS; with none, ImGui keeps a
+		// clipboard of its own, and the font is ProggyForever
 		app::platform* platform{};
 	};
 
-	// The Dear ImGui context of the application, with its style, font
-	// (ProggyForever) and docking. It is fed from the engine events, in place
+	// The Dear ImGui context of the application, with its style, font (the
+	// one of the OS, or ProggyForever) and docking. It is fed from the engine events, in place
 	// of a platform backend of ImGui, and sends the cursor shape and the text
 	// input back to the window of the frame. It hands over the draw data
 	// (ImGui::GetDrawData()) at the end of each frame and does not draw it,

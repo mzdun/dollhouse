@@ -6,6 +6,7 @@
 #include <chrono>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <pyxel/app/event.hpp>
 #include <pyxel/app/window.hpp>
 #include <string>
@@ -34,6 +35,16 @@ namespace pyxel::app {
 		virtual std::uint64_t revision() const noexcept { return 0; }
 	};
 
+	// A font of the OS, as its file has it (TrueType or OpenType).
+	struct font_file {
+		// the name of the family, e.g. "Segoe UI"
+		std::string name{};
+		std::vector<std::uint8_t> data{};
+		// the height of a line, the ascent and the descent, in pixels at
+		// the scale of 1.0; the size Dear ImGui takes
+		float size{};
+	};
+
 	// the OS side: the event queue of the whole process
 	struct platform : info_source {
 		~platform() override;
@@ -48,6 +59,10 @@ namespace pyxel::app {
 		// which is told about it, calls `redraw` from inside poll(), so the
 		// window keeps drawing. An empty function removes it.
 		virtual void set_live_redraw(std::function<void()> redraw) { static_cast<void>(redraw); }
+
+		// the font the OS shows its own UI with; empty, if the platform
+		// does not know it, and the UI keeps a font of its own
+		virtual std::optional<font_file> ui_font() { return std::nullopt; }
 
 		// the text on the clipboard of the OS, UTF-8; empty, if it has none
 		virtual std::string clipboard() const { return {}; }

@@ -7,6 +7,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <pyxel/app/backends.hpp>
 #include <pyxel/sdl3/handles.hpp>
 #include <pyxel/sdl3/window.hpp>
@@ -37,9 +38,13 @@ namespace pyxel::sdl3 {
 
 		std::string clipboard() const override;
 		void set_clipboard(std::string_view text) override;
-		// how the right Alt is taken, as "[SDL3] AltGr: ..."
+		// Windows: the font of the message boxes; elsewhere: none, yet
+		std::optional<app::font_file> ui_font() override;
+
+		// how the right Alt is taken, as "[SDL3] AltGr: ...", and the UI
+		// font, once it was asked for
 		void describe(std::vector<app::info_line>& lines) const override;
-		std::uint64_t revision() const noexcept override { return keymaps_; }
+		std::uint64_t revision() const noexcept override { return keymaps_ + fonts_; }
 
 	private:
 		static bool SDLCALL watch_events(void* self, SDL_Event* event);
@@ -50,6 +55,9 @@ namespace pyxel::sdl3 {
 		// as the right Alt; checked again each time the layout changes
 		bool right_alt_is_alt_gr_{};
 		std::uint64_t keymaps_{};
+		// what ui_font() found, for describe()
+		std::string ui_font_{};
+		std::uint64_t fonts_{};
 		std::function<void()> redraw_{};
 	};
 }  // namespace pyxel::sdl3
