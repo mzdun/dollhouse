@@ -287,6 +287,7 @@ namespace pyxel::ui {
 				ImFontConfig config{};
 				auto const name_size = std::min(font->name.size(), sizeof(config.Name) - 1);
 				std::memcpy(config.Name, font->name.data(), name_size);
+				config.FontNo = font->index;
 				if (io.Fonts->AddFontFromMemoryTTF(data, size, font->size, &config)) return;
 			}
 			io.Fonts->AddFontDefaultVector();

@@ -6,6 +6,8 @@ set(SRCS
     include/pyxel/sdl3/platform.hpp
     include/pyxel/sdl3/window.hpp
 
+    src/font_lookup.cpp
+    src/font_lookup.hpp
     src/platform.cpp
     src/system_font.hpp
     src/translate.cpp
@@ -15,6 +17,8 @@ set(SRCS
 
 if (WIN32)
     list(APPEND SRCS src/system_font_win32.cpp)
+elseif (LINUX)
+    list(APPEND SRCS src/system_font_linux.cpp)
 else()
     list(APPEND SRCS src/system_font_none.cpp)
 endif()
@@ -29,7 +33,7 @@ target_include_directories(pyxel-sdl3
     PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
-target_link_libraries(pyxel-sdl3 PUBLIC pyxel-engine SDL3::SDL3)
+target_link_libraries(pyxel-sdl3 PUBLIC pyxel-engine SDL3::SDL3 PRIVATE ${CMAKE_DL_LIBS})
 set_target_properties(pyxel-sdl3 PROPERTIES FOLDER libs/backends)
 
 # #################################################################
@@ -37,6 +41,7 @@ set_target_properties(pyxel-sdl3 PROPERTIES FOLDER libs/backends)
 # #################################################################
 if(DOLLHOUSE_TESTING)
     set(TEST_SRCS
+        tests/font_lookup.test.cpp
         tests/platform.test.cpp
         tests/translate.test.cpp
     )
