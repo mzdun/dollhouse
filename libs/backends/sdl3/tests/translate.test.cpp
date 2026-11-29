@@ -188,7 +188,69 @@ namespace pyxel::sdl3::testing {
 
 	TEST(translate, other_events_are_not_input) {
 		SDL_Event event{};
-		event.type = SDL_EVENT_WINDOW_MOVED;
+		event.type = SDL_EVENT_WINDOW_EXPOSED;
 		EXPECT_FALSE(to_input_event(event));
+	}
+
+	TEST(translate, window_state_events) {
+		SDL_Event event{};
+		event.window.windowID = 5;
+		for (auto const type : {SDL_EVENT_WINDOW_MOVED, SDL_EVENT_WINDOW_RESIZED, SDL_EVENT_WINDOW_MAXIMIZED,
+		                        SDL_EVENT_WINDOW_MINIMIZED, SDL_EVENT_WINDOW_RESTORED}) {
+			event.type = type;
+			auto const translated = to_input_event(event);
+			ASSERT_TRUE(translated) << type;
+			ASSERT_TRUE(std::holds_alternative<app::window_state_changed>(*translated)) << type;
+			EXPECT_EQ(std::get<app::window_state_changed>(*translated).window, 5u);
+		}
+	}
+
+	namespace {
+		void follow(app::window_state& state, SDL_EventType type, Sint32 data1, Sint32 data2, SDL_WindowFlags flags) {
+			SDL_WindowEvent event{};
+			event.type = type;
+			event.data1 = data1;
+			event.data2 = data2;
+			follow_window_state(state, event, flags);
+		}
+	}  // namespace
+
+	TEST(translate, follow_window_state) {
+		app::window_state state{};
+		follow(state, SDL_EVENT_WINDOW_MOVED, 10, 20, 0);
+		follow(state, SDL_EVENT_WINDOW_RESIZED, 300, 200, 0);
+		EXPECT_EQ((app::rect{.x = 10, .y = 20, .width = 300, .height = 200}), state.normal);
+		EXPECT_FALSE(state.maximized);
+		EXPECT_EQ(app::window_mode::normal, state.mode);
+
+		// SDL sends the mode first, then where the maximized window is
+		follow(state, SDL_EVENT_WINDOW_MAXIMIZED, 0, 0, SDL_WINDOW_MAXIMIZED);
+		follow(state, SDL_EVENT_WINDOW_MOVED, -8, -8, SDL_WINDOW_MAXIMIZED);
+		follow(state, SDL_EVENT_WINDOW_RESIZED, 1936, 1056, SDL_WINDOW_MAXIMIZED);
+		EXPECT_EQ(app::window_mode::maximized, state.mode);
+		EXPECT_EQ((app::rect{.x = 10, .y = 20, .width = 300, .height = 200}), state.normal);
+		EXPECT_EQ((app::rect{.x = -8, .y = -8, .width = 1936, .height = 1056}), state.maximized);
+
+		// minimized: comes back as a normal window, wherever it was
+		follow(state, SDL_EVENT_WINDOW_MINIMIZED, 0, 0, SDL_WINDOW_MAXIMIZED | SDL_WINDOW_MINIMIZED);
+		follow(state, SDL_EVENT_WINDOW_MOVED, -32000, -32000, SDL_WINDOW_MAXIMIZED | SDL_WINDOW_MINIMIZED);
+		follow(state, SDL_EVENT_WINDOW_RESIZED, 160, 28, SDL_WINDOW_MINIMIZED);
+		EXPECT_EQ(app::window_mode::normal, state.mode);
+		EXPECT_EQ((app::rect{.x = 10, .y = 20, .width = 300, .height = 200}), state.normal);
+		EXPECT_EQ((app::rect{.x = -8, .y = -8, .width = 1936, .height = 1056}), state.maximized);
+
+		// restored into the maximized window
+		follow(state, SDL_EVENT_WINDOW_RESTORED, 0, 0, SDL_WINDOW_MAXIMIZED);
+		EXPECT_EQ(app::window_mode::maximized, state.mode);
+
+		// and back to the normal one
+		follow(state, SDL_EVENT_WINDOW_RESTORED, 0, 0, 0);
+		follow(state, SDL_EVENT_WINDOW_MOVED, 15, 25, 0);
+		EXPECT_EQ(app::window_mode::normal, state.mode);
+		EXPECT_EQ((app::rect{.x = 15, .y = 25, .width = 300, .height = 200}), state.normal);
+
+		// the full screen is not kept
+		follow(state, SDL_EVENT_WINDOW_RESIZED, 1920, 1080, SDL_WINDOW_FULLSCREEN);
+		EXPECT_EQ((app::rect{.x = 15, .y = 25, .width = 300, .height = 200}), state.normal);
 	}
 }  // namespace pyxel::sdl3::testing

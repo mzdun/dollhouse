@@ -4,9 +4,13 @@
 #pragma once
 
 #include <args/parser.hpp>
+#include <chrono>
+#include <filesystem>
 #include <memory>
+#include <optional>
 #include <pyxel/app/backends.hpp>
 #include <pyxel/app/driver.hpp>
+#include <pyxel/app/settings.hpp>
 #include <pyxel/input/bindings.hpp>
 #include <string>
 #include <string_view>
@@ -16,7 +20,8 @@ namespace pyxel::app {
 	struct application {
 		virtual ~application();
 
-		// init(), create_stack(), run(); returns the exit code
+		// init(), read_settings(), create_stack(), run(); returns the exit
+		// code
 		int main(int argc, char* argv[]);
 		// the main loop, over the backends given
 		int run(stack& backends);
@@ -46,6 +51,34 @@ namespace pyxel::app {
 		// leaves the loop before the next frame
 		void quit() noexcept { quit_ = true; }
 
+		// ---- settings kept between runs ---------------------------------
+		//
+		// The loop keeps the window state (`[window]`) and the layout of
+		// the UI (`[imgui]`, last) in the file itself; the application adds
+		// sections of its own. The file is written soon after a change,
+		// whole: with several instances running, the last one writing wins.
+
+		// the file, e.g. ~/.dollhouse-inspector; empty (the default): no
+		// settings are kept
+		virtual std::filesystem::path settings_path() const { return {}; }
+		// the sections of the application, as read by read_settings()
+		virtual void load_settings(settings const&) {}
+		// replaces the sections of the application in the file as it is
+		// now, so it keeps the parts of other instances it wants to
+		virtual void save_settings(settings&) const {}
+		// something save_settings() writes has changed; the loop writes the
+		// file `settings_delay` after the first change, and at the end
+		void settings_changed() noexcept;
+		static constexpr seconds settings_delay{0.5f};
+
+		// reads the file of settings_path(), for main_window() and
+		// load_settings(); main() calls it after init()
+		void read_settings();
+		// writes the file now, if there is one, changed or not
+		void write_settings();
+		// as read by read_settings(), or as last written
+		std::optional<window_state> const& kept_window_state() const noexcept { return window_state_; }
+
 		// what the backends of the running loop tell about themselves,
 		// collected again only when they change
 		std::vector<info_line> const& backend_info() const noexcept { return backend_info_; }
@@ -67,9 +100,19 @@ namespace pyxel::app {
 		input::bindings& input() noexcept { return input_; }
 
 	private:
+		// writes the settings, if they changed long enough ago
+		void flush_settings(bool now);
+
 		window* window_{nullptr};
+		ui* ui_{nullptr};
 		bool quit_{false};
 		input::bindings input_{};
 		std::vector<info_line> backend_info_{};
+
+		std::filesystem::path settings_file_{};
+		std::optional<window_state> window_state_{};
+		std::optional<std::string> layout_{};
+		bool settings_dirty_{false};
+		std::chrono::steady_clock::time_point dirty_since_{};
 	};
 }  // namespace pyxel::app

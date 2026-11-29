@@ -6,6 +6,7 @@
 #include <optional>
 #include <pyxel/app/event.hpp>
 #include <string>
+#include <vector>
 
 namespace pyxel::app {
 	struct extent {
@@ -15,11 +16,72 @@ namespace pyxel::app {
 		bool operator==(extent const&) const noexcept = default;
 	};
 
+	// in screen coordinates
+	struct rect {
+		int x{};
+		int y{};
+		int width{};
+		int height{};
+
+		bool operator==(rect const&) const noexcept = default;
+
+		bool empty() const noexcept { return width <= 0 || height <= 0; }
+		bool contains(rect const& other) const noexcept {
+			return other.x >= x && other.y >= y && other.x + other.width <= x + width &&
+			       other.y + other.height <= y + height;
+		}
+		// the area the two have in common; 0, if they do not meet
+		long long overlap(rect const& other) const noexcept;
+	};
+
+	// a minimized window is kept as a normal one, so it comes back as one
+	enum class window_mode {
+		normal,
+		maximized,
+	};
+
+	// Where the window is, kept between runs. The rectangles are of the
+	// inside of the window, without its frame and title bar.
+	struct window_state {
+		// where the window is, when it is neither maximized nor minimized;
+		// also, where it goes back to from the maximized mode
+		rect normal{};
+		// where it was, the last time it was maximized: the display it
+		// takes in the maximized mode
+		std::optional<rect> maximized{};
+		window_mode mode{window_mode::normal};
+
+		bool operator==(window_state const&) const noexcept = default;
+	};
+
+	// the width of the frame of a window on each side, the title bar
+	// included in the top one
+	struct frame_size {
+		int top{};
+		int left{};
+		int bottom{};
+		int right{};
+
+		bool operator==(frame_size const&) const noexcept = default;
+	};
+
+	// Where to open a window kept as `state`, so it is seen on the displays
+	// there are now (`displays`: the areas they leave for the windows, the
+	// primary one first). With its frame inside one of the displays, it
+	// stays where it was. Otherwise, it is made smaller, if needed, and
+	// moved onto the display it shares the most with; with none, onto the
+	// primary one, in the middle. In the maximized mode, onto the display
+	// it was maximized on, if that one is still there.
+	window_state fit_on_displays(window_state const& state, frame_size const& frame, std::vector<rect> const& displays);
+
 	struct window_options {
 		std::string title{};
 		// in screen coordinates at the scale of 1.0; the backend scales it
 		// for the display the window opens on
 		extent size{1280, 800};
+		// as the window was left in an earlier run; it takes the place of
+		// the size, and the backend fits it on the displays it has now
+		std::optional<window_state> state{};
 	};
 
 	// the shape of the mouse pointer over the window
@@ -72,5 +134,8 @@ namespace pyxel::app {
 		// on some OSes, opens a keyboard on the screen); with none, it
 		// stops.
 		virtual void text_input(std::optional<text_area> const& area) { static_cast<void>(area); }
+		// where the window is now, to open it there in the next run (see
+		// window_state_changed); empty, if the backend does not know it
+		virtual std::optional<window_state> state() const { return std::nullopt; }
 	};
 }  // namespace pyxel::app

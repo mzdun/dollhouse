@@ -29,6 +29,12 @@ namespace pyxel::app {
 		window_id window{};
 	};
 
+	// the window was moved, resized, maximized, minimized or restored; its
+	// state() tells where it is now
+	struct window_state_changed {
+		window_id window{};
+	};
+
 	// The keys are named twice. `key` is the place on the keyboard, for the
 	// bindings, which stay where they are on every layout. `label` is the key
 	// of the US layout typing the same character on the layout of the user,
@@ -120,6 +126,7 @@ namespace pyxel::app {
 	                           window_close_requested,
 	                           window_focus_lost,
 	                           window_focus_gained,
+	                           window_state_changed,
 	                           key_pressed,
 	                           key_released,
 	                           mouse_button_pressed,

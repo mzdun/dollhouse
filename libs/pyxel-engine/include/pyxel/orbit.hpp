@@ -39,6 +39,10 @@ namespace pyxel {
 		// does, keeping the yaw and the pitch; for a camera, which ran
 		// away from the model
 		void frame(AABB const& box, float aspect) noexcept;
+		// looks at the origin from the distance, yaw and pitch, as read
+		// back from origin(), distance(), yaw() and pitch(); the distance and
+		// the pitch are kept in their ranges, as zoom() and turn() keep them
+		void look(glm::vec3 const& origin, float distance, float yaw, float pitch) noexcept;
 		// keeps the box between the near and the far planes from now on,
 		// without moving the camera; for a model loaded again
 		void set_subject(AABB const& box) noexcept;

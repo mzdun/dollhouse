@@ -10,12 +10,17 @@
 #include <string>
 
 namespace pyxel::sdl3 {
-	// an SDL window, opened hidden; show() it once it has something to draw
+	// An SDL window, opened hidden; show() it once it has something to draw.
+	// With a state in the options, it opens where it was left, fitted on the
+	// displays there are now (see app::fit_on_displays()).
 	class window : public app::window {
 	public:
 		// SDL has to be initialized; use platform::open_window()
 		explicit window(app::window_options const& options);
 		~window() override;
+
+		window(window const&) = delete;
+		window& operator=(window const&) = delete;
 
 		app::window_id id() const noexcept override;
 		app::extent size() const noexcept override;
@@ -26,11 +31,16 @@ namespace pyxel::sdl3 {
 		void set_title(std::string const& title) override;
 		void set_cursor(app::cursor shape) override;
 		void text_input(std::optional<app::text_area> const& area) override;
+		std::optional<app::window_state> state() const override { return state_; }
 
 		SDL_Window* native() const noexcept { return ptr_.get(); }
 
 	private:
+		// follows the moves and the sizes of the window, as SDL sends them
+		static bool SDLCALL watch_events(void* self, SDL_Event* event);
+
 		window_ptr ptr_;
+		app::window_state state_{};
 		// the system cursors, created the first time they are shown; one
 		// per app::cursor but the hidden one
 		std::array<cursor_ptr, static_cast<size_t>(app::cursor::hidden)> cursors_{};

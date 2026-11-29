@@ -46,7 +46,7 @@ namespace inspector {
 
 	void application::setup() {
 		log_.header = std::format("{} {}", title(), PYXEL_VERSION_STR);
-		aim_sun(sun_angles_);
+		point_sun();
 		bind_controls();
 		frame_camera();
 	}
@@ -63,7 +63,11 @@ namespace inspector {
 		log_.draw(*this);
 		sun_panel_.draw(*this);
 		controls_panel_.draw(*this);
+
+		// closed with its own button
+		auto const demo = show_demo_;
 		if (show_demo_) ImGui::ShowDemoWindow(&show_demo_);
+		if (show_demo_ != demo) settings_changed();
 	}
 
 	void application::shutdown() {
@@ -105,6 +109,25 @@ namespace inspector {
 		// TODO: a transition from the old intensity, once there is timing
 		storage.light = light_intensity(loaded.object, storage);
 		if (!loaded.glowing.empty()) redraw();
+		settings_changed();
+	}
+
+	void application::restore_slots(std::vector<kept_slot> const& slots) {
+		for (auto const& kept : slots) {
+			for (size_t object_index = 0; object_index < model_.objects.size() && object_index < storage_.size();
+			     ++object_index) {
+				auto const& object = model_.objects[object_index].object;
+				if (object.name != kept.object) continue;
+
+				auto& storage = storage_[object_index];
+				for (size_t index = 0; index < object.slots.size() && index < storage.slots.size(); ++index) {
+					auto const& slot = object.slots[index];
+					if (slot.name != kept.slot || slot.type != kept.type) continue;
+					storage.slots[index] = gfx_ia::retagged(kept.value, slot.type);
+				}
+				if (object.kind == gfx_ia::object_kind::light) storage.light = light_intensity(object, storage);
+			}
+		}
 	}
 
 	void application::redraw() {
@@ -122,19 +145,26 @@ namespace inspector {
 
 	void application::aim_sun(inspector::sun_angles const& angles) {
 		sun_angles_ = angles;
-		sun_.towards = pyxel::sun::direction(pyxel::math::degrees{static_cast<double>(angles.yaw)},
-		                                     pyxel::math::degrees{static_cast<double>(angles.pitch)});
+		point_sun();
+		settings_changed();
+	}
+
+	void application::point_sun() {
+		sun_.towards = pyxel::sun::direction(pyxel::math::degrees{static_cast<double>(sun_angles_.yaw)},
+		                                     pyxel::math::degrees{static_cast<double>(sun_angles_.pitch)});
 		relight();
 	}
 
 	void application::set_exposure(float stops) {
 		exposure_stops_ = stops;
 		relight();
+		settings_changed();
 	}
 
 	void application::set_tone_map(pyxel::tone_map tone) {
 		tone_map_ = tone;
 		relight();
+		settings_changed();
 	}
 
 	void application::relight() {
@@ -158,7 +188,7 @@ namespace inspector {
 		if (ImGui::BeginMenu("View")) {
 			if (ImGui::MenuItem("Center camera", "C")) center_camera();
 			ImGui::Separator();
-			ImGui::MenuItem("ImGui demo", nullptr, &show_demo_);
+			if (ImGui::MenuItem("ImGui demo", nullptr, &show_demo_)) settings_changed();
 			ImGui::EndMenu();
 		}
 		ImGui::EndMainMenuBar();
@@ -169,11 +199,13 @@ namespace inspector {
 			model_ = std::move(next->model);
 			notes_ = std::move(next->notes);
 
-			// every reload starts the objects over, from their defaults
+			// every reload starts the objects over, from their defaults;
+			// the first one, from where the last run left them
 			storage_.clear();
 			storage_.reserve(model_.objects.size());
 			for (auto const& object : model_.objects)
 				storage_.push_back(object.object.storage);
+			if (kept_) restore_slots(kept_->slots);
 
 			error_.clear();
 			update_title();
@@ -185,6 +217,14 @@ namespace inspector {
 				resets_applied_ = next->resets;
 				// TODO: reset the states of the active objects, once there are some
 				frame_camera();
+				if (kept_ && kept_->camera) {
+					auto const& camera = *kept_->camera;
+					orbit_.look(camera.origin, camera.distance, camera.yaw, camera.pitch);
+					update_camera();
+				}
+				kept_.reset();
+				// the model gets its place in the settings
+				settings_changed();
 			} else {
 				// the camera stays where the user left it
 				orbit_.set_subject(model_.bounds());
@@ -257,6 +297,7 @@ namespace inspector {
 
 	void application::update_camera() {
 		frame_size_ = pixel_size();
+		if (camera_moved_) settings_changed();
 		camera_moved_ = false;
 		auto const aspect = frame_size_.height > 0
 		                        ? static_cast<float>(frame_size_.width) / static_cast<float>(frame_size_.height)
@@ -277,5 +318,74 @@ namespace inspector {
 		}
 
 		set_title(document_title.empty() ? title() : std::format("{} - {}", document_title, title()));
+	}
+
+	std::filesystem::path application::settings_path() const {
+		auto const home = pyxel::app::home_directory();
+		if (home.empty()) return {};
+		return home / ".dollhouse-inspector";
+	}
+
+	namespace {
+		std::string key_of(std::filesystem::path const& path) { return pyxel::as_str(path.u8string()); }
+	}  // namespace
+
+	void application::load_settings(pyxel::app::settings const& file) {
+		if (auto const* options = file.find(options_section)) show_demo_ = options->get("demo") == "true"sv;
+
+		auto const* models = file.find(models_section);
+		auto const* entry = models && options_.model_path ? models->find(key_of(*options_.model_path)) : nullptr;
+		if (!entry) return;
+
+		kept_ = kept_model::read(*entry);
+		if (kept_->sun_yaw && kept_->sun_pitch) sun_angles_ = {.yaw = *kept_->sun_yaw, .pitch = *kept_->sun_pitch};
+		if (kept_->exposure) exposure_stops_ = *kept_->exposure;
+		if (kept_->tone) tone_map_ = *kept_->tone;
+	}
+
+	kept_model application::keep() const {
+		kept_model result{
+		    .written = kept_model::today(),
+		    .camera = kept_camera{.origin = orbit_.origin(),
+		                          .distance = orbit_.distance(),
+		                          .yaw = orbit_.yaw(),
+		                          .pitch = orbit_.pitch()},
+		    .sun_yaw = sun_angles_.yaw,
+		    .sun_pitch = sun_angles_.pitch,
+		    .exposure = exposure_stops_,
+		    .tone = tone_map_,
+		};
+
+		for (size_t object_index = 0; object_index < model_.objects.size() && object_index < storage_.size();
+		     ++object_index) {
+			auto const& object = model_.objects[object_index].object;
+			auto const& storage = storage_[object_index];
+			for (size_t index = 0; index < object.slots.size() && index < storage.slots.size(); ++index) {
+				auto const& slot = object.slots[index];
+				result.slots.push_back(
+				    {.object = object.name, .slot = slot.name, .type = slot.type, .value = storage.slots[index]});
+			}
+		}
+		return result;
+	}
+
+	void application::save_settings(pyxel::app::settings& file) const {
+		file.section(options_section).set("demo", show_demo_ ? "true"s : "false"s);
+
+		auto& models = file.section(models_section);
+
+		// before the first load, the entry stays as the last run left it
+		// (and kept_, read from it, is written back after the load)
+		if (options_.model_path && resets_applied_ != 0) {
+			auto const key = key_of(*options_.model_path);
+			auto* entry = models.find(key);
+			if (!entry) entry = &models.entries.emplace_back(pyxel::app::setting{.key = key});
+			entry->value.clear();
+			entry->children = keep().lines();
+		}
+
+		auto const today = kept_model::today();
+		std::erase_if(models.entries, [today](auto const& entry) { return kept_model::expired(entry, today); });
+		if (models.entries.empty()) file.erase(models_section);
 	}
 }  // namespace inspector

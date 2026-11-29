@@ -6,6 +6,7 @@
 #include <SDL3/SDL.h>
 #include <optional>
 #include <pyxel/app/event.hpp>
+#include <pyxel/app/window.hpp>
 
 namespace pyxel::sdl3 {
 	// SDL's codes turned into the engine's; empty for the ones the engine
@@ -27,6 +28,14 @@ namespace pyxel::sdl3 {
 	std::optional<input::gamepad_axis> to_gamepad_axis(Uint8 axis) noexcept;
 	// from -32768..32767 to -1..1, with +Y up on the sticks
 	float to_axis_value(input::gamepad_axis axis, Sint16 value) noexcept;
+
+	// Follows the state of a window through one of its events, with the
+	// flags the window has, as the event is sent (SDL sets them first, and
+	// sends the change of the mode before the move and the new size). The
+	// moves and the sizes of a maximized window go to `maximized`, of a
+	// normal one to `normal`; a minimized one keeps both, and its mode is
+	// normal.
+	void follow_window_state(app::window_state& state, SDL_WindowEvent const& event, SDL_WindowFlags flags) noexcept;
 
 	// the input events of SDL as the engine's, or empty, if the event is
 	// something else or names a code the engine does not know

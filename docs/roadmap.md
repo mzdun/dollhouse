@@ -55,15 +55,15 @@ Each stage ends with something that runs. Stage 3 (Plans) does not depend on the
 ## Stage 1: Inspector as a viewer
 
 - [x] Inspector app in `extras/inspector`, behind `DOLLHOUSE_WITH_INSPECTOR` (ON by default): a thin(ish) layer of panels and dock layout; the framework it uses stays in `libs/`, for Dollhouse to reuse
-- [ ] Application framework
+- [x] Application framework
   - [x] Input binding engine (buttons, single-axis wheels, two-axis sticks), designed with controllers in mind
   - [x] Mouse and keyboard
-  - [ ] Keep the window state between runs
+  - [x] Keep the window state between runs
 - [x] Dependencies: `sdl`, `stb_image` and `imgui` (docking branch) in `conanfile.txt` (see [Dependencies](ui-framework-analysis.md#dependencies))
 - [ ] SDL3 backend in `libs/backends/sdl3`, replacing `libs/backends/glfw`
   - [x] Window and the main loop
   - [x] Mouse, keyboard and text events fed to the input binding engine
-  - [ ] Window position, size and state, for keeping them between runs
+  - [x] Window position, size and state, for keeping them between runs
   - [ ] Verify the application framework against it: an empty Inspector window that opens, takes input, closes and reopens where it was left
 - [ ] SDL3 GPU backend in `libs/backends/sdl3-gpu`
   - [x] Device, Vulkan first, with the platform's native driver as the fallback; the chosen driver goes to the log
@@ -75,7 +75,7 @@ Each stage ends with something that runs. Stage 3 (Plans) does not depend on the
   - [ ] UI pass drawing the ImGui draw data through `imgui_impl_sdlgpu3`
 - [ ] UI in `libs/pyxel-ui` (Dear ImGui, independent of SDL)
   - [x] ImGui context fed from engine events, with the UI font of the OS (Windows for now; ProggyForever elsewhere)
-  - [ ] Docking, with the Inspector layout kept with the window state
+  - [x] Docking, with the Inspector layout kept with the window state
   - [ ] Log view (warnings, errors)
   - [x] Controls for the sun
 - [ ] Model loader/reloader, with a file watcher (the model and the files it depends on, such as the `.bin` of a `.gltf`)

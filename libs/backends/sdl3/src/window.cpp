@@ -3,6 +3,9 @@
 
 #include <pyxel/sdl3/window.hpp>
 #include <string>
+#include <vector>
+
+#include "translate.hpp"
 
 namespace pyxel::sdl3 {
 	namespace {
@@ -41,17 +44,80 @@ namespace pyxel::sdl3 {
 
 		window_ptr create(app::window_options const& options) {
 			auto const scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
-			window_ptr result{SDL_CreateWindow(
-			    options.title.c_str(), scaled(options.size.width, scale), scaled(options.size.height, scale),
-			    SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN | SDL_WINDOW_HIGH_PIXEL_DENSITY)};
+			auto const size = options.state
+			                      ? app::extent{options.state->normal.width, options.state->normal.height}
+			                      : app::extent{scaled(options.size.width, scale), scaled(options.size.height, scale)};
+			window_ptr result{
+			    SDL_CreateWindow(options.title.c_str(), size.width, size.height,
+			                     SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN | SDL_WINDOW_HIGH_PIXEL_DENSITY)};
 			if (!result) throw_error("SDL_CreateWindow");
 			return result;
 		}
+
+		// the areas the displays leave for the windows, the primary one
+		// first
+		std::vector<app::rect> usable_displays() {
+			std::vector<app::rect> result{};
+			auto const primary = SDL_GetPrimaryDisplay();
+			auto const add = [&](SDL_DisplayID display) {
+				SDL_Rect bounds{};
+				if (SDL_GetDisplayUsableBounds(display, &bounds))
+					result.push_back({.x = bounds.x, .y = bounds.y, .width = bounds.w, .height = bounds.h});
+			};
+			if (primary) add(primary);
+
+			int count = 0;
+			if (auto* displays = SDL_GetDisplays(&count)) {
+				for (int index = 0; index < count; ++index) {
+					if (displays[index] != primary) add(displays[index]);
+				}
+				SDL_free(displays);
+			}
+			return result;
+		}
+
+		// Moves the hidden window where it was left, and maximizes it, if
+		// it was; SDL maximizes it, once it is shown. Nothing to do about
+		// the failures: the window stays where SDL put it.
+		void restore(SDL_Window* native, app::window_state const& kept) {
+			app::frame_size frame{};
+			if (!SDL_GetWindowBordersSize(native, &frame.top, &frame.left, &frame.bottom, &frame.right)) frame = {};
+
+			auto const fitted = app::fit_on_displays(kept, frame, usable_displays());
+			static_cast<void>(SDL_SetWindowSize(native, fitted.normal.width, fitted.normal.height));
+			static_cast<void>(SDL_SetWindowPosition(native, fitted.normal.x, fitted.normal.y));
+			if (fitted.mode == app::window_mode::maximized) static_cast<void>(SDL_MaximizeWindow(native));
+		}
 	}  // namespace
 
-	window::window(app::window_options const& options) : ptr_{create(options)} {}
+	window::window(app::window_options const& options) : ptr_{create(options)} {
+		auto* native = ptr_.get();
+		if (options.state) {
+			restore(native, *options.state);
+			state_.maximized = options.state->maximized;
+			state_.mode = options.state->mode;
+		}
 
-	window::~window() = default;
+		// where SDL put it, until it moves
+		SDL_GetWindowPosition(native, &state_.normal.x, &state_.normal.y);
+		SDL_GetWindowSize(native, &state_.normal.width, &state_.normal.height);
+		if (!SDL_AddEventWatch(watch_events, this)) throw_error("SDL_AddEventWatch");
+	}
+
+	window::~window() { SDL_RemoveEventWatch(watch_events, this); }
+
+	// called for every event, on the thread sending it; the events of the
+	// window come from the main thread
+	bool SDLCALL window::watch_events(void* self, SDL_Event* event) {
+		if (event->type < SDL_EVENT_WINDOW_FIRST || event->type > SDL_EVENT_WINDOW_LAST) return true;
+
+		auto* that = static_cast<window*>(self);
+		auto* native = that->ptr_.get();
+		if (event->window.windowID != SDL_GetWindowID(native)) return true;
+
+		follow_window_state(that->state_, event->window, SDL_GetWindowFlags(native));
+		return true;
+	}
 
 	app::window_id window::id() const noexcept { return SDL_GetWindowID(ptr_.get()); }
 

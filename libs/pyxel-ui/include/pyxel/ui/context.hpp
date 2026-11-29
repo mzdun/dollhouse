@@ -7,9 +7,11 @@
 #include <array>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <pyxel/app/backends.hpp>
 #include <pyxel/handles.hpp>
 #include <string>
+#include <string_view>
 
 namespace pyxel::ui {
 	using imgui_context_ptr = c_ptr<ImGuiContext, ImGui::DestroyContext>;
@@ -25,11 +27,13 @@ namespace pyxel::ui {
 	};
 
 	// The Dear ImGui context of the application, with its style, font (the
-	// one of the OS, or ProggyForever) and docking. It is fed from the engine events, in place
-	// of a platform backend of ImGui, and sends the cursor shape and the text
-	// input back to the window of the frame. It hands over the draw data
-	// (ImGui::GetDrawData()) at the end of each frame and does not draw it,
-	// so it runs with no window and no GPU.
+	// one of the OS, or ProggyForever) and docking. It is fed from the
+	// engine events, in place of a platform backend of ImGui, and sends the
+	// cursor shape and the text input back to the window of the frame. It
+	// hands over the draw data (ImGui::GetDrawData()) at the end of each
+	// frame and does not draw it, so it runs with no window and no GPU. The
+	// layout goes to the loop, which keeps it with the settings; there is
+	// no imgui.ini.
 	class context : public app::ui {
 	public:
 		explicit context(context_options const& options = {});
@@ -44,6 +48,13 @@ namespace pyxel::ui {
 		// as ImGui tells it after the last frame
 		bool wants_mouse() const noexcept override;
 		bool wants_keyboard() const noexcept override;
+		// ImGui's .ini text: the windows, the tables and the docks
+		void load_layout(std::string_view text) override;
+		std::optional<std::string> save_layout(bool always) override;
+
+		// how long ImGui waits after a change of the layout, before it
+		// lets save_layout() have it, in seconds
+		static constexpr float layout_saving_rate = 0.25f;
 
 		ImGuiContext* get() const noexcept { return ctx_.get(); }
 

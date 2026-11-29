@@ -7,6 +7,7 @@ set(SRCS
     include/pyxel/app/driver.hpp
     include/pyxel/app/event.hpp
     include/pyxel/app/main_impl.hpp
+    include/pyxel/app/settings.hpp
     include/pyxel/app/window.hpp
     include/pyxel/camera.hpp
     include/pyxel/handles.hpp
@@ -24,9 +25,11 @@ set(SRCS
     src/camera.cpp
     src/orbit.cpp
     src/scene.cpp
+    src/settings.cpp
     src/sun.cpp
     src/task_thread.cpp
     src/watcher.cpp
+    src/window.cpp
 )
 
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${SRCS})
@@ -55,9 +58,11 @@ if(DOLLHOUSE_TESTING)
         tests/loop.test.cpp
         tests/orbit.test.cpp
         tests/scene.test.cpp
+        tests/settings.test.cpp
         tests/sun.test.cpp
         tests/task_thread.test.cpp
         tests/watcher.test.cpp
+        tests/window.test.cpp
     )
     source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/tests FILES ${TEST_SRCS})
 

@@ -286,6 +286,41 @@ namespace pyxel::sdl3 {
 		return scaled;
 	}
 
+	void follow_window_state(app::window_state& state, SDL_WindowEvent const& event, SDL_WindowFlags flags) noexcept {
+		auto const hidden_area = SDL_WINDOW_MINIMIZED | SDL_WINDOW_FULLSCREEN;
+		auto const maximized = (flags & SDL_WINDOW_MAXIMIZED) != 0;
+		// the size of the maximized window comes after its place
+		auto const area = [&]() -> app::rect* {
+			if (flags & hidden_area) return nullptr;
+			if (!maximized) return &state.normal;
+			if (!state.maximized) state.maximized.emplace();
+			return &*state.maximized;
+		};
+
+		switch (event.type) {
+			case SDL_EVENT_WINDOW_MOVED:
+				if (auto* rect = area()) {
+					rect->x = event.data1;
+					rect->y = event.data2;
+				}
+				break;
+			case SDL_EVENT_WINDOW_RESIZED:
+				if (auto* rect = area()) {
+					rect->width = event.data1;
+					rect->height = event.data2;
+				}
+				break;
+			case SDL_EVENT_WINDOW_MAXIMIZED:
+			case SDL_EVENT_WINDOW_MINIMIZED:
+			case SDL_EVENT_WINDOW_RESTORED:
+				state.mode = maximized && !(flags & SDL_WINDOW_MINIMIZED) ? app::window_mode::maximized
+				                                                          : app::window_mode::normal;
+				break;
+			default:
+				break;
+		}
+	}
+
 	std::optional<app::event> to_input_event(SDL_Event const& event, bool right_alt_is_alt_gr) noexcept {
 		auto const modifiers = [&] { return to_modifiers(event.key.mod, right_alt_is_alt_gr); };
 		switch (event.type) {
@@ -295,6 +330,12 @@ namespace pyxel::sdl3 {
 				return app::window_focus_gained{.window = event.window.windowID};
 			case SDL_EVENT_WINDOW_MOUSE_LEAVE:
 				return app::mouse_left{.window = event.window.windowID};
+			case SDL_EVENT_WINDOW_MOVED:
+			case SDL_EVENT_WINDOW_RESIZED:
+			case SDL_EVENT_WINDOW_MAXIMIZED:
+			case SDL_EVENT_WINDOW_MINIMIZED:
+			case SDL_EVENT_WINDOW_RESTORED:
+				return app::window_state_changed{.window = event.window.windowID};
 			case SDL_EVENT_KEY_DOWN:
 				if (auto const key = to_key(event.key.scancode)) {
 					return app::key_pressed{.key = *key,

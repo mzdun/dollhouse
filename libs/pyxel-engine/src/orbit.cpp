@@ -51,6 +51,13 @@ namespace pyxel {
 		distance_ = std::clamp(distance_ * std::exp(-amount), min_distance, std::max(max_distance_, min_distance));
 	}
 
+	void orbit::look(glm::vec3 const& origin, float distance, float yaw, float pitch) noexcept {
+		origin_ = origin;
+		distance_ = std::clamp(distance, min_distance, std::max(max_distance_, min_distance));
+		yaw_ = std::remainder(yaw, 2.0f * pi);
+		pitch_ = std::clamp(pitch, -half_pi, half_pi);
+	}
+
 	void orbit::truck(float right_by, float up_by) noexcept { origin_ += right() * right_by + up() * up_by; }
 
 	float orbit::units_per_meter(float screen_height) const noexcept {
