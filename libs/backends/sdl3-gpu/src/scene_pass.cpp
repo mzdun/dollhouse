@@ -129,8 +129,8 @@ namespace pyxel::sdl3::gpu {
 			auto* const device = target.device();
 			// slots: draw_uniforms; material_uniforms and light_uniforms
 			auto const vertex = create_shader(device, shaders::scene_vert, SDL_GPU_SHADERSTAGE_VERTEX, 1, 0);
-			auto const fragment =
-			    create_shader(device, shaders::scene_frag, SDL_GPU_SHADERSTAGE_FRAGMENT, 2, scene::fragment_samplers);
+			auto const fragment = create_shader(device, shaders::scene_frag, SDL_GPU_SHADERSTAGE_FRAGMENT,
+			                                    scene::fragment_uniforms, scene::fragment_samplers);
 			// the pipelines keep what they need; the shaders go
 			return {
 			    .opaque = create_pipeline(target, vertex.get(), fragment.get(), blending::opaque),
@@ -324,6 +324,7 @@ namespace pyxel::sdl3::gpu {
 		glm::mat4 clip_from_world{1.0f};
 		glm::vec3 eye{};
 		lighting light{};
+		scene::lights_uniforms lights{};
 
 		void upload(SDL_GPUCommandBuffer* commands, packed_model const& model);
 		void upload_textures(SDL_GPUCommandBuffer* commands, packed_model const& model);
@@ -357,6 +358,25 @@ namespace pyxel::sdl3::gpu {
 	}
 
 	void scene_pass::set_lighting(lighting const& light) noexcept { state_->light = light; }
+
+	void scene_pass::set_lights(std::vector<punctual_light> const& lights) {
+		auto& block = state_->lights;
+		block = {};
+		auto const count = std::min<size_t>(lights.size(), scene::max_lights);
+		for (size_t index = 0; index < count; ++index) {
+			auto const& light = lights[index];
+			block.lights[index] = {
+			    .position = light.position,
+			    .range = light.range.value_or(0.0f),
+			    .direction = light.direction,
+			    .cone_scale = light.cone_scale,
+			    .intensity = light.intensity,
+			    .cone_offset = light.cone_offset,
+			    .directional = light.directional ? 1u : 0u,
+			};
+		}
+		block.count = static_cast<std::uint32_t>(count);
+	}
 
 	void scene_pass::prepare(SDL_GPUCommandBuffer* commands) {
 		if (!state_->pending) return;
@@ -485,6 +505,7 @@ namespace pyxel::sdl3::gpu {
 		    .camera_position = current.eye,
 		};
 		SDL_PushGPUFragmentUniformData(commands, scene::light_slot, &light, sizeof(light));
+		SDL_PushGPUFragmentUniformData(commands, scene::lights_slot, &current.lights, sizeof(current.lights));
 
 		// the opaque meshes first, filling the depth buffer, then the
 		// semi-transparent ones over them

@@ -12,7 +12,8 @@
 
 namespace pyxel::sdl3::gpu {
 	// Draws the meshes of a model with the scene shaders (the metallic/
-	// roughness materials of glTF 2, lit by the sun and the ambient light),
+	// roughness materials of glTF 2, lit by the sun, the lights of the model
+	// and the ambient light, with no shadows),
 	// into the renderer's depth buffer, with the back faces culled; the
 	// front faces are counter-clockwise, as in glTF 2. The meshes with an
 	// alpha under 1 are drawn after the opaque ones, from the farthest to
@@ -41,6 +42,9 @@ namespace pyxel::sdl3::gpu {
 		// in the world, which the reflections are seen from
 		void set_camera(glm::mat4 const& clip_from_world, glm::vec3 const& eye) noexcept;
 		void set_lighting(lighting const& light) noexcept;
+		// the lights of the model, in the world; the first 32 of them shine,
+		// the rest are left out
+		void set_lights(std::vector<punctual_light> const& lights);
 
 		void prepare(SDL_GPUCommandBuffer* commands) override;
 		void record(SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* target) override;

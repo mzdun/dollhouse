@@ -66,9 +66,38 @@ namespace pyxel::sdl3::gpu::scene {
 		float pad2{};
 	};
 
+	// one light of the model, in the world (see pyxel::punctual_light)
+	struct punctual_light {
+		glm::vec3 position{};
+		// 0 for no range
+		float range{};
+		// the direction the light shines along; normalized
+		glm::vec3 direction{0.0f, 0.0f, -1.0f};
+		float cone_scale{0.0f};
+		// linear RGB times candela, or lux for a directional light
+		glm::vec3 intensity{};
+		float cone_offset{1.0f};
+		// 1 for a directional light, 0 for the others
+		std::uint32_t directional{};
+		std::uint32_t pad[3]{};
+	};
+
+	// as many lights as the shader takes; MAX_LIGHTS in scene.hlsli
+	inline constexpr unsigned max_lights = 32;
+
+	// fragment slot 2, once a frame
+	struct lights_uniforms {
+		// how many of the lights are used
+		std::uint32_t count{};
+		std::uint32_t pad[3]{};
+		punctual_light lights[max_lights]{};
+	};
+
 	inline constexpr unsigned draw_slot = 0;      // vertex
 	inline constexpr unsigned material_slot = 0;  // fragment
 	inline constexpr unsigned light_slot = 1;     // fragment
+	inline constexpr unsigned lights_slot = 2;    // fragment
+	inline constexpr unsigned fragment_uniforms = 3;
 
 	// the samplers of the fragment shader, in the order of their slots
 	enum class sampler_slot : unsigned { base_color, metallic_roughness, occlusion, emissive, normal };
@@ -103,6 +132,17 @@ namespace pyxel::sdl3::gpu::scene {
 	static_assert(offsetof(light_uniforms, ambient_illuminance) == 32);
 	static_assert(offsetof(light_uniforms, emissive_luminance) == 44);
 	static_assert(offsetof(light_uniforms, camera_position) == 48);
+
+	static_assert(sizeof(punctual_light) == 64);
+	static_assert(offsetof(punctual_light, range) == 12);
+	static_assert(offsetof(punctual_light, direction) == 16);
+	static_assert(offsetof(punctual_light, cone_scale) == 28);
+	static_assert(offsetof(punctual_light, intensity) == 32);
+	static_assert(offsetof(punctual_light, cone_offset) == 44);
+	static_assert(offsetof(punctual_light, directional) == 48);
+
+	static_assert(sizeof(lights_uniforms) == 16 + 64 * max_lights);
+	static_assert(offsetof(lights_uniforms, lights) == 16);
 
 	// the vertex buffer: positions, normals, both sets of texture
 	// coordinates and tangents, interleaved, at the locations of

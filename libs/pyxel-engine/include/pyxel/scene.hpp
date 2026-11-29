@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <numbers>
+#include <optional>
 #include <pyxel/gfx/loaded_model.hpp>
 #include <pyxel/gfx/materials.hpp>
 #include <pyxel/math/glm.hpp>
@@ -88,4 +89,39 @@ namespace pyxel {
 	// the sun's color times its intensity, with sun::ambient of it coming
 	// from every direction
 	lighting lighting_of(sun const& source, float exposure = 1.0f) noexcept;
+
+	// A light of the model, placed in the world, as KHR_lights_punctual has
+	// it: a directional, a point or a spot light.
+	struct punctual_light {
+		// directional lights have no position
+		bool directional{false};
+		// where the light is, in the world
+		glm::vec3 position{};
+		// the direction the light shines along, in the world; normalized
+		glm::vec3 direction{0.0f, 0.0f, -1.0f};
+		// linear RGB times the intensity: candela, or lux for a directional
+		// light (see gfx::light::intensity)
+		glm::vec3 intensity{1.0f};
+		// where the light reaches zero; none is infinite
+		std::optional<float> range{};
+		// The cone of a spot light, as the cosine of the angle off its
+		// direction is mapped to the light reaching there, before it is
+		// squared: `saturate(cos · cone_scale + cone_offset)²` (see
+		// gfx::light::cone_t::at). 0 and 1 for the other lights, which shine
+		// everywhere.
+		float cone_scale{0.0f};
+		float cone_offset{1.0f};
+
+		bool operator==(punctual_light const&) const = default;
+	};
+
+	// The directional, point and spot lights of the model, with the nodes
+	// placed by loaded_model::world_matrices(moves). Each light described by
+	// a light source shines with the intensity factor of that source, from
+	// `light_factors`, one per object (see loaded_model::glow_factors); the
+	// lights switched off, with a factor of 0, are left out, and so are the
+	// area lights, which are not punctual.
+	std::vector<punctual_light> punctual_lights(gfx::loaded_model const& model,
+	                                            std::span<glm::mat4 const> moves = {},
+	                                            std::span<double const> light_factors = {});
 }  // namespace pyxel
