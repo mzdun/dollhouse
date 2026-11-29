@@ -28,6 +28,7 @@
 #include "images.hpp"
 #include "shininess.hpp"
 #include "sources.hpp"
+#include "tangents.hpp"
 
 namespace pyxel::io {
 	namespace {
@@ -85,6 +86,19 @@ namespace pyxel::io {
 				result.normals.reserve(source.mNumVertices);
 				for (unsigned index = 0; index < source.mNumVertices; ++index)
 					result.normals.push_back(to_glm(source.mNormals[index]));
+			}
+			// The glTF 2 importer keeps the TANGENT of the file as it is,
+			// with a bitangent of cross(normal, tangent) · w next to it.
+			// Its own CalcTangentSpace is not used: it runs after FlipUVs,
+			// with the bitangents going down the image, not up.
+			if (source.mNormals && source.mTangents && source.mBitangents) {
+				result.tangents.reserve(source.mNumVertices);
+				for (unsigned index = 0; index < source.mNumVertices; ++index) {
+					auto const normal = to_glm(source.mNormals[index]);
+					auto const tangent = to_glm(source.mTangents[index]);
+					auto const bitangent = to_glm(source.mBitangents[index]);
+					result.tangents.emplace_back(tangent, tangents::handedness(normal, tangent, bitangent));
+				}
 			}
 			for (size_t channel = 0; channel < loaded_model::uv_sets; ++channel) {
 				auto const* uvs = source.mTextureCoords[channel];
@@ -311,6 +325,12 @@ namespace pyxel::io {
 				result.emissive = to_glm(emissive);
 			source.Get(AI_MATKEY_EMISSIVE_INTENSITY, result.emissive_strength);
 			result.emissive_texture = textures.read(source, aiTextureType_EMISSIVE);
+
+			// a normal map in every format (the norm of an MTL file); the
+			// bump maps, which are heights, are left out; only glTF 2 has
+			// the scale
+			result.normal_texture = textures.read(source, aiTextureType_NORMALS);
+			source.Get(AI_MATKEY_GLTF_TEXTURE_SCALE(aiTextureType_NORMALS, 0), result.normal_scale);
 			return result;
 		}
 
@@ -444,6 +464,13 @@ namespace pyxel::io {
 		model.materials.reserve(scene->mNumMaterials);
 		for (unsigned index = 0; index < scene->mNumMaterials; ++index)
 			model.materials.push_back(to_material(*scene->mMaterials[index], textures));
+		// the tangents the file does not have, for the meshes with a normal
+		// texture, from the texture coordinates it is read with
+		for (auto& mesh : model.meshes) {
+			if (!mesh.tangents.empty() || mesh.material >= model.materials.size()) continue;
+			if (auto const& normal = model.materials[mesh.material].normal_texture)
+				mesh.tangents = tangents::generate(mesh, normal->uv_set);
+		}
 		for (unsigned index = 0; index < scene->mNumLights; ++index)
 			add_light(*scene->mLights[index], model, sources);
 

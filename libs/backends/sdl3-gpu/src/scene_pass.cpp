@@ -64,7 +64,7 @@ namespace pyxel::sdl3::gpu {
 			buffer.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
 
 			// the locations of vertex_input in scene.hlsli
-			SDL_GPUVertexAttribute attributes[4]{};
+			SDL_GPUVertexAttribute attributes[5]{};
 			auto const attribute = [&attributes](Uint32 location, SDL_GPUVertexElementFormat format, Uint32 offset) {
 				attributes[location].location = location;
 				attributes[location].buffer_slot = 0;
@@ -75,6 +75,7 @@ namespace pyxel::sdl3::gpu {
 			attribute(1, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3, offsetof(scene::vertex, normal));
 			attribute(2, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, offsetof(scene::vertex, uv0));
 			attribute(3, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2, offsetof(scene::vertex, uv1));
+			attribute(4, SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4, offsetof(scene::vertex, tangent));
 
 			auto const transparent = mode == blending::transparent;
 
@@ -437,6 +438,7 @@ namespace pyxel::sdl3::gpu {
 			mark(linear, mesh.metallic_roughness_texture);
 			mark(linear, mesh.occlusion_texture);
 			mark(srgb, mesh.emissive_texture);
+			mark(linear, mesh.normal_texture);
 		}
 		srgb_images = upload_images(device, commands, model.images, srgb, color_space::srgb);
 		linear_images = upload_images(device, commands, model.images, linear, color_space::linear);
@@ -448,6 +450,7 @@ namespace pyxel::sdl3::gpu {
 			    binding_of(mesh.metallic_roughness_texture, linear_images),
 			    binding_of(mesh.occlusion_texture, linear_images),
 			    binding_of(mesh.emissive_texture, srgb_images),
+			    binding_of(mesh.normal_texture, linear_images),
 			});
 		}
 	}
@@ -525,8 +528,10 @@ namespace pyxel::sdl3::gpu {
 			    .base_color_coords = coords_of(mesh.base_color_texture),
 			    .metallic_roughness_coords = coords_of(mesh.metallic_roughness_texture),
 			    .occlusion_coords = coords_of(mesh.occlusion_texture),
-			    .emissive = glm::vec4{mesh.emissive * draw.glow, 0.0f},
+			    .emissive = mesh.emissive * draw.glow,
+			    .normal_scale = mesh.normal_texture ? mesh.normal_scale : 0.0f,
 			    .emissive_coords = coords_of(mesh.emissive_texture),
+			    .normal_coords = coords_of(mesh.normal_texture),
 			};
 			SDL_PushGPUFragmentUniformData(commands, scene::material_slot, &material, sizeof(material));
 			auto const& textures = bindings[draw.mesh];

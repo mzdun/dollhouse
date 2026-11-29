@@ -49,9 +49,13 @@ cbuffer material_uniforms : register(b0, space3) {
 	texture_coords base_color_coords;
 	texture_coords metallic_roughness_coords;
 	texture_coords occlusion_coords;
-	// linear RGB, with the strength in it; w is not used
-	float4 emissive;
+	// linear RGB, with the strength in it
+	float3 emissive;
+	// multiplies the red and green of the normal texture; 0 leaves the
+	// normal of the vertices as it is
+	float normal_scale;
 	texture_coords emissive_coords;
+	texture_coords normal_coords;
 };
 
 // The fragment samplers, in the order of scene::sampler_slot; white for a
@@ -75,6 +79,10 @@ COMBINED_IMAGE_SAMPLER SamplerState occlusion_sampler : register(s2, space2);
 // sRGB, decoded by the GPU on reading
 COMBINED_IMAGE_SAMPLER Texture2D<float4> emissive_map : register(t3, space2);
 COMBINED_IMAGE_SAMPLER SamplerState emissive_sampler : register(s3, space2);
+// linear: the normal in the tangent space, red along the tangent, green
+// along the bitangent, blue along the normal
+COMBINED_IMAGE_SAMPLER Texture2D<float4> normal_map : register(t4, space2);
+COMBINED_IMAGE_SAMPLER SamplerState normal_sampler : register(s4, space2);
 
 // fragment slot 1, pushed once a frame
 cbuffer light_uniforms : register(b1, space3) {
@@ -101,6 +109,9 @@ struct vertex_input {
 	// (0, 0) is the top left corner of an image
 	float2 uv0 : TEXCOORD2;
 	float2 uv1 : TEXCOORD3;
+	// along +U of the normal texture, with the sign of the bitangent,
+	// cross(normal, tangent) · w, in w; zero for a mesh with no tangents
+	float4 tangent : TEXCOORD4;
 };
 
 struct fragment_input {
@@ -109,6 +120,9 @@ struct fragment_input {
 	float3 world_position : TEXCOORD1;
 	float2 uv0 : TEXCOORD2;
 	float2 uv1 : TEXCOORD3;
+	// in the world, not normalized; w is the sign of the bitangent, turned
+	// over by a mirroring node
+	float4 tangent : TEXCOORD4;
 };
 
 #endif  // SCENE_HLSLI
