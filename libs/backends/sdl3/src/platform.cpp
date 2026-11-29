@@ -8,6 +8,7 @@
 #include <string>
 #include <utility>
 
+#include "system_font.hpp"
 #include "translate.hpp"
 
 #if defined(__SANITIZE_THREAD__)  // GCC
@@ -90,6 +91,14 @@ namespace pyxel::sdl3 {
 
 	void platform::describe(std::vector<app::info_line>& lines) const {
 		lines.push_back({.source = "SDL3", .label = "AltGr", .value = right_alt_is_alt_gr_ ? "right Alt" : "none"});
+		if (fonts_) lines.push_back({.source = "SDL3", .label = "UI font", .value = ui_font_});
+	}
+
+	std::optional<app::font_file> platform::ui_font() {
+		auto result = system_ui_font();
+		ui_font_ = result ? std::format("{}, {} px", result->name, result->size) : "none";
+		++fonts_;
+		return result;
 	}
 
 	std::string platform::clipboard() const {

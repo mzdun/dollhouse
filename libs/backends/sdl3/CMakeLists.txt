@@ -7,6 +7,8 @@ set(SRCS
     include/pyxel/sdl3/window.hpp
 
     src/platform.cpp
+    src/system_font.cpp
+    src/system_font.hpp
     src/translate.cpp
     src/translate.hpp
     src/window.cpp

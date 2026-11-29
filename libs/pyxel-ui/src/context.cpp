@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cfloat>
 #include <cstddef>
+#include <cstring>
 #include <optional>
 #include <pyxel/ui/context.hpp>
 #include <type_traits>
@@ -271,6 +272,26 @@ namespace pyxel::ui {
 		};
 	}  // namespace
 
+	namespace {
+		// The font of the OS, if the platform knows it, or else
+		// ProggyForever, embedded in ImGui. The atlas keeps the data of the
+		// font for as long as it lives, and frees it with IM_FREE.
+		void add_font(ImGuiIO& io, app::platform* platform) {
+			if (auto font = platform ? platform->ui_font() : std::nullopt; font && !font->data.empty()) {
+				auto const size = static_cast<int>(font->data.size());
+				auto* data = IM_ALLOC(font->data.size());
+				std::memcpy(data, font->data.data(), font->data.size());
+
+				// zeroed, the name ends with a NUL, however long it is
+				ImFontConfig config{};
+				auto const name_size = std::min(font->name.size(), sizeof(config.Name) - 1);
+				std::memcpy(config.Name, font->name.data(), name_size);
+				if (io.Fonts->AddFontFromMemoryTTF(data, size, font->size, &config)) return;
+			}
+			io.Fonts->AddFontDefaultVector();
+		}
+	}  // namespace
+
 	context::context(context_options const& options) : platform_{options.platform} {
 		IMGUI_CHECKVERSION();
 		ctx_.reset(ImGui::CreateContext());
@@ -280,7 +301,7 @@ namespace pyxel::ui {
 		io.BackendFlags |= ImGuiBackendFlags_HasMouseCursors;
 		io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
 		if (options.docking) io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
-		io.Fonts->AddFontDefaultVector();
+		add_font(io, platform_);
 
 		ImGuiPlatformIO& platform_io = ImGui::GetPlatformIO();
 		if (platform_) {

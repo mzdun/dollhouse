@@ -80,6 +80,25 @@ namespace pyxel::sdl3::testing {
 		EXPECT_TRUE(events.empty());
 	}
 
+	TEST_F(platform_test, ui_font) {
+		platform sdl{};
+		auto const font = sdl.ui_font();
+#ifdef _WIN32
+		ASSERT_TRUE(font);
+		EXPECT_FALSE(font->name.empty());
+		EXPECT_GT(font->size, 0.0f);
+		// a TrueType or an OpenType file
+		ASSERT_GE(font->data.size(), 4u);
+		EXPECT_TRUE((font->data[0] == 0 && font->data[1] == 1) || (font->data[0] == 'O' && font->data[1] == 'T'));
+#else
+		EXPECT_FALSE(font);
+#endif
+		std::vector<app::info_line> lines{};
+		sdl.describe(lines);
+		ASSERT_EQ(lines.size(), 2u);
+		EXPECT_EQ(lines[1].label, "UI font");
+	}
+
 	TEST_F(platform_test, opens_window) {
 		platform sdl{};
 		auto window = sdl.open_window({.title = "test", .size = {320, 200}});
