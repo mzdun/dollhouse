@@ -108,7 +108,7 @@ namespace inspector {
 
 		// TODO: a transition from the old intensity, once there is timing
 		storage.light = light_intensity(loaded.object, storage);
-		if (!loaded.glowing.empty()) redraw();
+		if (!loaded.glowing.empty() || loaded.light) redraw();
 		settings_changed();
 	}
 
@@ -141,6 +141,7 @@ namespace inspector {
 		auto const glows = model_.glow_factors(light_factors);
 		// TODO: the moves of the active objects, once they have states
 		scene_->set_draws(pyxel::draw_list(model_, {}, glows));
+		scene_->set_lights(pyxel::punctual_lights(model_, {}, light_factors));
 	}
 
 	void application::aim_sun(inspector::sun_angles const& angles) {

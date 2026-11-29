@@ -2,8 +2,11 @@
 // This code is licensed under MIT license (see LICENSE for details)
 
 #include <gtest/gtest.h>
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <numbers>
+#include <optional>
 #include <pyxel/math/glm.hpp>
 #include <pyxel/scene.hpp>
 #include <pyxel/sun.hpp>
@@ -136,5 +139,105 @@ namespace pyxel::testing {
 			expect_near(light.ambient_illuminance, light.sun_illuminance * 0.5f);
 			EXPECT_EQ(light.exposure, 0.25f);
 		}
+
+		// a lamp, a quarter turn around x at (1, 2, 3), shining up, with a
+		// light of each type in it
+		gfx::loaded_model lamps() {
+			gfx::loaded_model model{};
+			model.nodes.push_back({.name = "root"});
+			auto const at = glm::translate(glm::mat4{1.0f}, glm::vec3{1, 2, 3});
+			model.nodes.push_back({
+			    .parent = 0,
+			    .name = "lamp",
+			    .local = glm::rotate(at, std::numbers::pi_v<float> / 2, glm::vec3{1, 0, 0}),
+			});
+			auto const pi = std::numbers::pi_v<float>;
+			model.lights = {
+			    {.name = "spot",
+			     .node = 1,
+			     .type = gfx::light_type::spot,
+			     .color = {2, 4, 6},
+			     .range = 5.0f,
+			     .inner_cone = pi / 6,
+			     .outer_cone = pi / 3},
+			    {.name = "point", .node = 1, .type = gfx::light_type::point, .color = {1, 1, 1}},
+			    {.name = "sun", .node = 1, .type = gfx::light_type::directional, .color = {3, 3, 3}},
+			    {.name = "panel", .node = 1, .type = gfx::light_type::area},
+			    {.name = "nowhere", .node = 7},  // no such node
+			};
+			return model;
+		}
+
+		TEST(punctual_lights, placed_by_their_nodes) {
+			auto const lights = punctual_lights(lamps());
+			ASSERT_EQ(lights.size(), 3u);
+
+			auto const& spot = lights[0];
+			EXPECT_FALSE(spot.directional);
+			expect_near(spot.position, {1, 2, 3});
+			// -z, turned a quarter around x
+			expect_near(spot.direction, {0, 1, 0});
+			expect_near(spot.intensity, {2, 4, 6});
+			EXPECT_EQ(spot.range, 5.0f);
+
+			EXPECT_EQ(lights[1].range, std::nullopt);
+			EXPECT_FALSE(lights[1].directional);
+			EXPECT_TRUE(lights[2].directional);
+			expect_near(lights[2].direction, {0, 1, 0});
+		}
+
+		TEST(punctual_lights, spot_cone) {
+			auto const lights = punctual_lights(lamps());
+			ASSERT_FALSE(lights.empty());
+			auto const& spot = lights[0];
+			auto const reaching = [&spot](float degrees) {
+				auto const cosine = std::cos(degrees * std::numbers::pi_v<float> / 180.0f);
+				auto const value = std::clamp(cosine * spot.cone_scale + spot.cone_offset, 0.0f, 1.0f);
+				return value * value;
+			};
+			// the same as the cone of gfx::light
+			gfx::light const reference{.cone = {.inner_angle = gfx::deg(30), .outer_angle = gfx::deg(60)}};
+			for (auto const degrees : {0.0f, 20.0f, 30.0f, 45.0f, 59.0f, 60.0f, 80.0f})
+				EXPECT_NEAR(reaching(degrees), reference.cone.at(gfx::deg(degrees)), 1e-4f) << degrees;
+
+			// the other lights shine everywhere
+			EXPECT_EQ(lights[1].cone_scale, 0.0f);
+			EXPECT_EQ(lights[1].cone_offset, 1.0f);
+		}
+
+		TEST(punctual_lights, follow_the_moves) {
+			std::vector<glm::mat4> const moves{glm::translate(glm::mat4{1.0f}, glm::vec3{10, 0, 0}), glm::mat4{1.0f}};
+			auto const lights = punctual_lights(lamps(), moves);
+			ASSERT_FALSE(lights.empty());
+			expect_near(lights[0].position, {11, 2, 3});
+		}
+
+		TEST(punctual_lights, with_the_factor_of_their_source) {
+			auto model = lamps();
+			// a geometry-based object, then the light source of the spot
+			model.objects.resize(2);
+			model.objects[1].object.kind = gfx::interactions::object_kind::light;
+			model.objects[1].light = 0;
+
+			std::vector<double> const half{0.0, 0.5};
+			auto lights = punctual_lights(model, {}, half);
+			ASSERT_EQ(lights.size(), 3u);
+			expect_near(lights[0].intensity, {1, 2, 3});
+			// a light no source describes is fully on
+			expect_near(lights[1].intensity, {1, 1, 1});
+
+			// switched off: left out
+			std::vector<double> const off{1.0, 0.0};
+			lights = punctual_lights(model, {}, off);
+			ASSERT_EQ(lights.size(), 2u);
+			expect_near(lights[0].intensity, {1, 1, 1});
+
+			// past the end of the factors: fully on
+			lights = punctual_lights(model, {}, {});
+			ASSERT_EQ(lights.size(), 3u);
+			expect_near(lights[0].intensity, {2, 4, 6});
+		}
+
+		TEST(punctual_lights, empty_model) { EXPECT_TRUE(punctual_lights(gfx::loaded_model{}).empty()); }
 	}  // namespace
 }  // namespace pyxel::testing

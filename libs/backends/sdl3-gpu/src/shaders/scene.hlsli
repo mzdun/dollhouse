@@ -103,6 +103,35 @@ cbuffer light_uniforms : register(b1, space3) {
 	float pad2;
 };
 
+// one light of the model, in the world (see pyxel::punctual_light)
+struct punctual_light {
+	float3 position;
+	// 0 for no range
+	float range;
+	// the direction the light shines along; normalized
+	float3 direction;
+	// the spot cone: saturate(cos · cone_scale + cone_offset)², with the
+	// cosine of the angle off the direction; 0 and 1 outside of a spot
+	float cone_scale;
+	// linear RGB times candela, or lux for a directional light
+	float3 intensity;
+	float cone_offset;
+	// 1 for a directional light, 0 for the others
+	uint directional;
+	uint3 pad;
+};
+
+// max_lights in src/scene_uniforms.hpp
+#define MAX_LIGHTS 32
+
+// fragment slot 2, pushed once a frame
+cbuffer lights_uniforms : register(b2, space3) {
+	// how many of the lights are used
+	uint light_count;
+	uint3 pad3;
+	punctual_light lights[MAX_LIGHTS];
+};
+
 struct vertex_input {
 	float3 position : TEXCOORD0;  // in the space of the model, in meters
 	float3 normal : TEXCOORD1;

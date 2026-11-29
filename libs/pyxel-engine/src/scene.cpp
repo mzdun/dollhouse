@@ -1,9 +1,12 @@
 // Copyright (c) 2026 Marcin Zdun
 // This code is licensed under MIT license (see LICENSE for details)
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <optional>
 #include <pyxel/scene.hpp>
+#include <span>
 #include <vector>
 
 namespace pyxel {
@@ -53,5 +56,55 @@ namespace pyxel {
 		    .ambient_illuminance = illuminance * source.ambient,
 		    .exposure = exposure,
 		};
+	}
+
+	std::vector<punctual_light> punctual_lights(gfx::loaded_model const& model,
+	                                            std::span<glm::mat4 const> moves,
+	                                            std::span<double const> light_factors) {
+		// the factor of the light source describing each light; a light
+		// described by more than one takes the largest, as a glowing node
+		// does
+		std::vector<std::optional<float>> factors(model.lights.size());
+		for (size_t index = 0; index < model.objects.size(); ++index) {
+			auto const light = model.objects[index].light;
+			if (!light || *light >= factors.size()) continue;
+			auto const factor = index < light_factors.size() ? static_cast<float>(light_factors[index]) : 1.0f;
+			auto& value = factors[*light];
+			value = value ? std::max(*value, factor) : factor;
+		}
+
+		auto const world = model.world_matrices(moves);
+		std::vector<punctual_light> result{};
+		result.reserve(model.lights.size());
+		for (size_t index = 0; index < model.lights.size(); ++index) {
+			auto const& source = model.lights[index];
+			if (source.type == gfx::light_type::area || source.node >= world.size()) continue;
+			auto const factor = factors[index].value_or(1.0f);
+			if (factor <= 0.0f) continue;
+
+			auto const& matrix = world[source.node];
+			auto const direction = glm::vec3{matrix * glm::vec4{0.0f, 0.0f, -1.0f, 0.0f}};
+			auto const length = glm::length(direction);
+			// a node scaled down to nothing has no direction to shine along
+			if (!(length > 0.0f)) continue;
+
+			punctual_light light{
+			    .directional = source.type == gfx::light_type::directional,
+			    .position = glm::vec3{matrix[3]},
+			    .direction = direction / length,
+			    .intensity = source.color * factor,
+			    .range = source.range,
+			};
+			if (source.type == gfx::light_type::spot) {
+				// as KHR_lights_punctual suggests; an inner cone as wide as
+				// the outer one gives a hard edge
+				auto const cos_outer = std::cos(source.outer_cone);
+				auto const cos_inner = std::cos(source.inner_cone);
+				light.cone_scale = 1.0f / std::max(cos_inner - cos_outer, 1e-3f);
+				light.cone_offset = -cos_outer * light.cone_scale;
+			}
+			result.push_back(light);
+		}
+		return result;
 	}
 }  // namespace pyxel
