@@ -26,7 +26,8 @@ from shapes import (
     solid,
 )
 
-_white = rgb(255, 255, 255)
+_white_rgb = rgb(255, 255, 255)
+_dark_glass_rgb = rgb(22, 22, 22)
 _wood = library.register_paint(rgb(226, 196, 152), roughness=0.55)
 _black_plastic = library.register_paint(rgb(22, 22, 22), roughness=0.4)
 _bulb_glass = library.register_paint(
@@ -126,7 +127,8 @@ def _add_lamp(
     *,
     name: str,
     pos: offset,
-    glass_color=_white,
+    emissive_color=_white_rgb,
+    glass_color=_dark_glass_rgb,
     intensity=6,
     target: offset | None = None,
     outer_cone: angle | None = None,
@@ -139,7 +141,7 @@ def _add_lamp(
     source = light(
         name=f"{name}-light",
         type=light_type.spot,
-        color=glass_color,
+        color=emissive_color,
         intensity=intensity,
         cone=light_cone(inner_angle=_outer_cone * 3 / 4, outer_angle=_outer_cone),
     )
@@ -151,7 +153,7 @@ def _add_lamp(
     glass_cover = lamp.add_group(
         name=f"{name}-glass-cover",
         material=library.register_paint(
-            glass_color, roughness=0.05, emissive=glass_color
+            glass_color, roughness=0.05, emissive=emissive_color
         ),
     )
     glass_cover.add(glass)
