@@ -15,6 +15,11 @@ namespace pyxel::sdl3 {
 			return static_cast<key>(static_cast<int>(key::digit_1) + (code - SDL_SCANCODE_1));
 		if (code >= SDL_SCANCODE_F1 && code <= SDL_SCANCODE_F12)
 			return static_cast<key>(static_cast<int>(key::f1) + (code - SDL_SCANCODE_F1));
+		if (code >= SDL_SCANCODE_F13 && code <= SDL_SCANCODE_F24)
+			return static_cast<key>(static_cast<int>(key::f13) + (code - SDL_SCANCODE_F13));
+		// the keypad, too, has 1 to 9 first, then 0
+		if (code >= SDL_SCANCODE_KP_1 && code <= SDL_SCANCODE_KP_9)
+			return static_cast<key>(static_cast<int>(key::keypad_1) + (code - SDL_SCANCODE_KP_1));
 
 		switch (code) {
 			case SDL_SCANCODE_0:
@@ -65,8 +70,110 @@ namespace pyxel::sdl3 {
 				return key::left_alt;
 			case SDL_SCANCODE_RALT:
 				return key::right_alt;
+			case SDL_SCANCODE_GRAVE:
+				return key::grave;
+			case SDL_SCANCODE_LEFTBRACKET:
+				return key::left_bracket;
+			case SDL_SCANCODE_RIGHTBRACKET:
+				return key::right_bracket;
+			case SDL_SCANCODE_BACKSLASH:
+				return key::backslash;
+			case SDL_SCANCODE_SEMICOLON:
+				return key::semicolon;
+			case SDL_SCANCODE_APOSTROPHE:
+				return key::apostrophe;
+			case SDL_SCANCODE_COMMA:
+				return key::comma;
+			case SDL_SCANCODE_PERIOD:
+				return key::period;
+			case SDL_SCANCODE_SLASH:
+				return key::slash;
+			case SDL_SCANCODE_NONUSBACKSLASH:
+				return key::non_us_backslash;
+			case SDL_SCANCODE_CAPSLOCK:
+				return key::caps_lock;
+			case SDL_SCANCODE_SCROLLLOCK:
+				return key::scroll_lock;
+			case SDL_SCANCODE_NUMLOCKCLEAR:
+				return key::num_lock;
+			case SDL_SCANCODE_PRINTSCREEN:
+				return key::print_screen;
+			case SDL_SCANCODE_PAUSE:
+				return key::pause;
+			case SDL_SCANCODE_APPLICATION:
+				return key::menu;
+			case SDL_SCANCODE_LGUI:
+				return key::left_super;
+			case SDL_SCANCODE_RGUI:
+				return key::right_super;
+			case SDL_SCANCODE_KP_0:
+				return key::keypad_0;
+			case SDL_SCANCODE_KP_PERIOD:
+				return key::keypad_period;
+			case SDL_SCANCODE_KP_DIVIDE:
+				return key::keypad_divide;
+			case SDL_SCANCODE_KP_MULTIPLY:
+				return key::keypad_multiply;
+			case SDL_SCANCODE_KP_MINUS:
+				return key::keypad_minus;
+			case SDL_SCANCODE_KP_PLUS:
+				return key::keypad_plus;
+			case SDL_SCANCODE_KP_ENTER:
+				return key::keypad_enter;
+			case SDL_SCANCODE_KP_EQUALS:
+				return key::keypad_equals;
 			default:
 				return std::nullopt;
+		}
+	}
+
+	input::key to_label(SDL_Keycode code, input::key place) noexcept {
+		using input::key;
+		// the keys typing no character have their scancode in the keycode
+		if (code & SDLK_SCANCODE_MASK)
+			return to_key(static_cast<SDL_Scancode>(code & ~SDLK_SCANCODE_MASK)).value_or(place);
+		if (code >= SDLK_A && code <= SDLK_Z) return static_cast<key>(static_cast<int>(key::a) + (code - SDLK_A));
+		if (code >= SDLK_1 && code <= SDLK_9) return static_cast<key>(static_cast<int>(key::digit_1) + (code - SDLK_1));
+
+		switch (code) {
+			case SDLK_0:
+				return key::digit_0;
+			case SDLK_ESCAPE:
+				return key::escape;
+			case SDLK_RETURN:
+				return key::enter;
+			case SDLK_TAB:
+				return key::tab;
+			case SDLK_BACKSPACE:
+				return key::backspace;
+			case SDLK_SPACE:
+				return key::space;
+			case SDLK_DELETE:
+				return key::del;
+			case SDLK_MINUS:
+				return key::minus;
+			case SDLK_EQUALS:
+				return key::equals;
+			case SDLK_GRAVE:
+				return key::grave;
+			case SDLK_LEFTBRACKET:
+				return key::left_bracket;
+			case SDLK_RIGHTBRACKET:
+				return key::right_bracket;
+			case SDLK_BACKSLASH:
+				return key::backslash;
+			case SDLK_SEMICOLON:
+				return key::semicolon;
+			case SDLK_APOSTROPHE:
+				return key::apostrophe;
+			case SDLK_COMMA:
+				return key::comma;
+			case SDLK_PERIOD:
+				return key::period;
+			case SDLK_SLASH:
+				return key::slash;
+			default:
+				return place;
 		}
 	}
 
@@ -75,6 +182,7 @@ namespace pyxel::sdl3 {
 		if (mods & SDL_KMOD_SHIFT) result = result | input::modifier::shift;
 		if (mods & SDL_KMOD_CTRL) result = result | input::modifier::ctrl;
 		if (mods & SDL_KMOD_ALT) result = result | input::modifier::alt;
+		if (mods & SDL_KMOD_GUI) result = result | input::modifier::super;
 		return result;
 	}
 
@@ -165,29 +273,41 @@ namespace pyxel::sdl3 {
 		switch (event.type) {
 			case SDL_EVENT_WINDOW_FOCUS_LOST:
 				return app::window_focus_lost{.window = event.window.windowID};
+			case SDL_EVENT_WINDOW_FOCUS_GAINED:
+				return app::window_focus_gained{.window = event.window.windowID};
+			case SDL_EVENT_WINDOW_MOUSE_LEAVE:
+				return app::mouse_left{.window = event.window.windowID};
 			case SDL_EVENT_KEY_DOWN:
 				if (auto const key = to_key(event.key.scancode)) {
-					return app::key_pressed{
-					    .key = *key, .modifiers = to_modifiers(event.key.mod), .repeat = event.key.repeat};
+					return app::key_pressed{.key = *key,
+					                        .modifiers = to_modifiers(event.key.mod),
+					                        .repeat = event.key.repeat,
+					                        .label = to_label(event.key.key, *key)};
 				}
 				return std::nullopt;
 			case SDL_EVENT_KEY_UP:
-				if (auto const key = to_key(event.key.scancode)) return app::key_released{.key = *key};
+				if (auto const key = to_key(event.key.scancode)) {
+					return app::key_released{
+					    .key = *key, .modifiers = to_modifiers(event.key.mod), .label = to_label(event.key.key, *key)};
+				}
 				return std::nullopt;
 			case SDL_EVENT_MOUSE_BUTTON_DOWN:
 				if (auto const button = to_mouse_button(event.button.button))
-					return app::mouse_button_pressed{.button = *button};
+					return app::mouse_button_pressed{.button = *button, .x = event.button.x, .y = event.button.y};
 				return std::nullopt;
 			case SDL_EVENT_MOUSE_BUTTON_UP:
 				if (auto const button = to_mouse_button(event.button.button))
-					return app::mouse_button_released{.button = *button};
+					return app::mouse_button_released{.button = *button, .x = event.button.x, .y = event.button.y};
 				return std::nullopt;
 			case SDL_EVENT_MOUSE_MOTION:
-				return app::mouse_moved{.dx = event.motion.xrel, .dy = event.motion.yrel};
+				return app::mouse_moved{
+				    .dx = event.motion.xrel, .dy = event.motion.yrel, .x = event.motion.x, .y = event.motion.y};
 			case SDL_EVENT_MOUSE_WHEEL: {
 				// "natural" scrolling flips the numbers, not the wheel
-				auto const flip = event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -1.0f : 1.0f;
-				return app::mouse_wheel_scrolled{.dx = event.wheel.x * flip, .dy = event.wheel.y * flip};
+				auto const flipped = event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED;
+				auto const flip = flipped ? -1.0f : 1.0f;
+				return app::mouse_wheel_scrolled{
+				    .dx = event.wheel.x * flip, .dy = event.wheel.y * flip, .flipped = flipped};
 			}
 			case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
 				if (auto const button = to_gamepad_button(event.gbutton.button))

@@ -12,6 +12,33 @@ namespace pyxel::sdl3 {
 			return static_cast<int>(static_cast<float>(size) * usable_scale(scale));
 		}
 
+		SDL_SystemCursor to_system(app::cursor shape) noexcept {
+			switch (shape) {
+				case app::cursor::text:
+					return SDL_SYSTEM_CURSOR_TEXT;
+				case app::cursor::move:
+					return SDL_SYSTEM_CURSOR_MOVE;
+				case app::cursor::resize_ns:
+					return SDL_SYSTEM_CURSOR_NS_RESIZE;
+				case app::cursor::resize_ew:
+					return SDL_SYSTEM_CURSOR_EW_RESIZE;
+				case app::cursor::resize_nesw:
+					return SDL_SYSTEM_CURSOR_NESW_RESIZE;
+				case app::cursor::resize_nwse:
+					return SDL_SYSTEM_CURSOR_NWSE_RESIZE;
+				case app::cursor::pointer:
+					return SDL_SYSTEM_CURSOR_POINTER;
+				case app::cursor::wait:
+					return SDL_SYSTEM_CURSOR_WAIT;
+				case app::cursor::progress:
+					return SDL_SYSTEM_CURSOR_PROGRESS;
+				case app::cursor::not_allowed:
+					return SDL_SYSTEM_CURSOR_NOT_ALLOWED;
+				default:
+					return SDL_SYSTEM_CURSOR_DEFAULT;
+			}
+		}
+
 		window_ptr create(app::window_options const& options) {
 			auto const scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
 			window_ptr result{SDL_CreateWindow(
@@ -52,5 +79,41 @@ namespace pyxel::sdl3 {
 
 	void window::set_title(std::string const& title) {
 		if (!SDL_SetWindowTitle(ptr_.get(), title.c_str())) throw_error("SDL_SetWindowTitle");
+	}
+
+	// SDL has one cursor for the whole application; with one window, it is
+	// the cursor of that window. A cursor SDL cannot make leaves the one
+	// shown before.
+	void window::set_cursor(app::cursor shape) {
+		if (shape == cursor_) return;
+		cursor_ = shape;
+		if (shape == app::cursor::hidden) {
+			SDL_HideCursor();
+			return;
+		}
+
+		auto& cursor = cursors_[static_cast<size_t>(shape)];
+		if (!cursor) cursor.reset(SDL_CreateSystemCursor(to_system(shape)));
+		if (cursor) SDL_SetCursor(cursor.get());
+		SDL_ShowCursor();
+	}
+
+	// SDL takes the area in the coordinates of the window, as the engine
+	// does; the failures leave the text input as it was, which is all there
+	// is to do about them
+	void window::text_input(std::optional<app::text_area> const& area) {
+		auto* native = ptr_.get();
+		if (!area) {
+			if (SDL_TextInputActive(native)) static_cast<void>(SDL_StopTextInput(native));
+			text_area_.reset();
+			return;
+		}
+
+		if (area != text_area_) {
+			SDL_Rect const rect{.x = area->x, .y = area->y, .w = area->width, .h = area->height};
+			static_cast<void>(SDL_SetTextInputArea(native, &rect, 0));
+			text_area_ = area;
+		}
+		if (!SDL_TextInputActive(native)) static_cast<void>(SDL_StartTextInput(native));
 	}
 }  // namespace pyxel::sdl3

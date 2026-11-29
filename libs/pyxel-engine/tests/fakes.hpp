@@ -81,7 +81,11 @@ namespace pyxel::app::testing {
 		bool wants_mouse() const noexcept override { return mouse_wanted; }
 		bool wants_keyboard() const noexcept override { return keyboard_wanted; }
 
-		void new_frame(window const&, seconds dt) override {
+		// every event the loop hands over, wanted or not
+		std::vector<event> handled{};
+		void handle(event const& ev) override { handled.push_back(ev); }
+
+		void new_frame(window&, seconds dt) override {
 			log.push_back(dt.count() >= 0 ? "new_frame" : "new_frame(negative dt)");
 		}
 		void end_frame() override { log.push_back("end_frame"); }

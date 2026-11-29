@@ -4,8 +4,12 @@
 #pragma once
 
 #include <imgui.h>
+#include <array>
+#include <cstdint>
+#include <map>
 #include <pyxel/app/backends.hpp>
 #include <pyxel/handles.hpp>
+#include <string>
 
 namespace pyxel::ui {
 	using imgui_context_ptr = c_ptr<ImGuiContext, ImGui::DestroyContext>;
@@ -15,11 +19,16 @@ namespace pyxel::ui {
 		// the content scale of the display, see app::window::content_scale()
 		float scale{1.0f};
 		bool docking{true};
+		// the clipboard of the OS; with none, ImGui keeps one of its own
+		app::platform* platform{};
 	};
 
-	// the Dear ImGui context of the application, with its style, font and
-	// docking; hands over the draw data (ImGui::GetDrawData()) at the end of
-	// each frame and does not draw it, so it runs with no window and no GPU
+	// The Dear ImGui context of the application, with its style, font
+	// (ProggyForever) and docking. It is fed from the engine events, in place
+	// of a platform backend of ImGui, and sends the cursor shape and the text
+	// input back to the window of the frame. It hands over the draw data
+	// (ImGui::GetDrawData()) at the end of each frame and does not draw it,
+	// so it runs with no window and no GPU.
 	class context : public app::ui {
 	public:
 		explicit context(context_options const& options = {});
@@ -28,7 +37,8 @@ namespace pyxel::ui {
 		context(context const&) = delete;
 		context& operator=(context const&) = delete;
 
-		void new_frame(app::window const& target, app::seconds dt) override;
+		void handle(app::event const& ev) override;
+		void new_frame(app::window& target, app::seconds dt) override;
 		void end_frame() override;
 		// as ImGui tells it after the last frame
 		bool wants_mouse() const noexcept override;
@@ -37,6 +47,27 @@ namespace pyxel::ui {
 		ImGuiContext* get() const noexcept { return ctx_.get(); }
 
 	private:
+		// what a gamepad holds, for ImGui's navigation; the gamepads are
+		// merged, as if they were one
+		struct gamepad_state {
+			std::uint32_t buttons{};
+			std::array<float, 6> axes{};
+		};
+
+		static char const* get_clipboard(ImGuiContext*);
+		static void set_clipboard(ImGuiContext*, char const* text);
+		static void set_ime_data(ImGuiContext*, ImGuiViewport*, ImGuiPlatformImeData* data);
+
+		void handle_gamepads();
+
 		imgui_context_ptr ctx_;
+		app::platform* platform_{};
+		// the window of the frame going on; empty between the frames
+		app::window* target_{};
+		// the text get_clipboard() hands over, kept until the next call
+		std::string clipboard_{};
+		// the mouse buttons held, one bit for each ImGuiMouseButton
+		unsigned mouse_buttons_{};
+		std::map<input::gamepad_id, gamepad_state> gamepads_{};
 	};
 }  // namespace pyxel::ui

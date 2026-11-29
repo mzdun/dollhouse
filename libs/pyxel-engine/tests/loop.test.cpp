@@ -247,6 +247,8 @@ namespace pyxel::app::testing {
 		EXPECT_EQ(clicks, 0);
 		EXPECT_EQ(keys, 1);
 		EXPECT_EQ(dragged, 0.0f);
+		// the UI sees all of them, and the quit at the end
+		EXPECT_EQ(stack.ui_.handled.size(), 5u);
 	}
 
 	TEST(main, init_hands_over) {

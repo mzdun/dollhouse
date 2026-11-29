@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <pyxel/input/codes.hpp>
+#include <string>
 #include <variant>
 
 namespace pyxel::app {
@@ -24,36 +25,73 @@ namespace pyxel::app {
 		window_id window{};
 	};
 
+	struct window_focus_gained {
+		window_id window{};
+	};
+
+	// The keys are named twice. `key` is the place on the keyboard, for the
+	// bindings, which stay where they are on every layout. `label` is the key
+	// of the US layout typing the same character on the layout of the user,
+	// for the shortcuts, so Ctrl+Z undoes on a German keyboard, too; a key
+	// typing a character the US layout does not have keeps its place there.
+	// The backends fill both; an event with no label (key::unknown) has it
+	// the same as the key.
 	struct key_pressed {
 		input::key key{};
 		input::modifier modifiers{};
 		// sent again by the OS, while the key is held
 		bool repeat{false};
+		input::key label{};
 	};
 
+	// the modifiers still held, after the key is let go
 	struct key_released {
 		input::key key{};
+		input::modifier modifiers{};
+		input::key label{};
 	};
 
+	// x and y: where the pointer is, in screen coordinates (see
+	// window::size()), from the top left corner of the window
 	struct mouse_button_pressed {
 		input::mouse_button button{};
+		float x{};
+		float y{};
 	};
 
 	struct mouse_button_released {
 		input::mouse_button button{};
+		float x{};
+		float y{};
 	};
 
-	// relative, in screen coordinates (see window::size()), +Y down
+	// dx and dy: relative, in screen coordinates (see window::size()), +Y
+	// down; x and y: where the pointer is now, as in mouse_button_pressed
 	struct mouse_moved {
 		float dx{};
 		float dy{};
+		float x{};
+		float y{};
 	};
 
-	// in notches of the wheel, +Y away from the user, whatever way the OS
-	// is set to scroll
+	// the pointer is outside of the window
+	struct mouse_left {
+		window_id window{};
+	};
+
+	// In notches of the wheel, +Y away from the user, whatever way the OS
+	// is set to scroll. `flipped`: the OS is set to the "natural" scrolling,
+	// so a UI scrolling its content follows the fingers with -dx and -dy.
 	struct mouse_wheel_scrolled {
 		float dx{};
 		float dy{};
+		bool flipped{false};
+	};
+
+	// the text typed, UTF-8, while the window takes text (see
+	// window::text_input())
+	struct text_entered {
+		std::string text{};
 	};
 
 	struct gamepad_button_pressed {
@@ -81,12 +119,15 @@ namespace pyxel::app {
 	using event = std::variant<quit_requested,
 	                           window_close_requested,
 	                           window_focus_lost,
+	                           window_focus_gained,
 	                           key_pressed,
 	                           key_released,
 	                           mouse_button_pressed,
 	                           mouse_button_released,
 	                           mouse_moved,
+	                           mouse_left,
 	                           mouse_wheel_scrolled,
+	                           text_entered,
 	                           gamepad_button_pressed,
 	                           gamepad_button_released,
 	                           gamepad_axis_moved,

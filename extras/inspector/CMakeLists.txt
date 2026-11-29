@@ -28,7 +28,7 @@ add_win32_icon(inspector "inspector.ico")
 target_compile_options(inspector PRIVATE ${DOLLHOUSE_ADDITIONAL_COMPILE_FLAGS})
 target_link_options(inspector PUBLIC ${DOLLHOUSE_ADDITIONAL_LINK_FLAGS})
 target_include_directories(inspector PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_link_libraries(inspector pyxel-sdl3-imgui pyxel-dialogs)
+target_link_libraries(inspector pyxel-sdl3-gpu pyxel-dialogs)
 dollhouse_copy_asan_runtime(inspector)
 set_target_properties(inspector PROPERTIES
   FOLDER apps

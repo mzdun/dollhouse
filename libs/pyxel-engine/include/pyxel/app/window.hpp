@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <optional>
 #include <pyxel/app/event.hpp>
 #include <string>
 
@@ -21,6 +22,36 @@ namespace pyxel::app {
 		extent size{1280, 800};
 	};
 
+	// the shape of the mouse pointer over the window
+	enum class cursor {
+		arrow,
+		text,
+		move,
+		resize_ns,
+		resize_ew,
+		// from the top right corner to the bottom left one
+		resize_nesw,
+		// from the top left corner to the bottom right one
+		resize_nwse,
+		pointer,
+		wait,
+		// busy, but still taking clicks
+		progress,
+		not_allowed,
+		hidden,
+	};
+
+	// where the text goes, in screen coordinates, so the OS can show its
+	// input method (the candidates of an IME) next to it
+	struct text_area {
+		int x{};
+		int y{};
+		int width{};
+		int height{};
+
+		bool operator==(text_area const&) const noexcept = default;
+	};
+
 	// the window is only a window: no camera, HUD or font lives here
 	struct window {
 		virtual ~window();
@@ -36,5 +67,10 @@ namespace pyxel::app {
 		virtual void show() = 0;
 		// UTF-8
 		virtual void set_title(std::string const& title) = 0;
+		virtual void set_cursor(cursor shape) { static_cast<void>(shape); }
+		// With an area, the window takes text, sent as text_entered (and,
+		// on some OSes, opens a keyboard on the screen); with none, it
+		// stops.
+		virtual void text_input(std::optional<text_area> const& area) { static_cast<void>(area); }
 	};
 }  // namespace pyxel::app
