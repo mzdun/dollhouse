@@ -72,6 +72,7 @@ The reasons behind this split, the libraries considered and the event flow are i
 - uses `pyxel::ui` namespace
 - depends on `pyxel-engine` and Dear ImGui (docking branch)
 - owns the ImGui context, feeds ImGui from engine events (not through `imgui_impl_sdl3`), sets up docking and the font (ProggyForever, embedded in ImGui)
+- sends the cursor shape and the text input (with the place for the IME) back through the window interface, and reaches the clipboard through the platform interface
 - hands over ImGui's draw data each frame without drawing it, so it runs headless in the tests
 - does not wrap the widgets; panels call ImGui directly
 - ImGui stays out of the public headers of the engine
@@ -81,7 +82,7 @@ The reasons behind this split, the libraries considered and the event flow are i
 - uses `pyxel::sdl3` namespace
 - lives in `libs/backends/sdl3`
 - depends on `pyxel-engine` and SDL3
-- implements the window and platform interfaces: creates the window, drains the SDL event queue and translates it into engine events (keys, mouse, text, gamepad hotplug, buttons and axes), reads and applies the window state
+- implements the window and platform interfaces: creates the window, drains the SDL event queue and translates it into engine events (keys by their place and by their label on the layout, mouse, text, focus, gamepad hotplug, buttons and axes), reads and applies the window state, sets the cursor shape, starts and stops the text input, and reads and writes the clipboard
 - knows nothing about the GPU; owns no camera, HUD or font
 
 ## Dialogs backend
@@ -96,20 +97,13 @@ The reasons behind this split, the libraries considered and the event flow are i
 
 - uses `pyxel::sdl3::gpu` namespace
 - lives in `libs/backends/sdl3-gpu`
-- depends on `backends/sdl3`, and on Dear ImGui for `imgui_impl_sdlgpu3`
+- depends on `backends/sdl3`, on `pyxel-ui`, and on Dear ImGui for `imgui_impl_sdlgpu3`
 - the only library calling the SDL GPU API
 - creates the device, Vulkan first, falling back to the platform's native driver (D3D12, Metal), and claims the window for it
 - shaders are written once, in HLSL (`src/shaders/`), compiled by DXC at build time into SPIR-V and DXIL, and built into the library as byte arrays (`add_shaders()` in `.flow/cmake/shaders.cmake`)
 - owns the shaders, buffers, textures and pipelines, and runs the passes the engine describes: the scene, the overlay, and the UI (the draw data of `pyxel-ui`)
 - its caches are objects created by the application and passed down, not singletons
-
-## SDL3 + ImGui glue (temporary)
-
-- uses `pyxel::sdl3` namespace
-- lives in `libs/backends/sdl3-imgui`
-- depends on `backends/sdl3-gpu` and `pyxel-ui`
-- feeds ImGui from SDL's own events through `imgui_impl_sdl3`, until the engine events carry the keyboard, mouse, text and gamepads and `pyxel-ui` is fed from them
-- puts the platform, the window, the device, the renderer, the ImGui context and the ImGui pass together in the right order of destruction (`imgui_gpu_stack`), as the stack the applications pick
+- puts the platform, the window, the device, the renderer, the scene pass, the ImGui context and the ImGui pass together in the right order of destruction (`imgui_stack`), as the stack the applications pick
 
 ## Shapes (python package)
 

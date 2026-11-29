@@ -40,6 +40,37 @@ namespace pyxel::input {
 		right_ctrl,
 		left_alt,
 		right_alt,
+		grave,
+		left_bracket,
+		right_bracket,
+		backslash,
+		semicolon,
+		apostrophe,
+		comma,
+		period,
+		slash,
+		// the key between the left Shift and Z on the ISO keyboards
+		non_us_backslash,
+		caps_lock,
+		scroll_lock,
+		num_lock,
+		print_screen,
+		pause,
+		menu,
+		// Windows, Command, Meta
+		left_super,
+		right_super,
+		// clang-format off
+		f13, f14, f15, f16, f17, f18, f19, f20, f21, f22, f23, f24,
+		keypad_0, keypad_1, keypad_2, keypad_3, keypad_4, keypad_5, keypad_6, keypad_7, keypad_8, keypad_9,
+		// clang-format on
+		keypad_period,
+		keypad_divide,
+		keypad_multiply,
+		keypad_minus,
+		keypad_plus,
+		keypad_enter,
+		keypad_equals,
 	};
 
 	// the modifiers held with a key, with no difference between the left
@@ -49,6 +80,8 @@ namespace pyxel::input {
 		shift = 1,
 		ctrl = 2,
 		alt = 4,
+		// Windows, Command, Meta
+		super = 8,
 	};
 
 	constexpr modifier operator|(modifier lhs, modifier rhs) noexcept {

@@ -156,6 +156,7 @@ namespace pyxel::app {
 			if (live_error) std::rethrow_exception(live_error);
 			for (auto const& ev : events) {
 				if (closes(ev, window.id())) quit();
+				if (ui) ui->handle(ev);
 				if (reaches_bindings(ev, ui)) input_.handle(ev);
 				on_event(ev);
 			}

@@ -13,11 +13,6 @@ namespace pyxel::sdl3::testing {
 			void SetUp() override { SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy"); }
 		};
 
-		struct counting_listener : event_listener {
-			int seen{};
-			void on_sdl_event(SDL_Event const&) override { ++seen; }
-		};
-
 		void push(SDL_EventType type, SDL_WindowID window = 0) {
 			SDL_Event event{};
 			event.type = type;
@@ -40,22 +35,25 @@ namespace pyxel::sdl3::testing {
 		std::vector<app::event> drained{};
 		sdl.poll(drained);
 
-		counting_listener listener{};
-		sdl.set_listener(&listener);
-
 		push(SDL_EVENT_WINDOW_CLOSE_REQUESTED, 42);
 		push(SDL_EVENT_DISPLAY_ADDED);
 		push(SDL_EVENT_QUIT);
+		{
+			SDL_Event event{};
+			event.type = SDL_EVENT_TEXT_INPUT;
+			event.text.text = "\xC5\xBC\xC3\xB3\xC5\x82w";  // "zolw", with the Polish letters
+			ASSERT_TRUE(SDL_PushEvent(&event)) << SDL_GetError();
+		}
 
 		std::vector<app::event> events{};
 		sdl.poll(events);
-		ASSERT_EQ(2u, events.size());
+		ASSERT_EQ(3u, events.size());
 		ASSERT_TRUE(std::holds_alternative<app::window_close_requested>(events[0]));
 		EXPECT_EQ(42u, std::get<app::window_close_requested>(events[0]).window);
 		EXPECT_TRUE(std::holds_alternative<app::quit_requested>(events[1]));
-		EXPECT_GE(listener.seen, 3);
+		ASSERT_TRUE(std::holds_alternative<app::text_entered>(events[2]));
+		EXPECT_EQ("\xC5\xBC\xC3\xB3\xC5\x82w", std::get<app::text_entered>(events[2]).text);
 
-		sdl.set_listener(nullptr);
 		sdl.idle();
 	}
 
@@ -98,5 +96,12 @@ namespace pyxel::sdl3::testing {
 		EXPECT_GT(window->content_scale(), 0.0f);
 		EXPECT_FALSE(window->minimized());
 		window->show();
+
+		// whatever the video driver can do with them, they go through
+		window->set_cursor(app::cursor::text);
+		window->set_cursor(app::cursor::hidden);
+		window->set_cursor(app::cursor::arrow);
+		window->text_input(app::text_area{.x = 10, .y = 20, .width = 1, .height = 16});
+		window->text_input(std::nullopt);
 	}
 }  // namespace pyxel::sdl3::testing

@@ -3,14 +3,24 @@
 
 #include <gtest/gtest.h>
 #include <imgui_impl_null.h>
+#include <cfloat>
+#include <initializer_list>
+#include <optional>
 #include <pyxel/ui/context.hpp>
 #include <string>
+#include <string_view>
+#include <vector>
 
 namespace pyxel::ui::testing {
 	namespace {
 		using null_renderer = init_guard<ImGui_ImplNullRender_Shutdown>;
+		using input::key;
+		using input::modifier;
 
 		struct fake_window : app::window {
+			std::vector<app::cursor> cursors{};
+			std::vector<std::optional<app::text_area>> text_inputs{};
+
 			app::window_id id() const noexcept override { return 1; }
 			app::extent size() const noexcept override { return {640, 400}; }
 			app::extent pixel_size() const noexcept override { return {1280, 800}; }
@@ -18,6 +28,39 @@ namespace pyxel::ui::testing {
 			bool minimized() const noexcept override { return false; }
 			void show() override {}
 			void set_title(std::string const&) override {}
+			void set_cursor(app::cursor shape) override { cursors.push_back(shape); }
+			void text_input(std::optional<app::text_area> const& area) override { text_inputs.push_back(area); }
+		};
+
+		struct fake_platform : app::platform {
+			std::string text{};
+			void poll(std::vector<app::event>&) override {}
+			void idle() override {}
+			std::string clipboard() const override { return text; }
+			void set_clipboard(std::string_view value) override { text = value; }
+		};
+
+		// a context with no file to keep its settings in, drawn by nobody
+		struct headless : ::testing::Test {
+			fake_platform platform{};
+			fake_window window{};
+			context ui{{.platform = &platform}};
+			// after the context, which it needs to be the current one
+			null_renderer renderer{ImGui_ImplNullRender_Init()};
+
+			void SetUp() override {
+				ImGui::GetIO().IniFilename = nullptr;
+				ASSERT_TRUE(renderer);
+			}
+
+			// the events reach ImGui with the next frame
+			void frame(std::initializer_list<app::event> events = {}) {
+				for (auto const& ev : events)
+					ui.handle(ev);
+				ui.new_frame(window, app::seconds{0.016f});
+			}
+
+			void end() { ui.end_frame(); }
 		};
 	}  // namespace
 
@@ -28,7 +71,10 @@ namespace pyxel::ui::testing {
 		auto const& io = ImGui::GetIO();
 		EXPECT_TRUE(io.ConfigFlags & ImGuiConfigFlags_DockingEnable);
 		EXPECT_TRUE(io.ConfigFlags & ImGuiConfigFlags_NavEnableKeyboard);
+		EXPECT_TRUE(io.BackendFlags & ImGuiBackendFlags_HasMouseCursors);
+		EXPECT_FALSE(io.BackendFlags & ImGuiBackendFlags_HasGamepad);
 		EXPECT_EQ(2.0f, ImGui::GetStyle().FontScaleDpi);
+		EXPECT_EQ(std::string_view{"pyxel-ui"}, io.BackendPlatformName);
 	}
 
 	TEST(context, no_docking) {
@@ -65,5 +111,161 @@ namespace pyxel::ui::testing {
 		EXPECT_EQ(0.25f, ImGui::GetIO().DeltaTime);
 		// a new window is hidden for its first frame, while it gets measured
 		EXPECT_GT(ImGui::GetDrawData()->TotalVtxCount, 0);
+	}
+
+	TEST_F(headless, keys_go_by_their_labels) {
+		// Ctrl and the key typing Z, where the US layout has Y
+		frame({app::key_pressed{.key = key::left_ctrl, .modifiers = modifier::ctrl, .label = key::left_ctrl},
+		       app::key_pressed{.key = key::y, .modifiers = modifier::ctrl, .label = key::z}});
+		EXPECT_TRUE(ImGui::IsKeyDown(ImGuiKey_Z));
+		EXPECT_FALSE(ImGui::IsKeyDown(ImGuiKey_Y));
+		EXPECT_TRUE(ImGui::IsKeyDown(ImGuiKey_LeftCtrl));
+		EXPECT_TRUE(ImGui::GetIO().KeyCtrl);
+		EXPECT_FALSE(ImGui::GetIO().KeyShift);
+		end();
+
+		frame({app::key_released{.key = key::y, .modifiers = modifier::ctrl, .label = key::z},
+		       app::key_released{.key = key::left_ctrl}});
+		EXPECT_FALSE(ImGui::IsKeyDown(ImGuiKey_Z));
+		EXPECT_FALSE(ImGui::GetIO().KeyCtrl);
+		end();
+
+		// with no label, the place
+		frame({app::key_pressed{.key = key::keypad_enter, .modifiers = modifier::super}});
+		EXPECT_TRUE(ImGui::IsKeyDown(ImGuiKey_KeypadEnter));
+		EXPECT_TRUE(ImGui::GetIO().KeySuper);
+		end();
+	}
+
+	TEST_F(headless, focus_lost_lets_go_of_the_keys) {
+		frame({app::key_pressed{.key = key::a}});
+		EXPECT_TRUE(ImGui::IsKeyDown(ImGuiKey_A));
+		end();
+
+		frame({app::window_focus_lost{}});
+		EXPECT_FALSE(ImGui::IsKeyDown(ImGuiKey_A));
+		end();
+	}
+
+	TEST_F(headless, text_typed) {
+		frame({app::text_entered{.text = "\xC5\xBC"}});  // z with a dot above
+		auto const& queue = ImGui::GetIO().InputQueueCharacters;
+		ASSERT_EQ(queue.Size, 1);
+		EXPECT_EQ(queue[0], 0x017C);
+		end();
+	}
+
+	TEST_F(headless, mouse_where_the_pointer_is) {
+		frame({app::mouse_moved{.dx = 1.0f, .x = 100.0f, .y = 50.0f}});
+		EXPECT_EQ(ImGui::GetIO().MousePos.x, 100.0f);
+		EXPECT_EQ(ImGui::GetIO().MousePos.y, 50.0f);
+		end();
+
+		frame({app::mouse_button_pressed{.button = input::mouse_button::right, .x = 120.0f, .y = 60.0f}});
+		EXPECT_TRUE(ImGui::IsMouseDown(ImGuiMouseButton_Right));
+		EXPECT_EQ(ImGui::GetIO().MousePos.x, 120.0f);
+		end();
+
+		// dragged outside of the window: the pointer stays known
+		frame({app::mouse_left{}});
+		EXPECT_EQ(ImGui::GetIO().MousePos.x, 120.0f);
+		end();
+
+		frame({app::mouse_button_released{.button = input::mouse_button::right, .x = 700.0f, .y = 60.0f}});
+		EXPECT_FALSE(ImGui::IsMouseDown(ImGuiMouseButton_Right));
+		end();
+
+		frame({app::mouse_left{}});
+		EXPECT_FALSE(ImGui::IsMousePosValid());
+		end();
+	}
+
+	TEST_F(headless, wheel_as_the_os_scrolls) {
+		frame({app::mouse_wheel_scrolled{.dx = 1.0f, .dy = 2.0f}});
+		EXPECT_EQ(ImGui::GetIO().MouseWheel, 2.0f);
+		EXPECT_EQ(ImGui::GetIO().MouseWheelH, -1.0f);
+		end();
+
+		frame({app::mouse_wheel_scrolled{.dy = 2.0f, .flipped = true}});
+		EXPECT_EQ(ImGui::GetIO().MouseWheel, -2.0f);
+		end();
+	}
+
+	TEST_F(headless, gamepads_merged) {
+		using input::gamepad_axis;
+		using input::gamepad_button;
+
+		frame({app::gamepad_button_pressed{.gamepad = 1, .button = gamepad_button::south},
+		       app::gamepad_axis_moved{.gamepad = 2, .axis = gamepad_axis::left_y, .value = 1.0f},
+		       app::gamepad_axis_moved{.gamepad = 2, .axis = gamepad_axis::right_x, .value = -0.1f}});
+		EXPECT_TRUE(ImGui::GetIO().BackendFlags & ImGuiBackendFlags_HasGamepad);
+		EXPECT_TRUE(ImGui::IsKeyDown(ImGuiKey_GamepadFaceDown));
+		// +Y is up on the sticks
+		EXPECT_TRUE(ImGui::IsKeyDown(ImGuiKey_GamepadLStickUp));
+		EXPECT_FLOAT_EQ(ImGui::GetIO().KeysData[ImGuiKey_GamepadLStickUp - ImGuiKey_NamedKey_BEGIN].AnalogValue, 1.0f);
+		EXPECT_FALSE(ImGui::IsKeyDown(ImGuiKey_GamepadLStickDown));
+		// in the dead zone
+		EXPECT_FALSE(ImGui::IsKeyDown(ImGuiKey_GamepadRStickLeft));
+		end();
+
+		frame({app::gamepad_removed{.gamepad = 1}});
+		EXPECT_FALSE(ImGui::IsKeyDown(ImGuiKey_GamepadFaceDown));
+		EXPECT_TRUE(ImGui::IsKeyDown(ImGuiKey_GamepadLStickUp));
+		end();
+
+		frame({app::gamepad_removed{.gamepad = 2}});
+		EXPECT_FALSE(ImGui::GetIO().BackendFlags & ImGuiBackendFlags_HasGamepad);
+		EXPECT_FALSE(ImGui::IsKeyDown(ImGuiKey_GamepadLStickUp));
+		end();
+	}
+
+	TEST_F(headless, cursor_of_the_frame) {
+		frame();
+		end();
+		ASSERT_FALSE(window.cursors.empty());
+		EXPECT_EQ(window.cursors.back(), app::cursor::arrow);
+
+		frame();
+		ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+		end();
+		EXPECT_EQ(window.cursors.back(), app::cursor::pointer);
+
+		frame();
+		ImGui::GetIO().MouseDrawCursor = true;
+		end();
+		EXPECT_EQ(window.cursors.back(), app::cursor::hidden);
+	}
+
+	TEST_F(headless, text_input_while_a_field_has_the_focus) {
+		char buffer[16]{};
+		for (int index = 0; index < 3; ++index) {
+			frame();
+			ImGui::Begin("panel");
+			if (index == 0) ImGui::SetKeyboardFocusHere();
+			ImGui::InputText("text", buffer, sizeof(buffer));
+			ImGui::End();
+			end();
+		}
+		ASSERT_FALSE(window.text_inputs.empty());
+		ASSERT_TRUE(window.text_inputs.back());
+		EXPECT_GT(window.text_inputs.back()->height, 0);
+
+		frame();
+		ImGui::Begin("panel");
+		ImGui::SetWindowFocus(nullptr);
+		ImGui::End();
+		end();
+		frame();
+		end();
+		EXPECT_FALSE(window.text_inputs.back());
+	}
+
+	TEST_F(headless, clipboard_of_the_platform) {
+		platform.text = "from the OS";
+		frame();
+		EXPECT_EQ(std::string_view{ImGui::GetClipboardText()}, "from the OS");
+		ImGui::SetClipboardText("from ImGui");
+		EXPECT_EQ(platform.text, "from ImGui");
+		end();
 	}
 }  // namespace pyxel::ui::testing

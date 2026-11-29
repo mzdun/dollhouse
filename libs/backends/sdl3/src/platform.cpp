@@ -5,6 +5,7 @@
 #include <memory>
 #include <pyxel/sdl3/platform.hpp>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 #include "translate.hpp"
@@ -30,9 +31,16 @@ extern "C" char const* __tsan_default_suppressions() { return "deadlock:libdbus-
 namespace pyxel::sdl3 {
 	void throw_error(std::string_view what) { throw std::runtime_error{std::format("{}: {}", what, SDL_GetError())}; }
 
-	event_listener::~event_listener() = default;
+	namespace {
+		// A click on a window without the focus is sent, too, so it lands
+		// on the panel under the pointer, not only on the window.
+		sdl_session init() {
+			SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1");
+			return sdl_session{SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)};
+		}
+	}  // namespace
 
-	platform::platform() : session_{SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)} {
+	platform::platform() : session_{init()} {
 		if (!session_) throw_error("SDL_Init");
 	}
 
@@ -45,8 +53,6 @@ namespace pyxel::sdl3 {
 	void platform::poll(std::vector<app::event>& events) {
 		SDL_Event event;
 		while (SDL_PollEvent(&event)) {
-			if (listener_) listener_->on_sdl_event(event);
-
 			switch (event.type) {
 				case SDL_EVENT_QUIT:
 					events.emplace_back(app::quit_requested{});
@@ -64,6 +70,9 @@ namespace pyxel::sdl3 {
 					gamepads_.erase(event.gdevice.which);
 					events.emplace_back(app::gamepad_removed{.gamepad = event.gdevice.which});
 					break;
+				case SDL_EVENT_TEXT_INPUT:
+					events.emplace_back(app::text_entered{.text = event.text.text});
+					break;
 				default:
 					if (auto translated = to_input_event(event)) events.push_back(std::move(*translated));
 					break;
@@ -72,6 +81,21 @@ namespace pyxel::sdl3 {
 	}
 
 	void platform::idle() { SDL_Delay(10); }
+
+	std::string platform::clipboard() const {
+		std::string result{};
+		if (auto* text = static_cast<char*>(SDL_GetClipboardText())) {
+			result = text;
+			SDL_free(text);
+		}
+		return result;
+	}
+
+	void platform::set_clipboard(std::string_view text) {
+		std::string const copy{text};
+		// nothing to tell, if the OS says no; the text stays where it was
+		static_cast<void>(SDL_SetClipboardText(copy.c_str()));
+	}
 
 	void platform::set_live_redraw(std::function<void()> redraw) {
 		if (redraw_ && !redraw) SDL_RemoveEventWatch(watch_events, this);

@@ -9,6 +9,7 @@
 #include <pyxel/app/event.hpp>
 #include <pyxel/app/window.hpp>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace pyxel::app {
@@ -47,6 +48,10 @@ namespace pyxel::app {
 		// which is told about it, calls `redraw` from inside poll(), so the
 		// window keeps drawing. An empty function removes it.
 		virtual void set_live_redraw(std::function<void()> redraw) { static_cast<void>(redraw); }
+
+		// the text on the clipboard of the OS, UTF-8; empty, if it has none
+		virtual std::string clipboard() const { return {}; }
+		virtual void set_clipboard(std::string_view text) { static_cast<void>(text); }
 	};
 
 	// the GPU side: draws one frame into the window it was attached to
@@ -62,7 +67,11 @@ namespace pyxel::app {
 	struct ui : info_source {
 		~ui() override;
 
-		virtual void new_frame(window const& target, seconds dt) = 0;
+		// sees every event, before the input bindings
+		virtual void handle(event const& ev) { static_cast<void>(ev); }
+		// the cursor shape and the text input of the frame go back to the
+		// target, before end_frame() returns
+		virtual void new_frame(window& target, seconds dt) = 0;
 		virtual void end_frame() = 0;
 
 		// The UI wants the mouse or the keyboard for itself, as of the

@@ -11,6 +11,10 @@ namespace pyxel::sdl3 {
 	// SDL's codes turned into the engine's; empty for the ones the engine
 	// does not know
 	std::optional<input::key> to_key(SDL_Scancode code) noexcept;
+	// the key of the US layout typing the character of the keycode; the
+	// key in `place` for a character the US layout does not have, and for
+	// the keys typing no character
+	input::key to_label(SDL_Keycode code, input::key place) noexcept;
 	input::modifier to_modifiers(SDL_Keymod mods) noexcept;
 	std::optional<input::mouse_button> to_mouse_button(Uint8 button) noexcept;
 	std::optional<input::gamepad_button> to_gamepad_button(Uint8 button) noexcept;

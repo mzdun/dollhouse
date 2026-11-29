@@ -8,6 +8,7 @@ add_imgui_binding(imgui-sdlgpu3 sdlgpu3 LINK SDL3::SDL3)
 set(SRCS
     include/pyxel/sdl3/gpu/device.hpp
     include/pyxel/sdl3/gpu/imgui_pass.hpp
+    include/pyxel/sdl3/gpu/imgui_stack.hpp
     include/pyxel/sdl3/gpu/renderer.hpp
     include/pyxel/sdl3/gpu/resource.hpp
     include/pyxel/sdl3/gpu/scene_pass.hpp
@@ -17,6 +18,7 @@ set(SRCS
     src/draw_order.cpp
     src/draw_order.hpp
     src/imgui_pass.cpp
+    src/imgui_stack.cpp
     src/packed_model.cpp
     src/packed_model.hpp
     src/renderer.cpp
@@ -47,7 +49,7 @@ target_include_directories(pyxel-sdl3-gpu
     PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
-target_link_libraries(pyxel-sdl3-gpu PUBLIC pyxel-sdl3 imgui-sdlgpu3)
+target_link_libraries(pyxel-sdl3-gpu PUBLIC pyxel-sdl3 pyxel-ui imgui-sdlgpu3)
 set_target_properties(pyxel-sdl3-gpu PROPERTIES FOLDER libs/backends)
 
 # #################################################################

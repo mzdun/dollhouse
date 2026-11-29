@@ -10,8 +10,8 @@
 #include <pyxel/base/str.hpp>
 #include <pyxel/dialogs.hpp>
 #include <pyxel/scene.hpp>
+#include <pyxel/sdl3/gpu/imgui_stack.hpp>
 #include <pyxel/sdl3/gpu/scene_pass.hpp>
-#include <pyxel/sdl3/imgui_stack.hpp>
 #include <pyxel/version.hpp>
 #include <string>
 #include <utility>
@@ -39,7 +39,7 @@ namespace inspector {
 
 	std::unique_ptr<pyxel::app::stack> application::create_stack(pyxel::app::window_options const& options,
 	                                                             pyxel::app::driver_hints const& hints) {
-		auto stack = std::make_unique<pyxel::sdl3::imgui_gpu_stack>(options, hints);
+		auto stack = std::make_unique<pyxel::sdl3::gpu::imgui_stack>(options, hints);
 		scene_ = &stack->scene();
 		return stack;
 	}

@@ -22,7 +22,32 @@ namespace pyxel::sdl3::testing {
 		EXPECT_EQ(to_key(SDL_SCANCODE_END), key::end);
 		EXPECT_EQ(to_key(SDL_SCANCODE_UP), key::up);
 		EXPECT_EQ(to_key(SDL_SCANCODE_RALT), key::right_alt);
-		EXPECT_EQ(to_key(SDL_SCANCODE_KP_5), std::nullopt);
+		EXPECT_EQ(to_key(SDL_SCANCODE_F13), key::f13);
+		EXPECT_EQ(to_key(SDL_SCANCODE_F24), key::f24);
+		EXPECT_EQ(to_key(SDL_SCANCODE_KP_1), key::keypad_1);
+		EXPECT_EQ(to_key(SDL_SCANCODE_KP_9), key::keypad_9);
+		EXPECT_EQ(to_key(SDL_SCANCODE_KP_0), key::keypad_0);
+		EXPECT_EQ(to_key(SDL_SCANCODE_KP_ENTER), key::keypad_enter);
+		EXPECT_EQ(to_key(SDL_SCANCODE_GRAVE), key::grave);
+		EXPECT_EQ(to_key(SDL_SCANCODE_SLASH), key::slash);
+		EXPECT_EQ(to_key(SDL_SCANCODE_RGUI), key::right_super);
+		EXPECT_EQ(to_key(SDL_SCANCODE_MUTE), std::nullopt);
+	}
+
+	TEST(translate, labels_from_the_layout) {
+		// Z on a German keyboard, where the US layout has Y
+		EXPECT_EQ(to_label(SDLK_Z, key::y), key::z);
+		// A on a French keyboard, where the US layout has Q
+		EXPECT_EQ(to_label(SDLK_A, key::q), key::a);
+		EXPECT_EQ(to_label(SDLK_7, key::digit_7), key::digit_7);
+		EXPECT_EQ(to_label(SDLK_SEMICOLON, key::comma), key::semicolon);
+		// the keys typing no character
+		EXPECT_EQ(to_label(SDLK_LEFT, key::left), key::left);
+		EXPECT_EQ(to_label(SDLK_KP_5, key::keypad_5), key::keypad_5);
+		EXPECT_EQ(to_label(SDLK_RETURN, key::enter), key::enter);
+		// a character the US layout does not have: the place stays
+		EXPECT_EQ(to_label(0x0444, key::a), key::a);  // Cyrillic ef
+		EXPECT_EQ(to_label(SDLK_MUTE, key::unknown), key::unknown);
 	}
 
 	TEST(translate, modifiers_of_either_side) {
@@ -30,6 +55,7 @@ namespace pyxel::sdl3::testing {
 		EXPECT_EQ(to_modifiers(SDL_KMOD_RSHIFT), input::modifier::shift);
 		EXPECT_EQ(to_modifiers(static_cast<SDL_Keymod>(SDL_KMOD_LCTRL | SDL_KMOD_RALT | SDL_KMOD_NUM)),
 		          input::modifier::ctrl | input::modifier::alt);
+		EXPECT_EQ(to_modifiers(SDL_KMOD_LGUI), input::modifier::super);
 	}
 
 	TEST(translate, sticks_have_y_up) {
@@ -43,6 +69,7 @@ namespace pyxel::sdl3::testing {
 		SDL_Event event{};
 		event.type = SDL_EVENT_KEY_DOWN;
 		event.key.scancode = SDL_SCANCODE_D;
+		event.key.key = SDLK_E;
 		event.key.mod = SDL_KMOD_LSHIFT;
 		event.key.repeat = true;
 
@@ -53,9 +80,67 @@ namespace pyxel::sdl3::testing {
 		EXPECT_EQ(pressed->key, key::d);
 		EXPECT_EQ(pressed->modifiers, input::modifier::shift);
 		EXPECT_TRUE(pressed->repeat);
+		EXPECT_EQ(pressed->label, key::e);
 
-		event.key.scancode = SDL_SCANCODE_KP_5;
+		event.type = SDL_EVENT_KEY_UP;
+		event.key.mod = SDL_KMOD_LCTRL;
+		auto const up = to_input_event(event);
+		ASSERT_TRUE(up);
+		auto const* released = std::get_if<app::key_released>(&*up);
+		ASSERT_NE(released, nullptr);
+		EXPECT_EQ(released->key, key::d);
+		EXPECT_EQ(released->modifiers, input::modifier::ctrl);
+		EXPECT_EQ(released->label, key::e);
+
+		event.key.scancode = SDL_SCANCODE_MUTE;
 		EXPECT_FALSE(to_input_event(event));
+	}
+
+	TEST(translate, mouse_events_know_where_the_pointer_is) {
+		SDL_Event event{};
+		event.type = SDL_EVENT_MOUSE_MOTION;
+		event.motion.x = 100.5f;
+		event.motion.y = 20.0f;
+		event.motion.xrel = 3.0f;
+		event.motion.yrel = -1.0f;
+		auto const moved = to_input_event(event);
+		ASSERT_TRUE(moved);
+		ASSERT_TRUE(std::holds_alternative<app::mouse_moved>(*moved));
+		auto const& motion = std::get<app::mouse_moved>(*moved);
+		EXPECT_FLOAT_EQ(motion.dx, 3.0f);
+		EXPECT_FLOAT_EQ(motion.dy, -1.0f);
+		EXPECT_FLOAT_EQ(motion.x, 100.5f);
+		EXPECT_FLOAT_EQ(motion.y, 20.0f);
+
+		event = {};
+		event.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+		event.button.button = SDL_BUTTON_RIGHT;
+		event.button.x = 7.0f;
+		event.button.y = 8.0f;
+		auto const pressed = to_input_event(event);
+		ASSERT_TRUE(pressed);
+		ASSERT_TRUE(std::holds_alternative<app::mouse_button_pressed>(*pressed));
+		auto const& button = std::get<app::mouse_button_pressed>(*pressed);
+		EXPECT_EQ(button.button, input::mouse_button::right);
+		EXPECT_FLOAT_EQ(button.x, 7.0f);
+		EXPECT_FLOAT_EQ(button.y, 8.0f);
+	}
+
+	TEST(translate, window_events) {
+		SDL_Event event{};
+		event.window.windowID = 5;
+
+		event.type = SDL_EVENT_WINDOW_FOCUS_GAINED;
+		auto translated = to_input_event(event);
+		ASSERT_TRUE(translated);
+		ASSERT_TRUE(std::holds_alternative<app::window_focus_gained>(*translated));
+		EXPECT_EQ(std::get<app::window_focus_gained>(*translated).window, 5u);
+
+		event.type = SDL_EVENT_WINDOW_MOUSE_LEAVE;
+		translated = to_input_event(event);
+		ASSERT_TRUE(translated);
+		ASSERT_TRUE(std::holds_alternative<app::mouse_left>(*translated));
+		EXPECT_EQ(std::get<app::mouse_left>(*translated).window, 5u);
 	}
 
 	TEST(translate, flipped_wheel_turns_back) {
@@ -69,6 +154,7 @@ namespace pyxel::sdl3::testing {
 		auto const* scrolled = std::get_if<app::mouse_wheel_scrolled>(&*translated);
 		ASSERT_NE(scrolled, nullptr);
 		EXPECT_FLOAT_EQ(scrolled->dy, 1.0f);
+		EXPECT_TRUE(scrolled->flipped);
 	}
 
 	TEST(translate, gamepad_axis_event) {

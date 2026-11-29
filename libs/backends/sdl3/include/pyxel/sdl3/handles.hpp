@@ -10,10 +10,12 @@
 namespace pyxel::sdl3 {
 	using window_ptr = c_ptr<SDL_Window, SDL_DestroyWindow>;
 	using gamepad_ptr = c_ptr<SDL_Gamepad, SDL_CloseGamepad>;
+	using cursor_ptr = c_ptr<SDL_Cursor, SDL_DestroyCursor>;
 	using sdl_session = init_guard<SDL_Quit>;
 
 	static_assert(sizeof(window_ptr) == sizeof(SDL_Window*));
 	static_assert(sizeof(gamepad_ptr) == sizeof(SDL_Gamepad*));
+	static_assert(sizeof(cursor_ptr) == sizeof(SDL_Cursor*));
 
 	// throws std::runtime_error with "<what>: <SDL_GetError()>"
 	[[noreturn]] void throw_error(std::string_view what);
