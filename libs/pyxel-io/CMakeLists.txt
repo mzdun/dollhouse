@@ -24,6 +24,8 @@ set(SRCS
     src/shininess.hpp
     src/sources.cpp
     src/sources.hpp
+    src/tangents.cpp
+    src/tangents.hpp
 )
 
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${SRCS})
@@ -60,6 +62,7 @@ if(DOLLHOUSE_TESTING)
         tests/interactions_rules.test.cpp
         tests/pose.test.cpp
         tests/sources.test.cpp
+        tests/tangents.test.cpp
     )
     source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/tests FILES ${TEST_SRCS})
 

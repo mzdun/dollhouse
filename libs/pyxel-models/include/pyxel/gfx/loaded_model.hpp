@@ -54,6 +54,12 @@ namespace pyxel::gfx {
 		struct mesh {
 			std::vector<glm::vec3> positions{};
 			std::vector<glm::vec3> normals{};
+			// Empty, or one per vertex, for the normal texture of the
+			// material, as glTF 2 has them: xyz along +U of the texture,
+			// w (1 or -1) the sign of the bitangent, cross(normal, xyz) · w,
+			// which points up the image, where the green channel of the
+			// texture points.
+			std::vector<glm::vec4> tangents{};
 			// each one empty, or one per vertex
 			std::array<std::vector<glm::vec2>, uv_sets> uvs{};
 			std::vector<unsigned> indices{};  // three per triangle
@@ -162,6 +168,12 @@ namespace pyxel::gfx {
 			float emissive_strength{1.0f};
 			// sRGB, multiplied by emissive
 			std::optional<texture> emissive_texture{};
+			// linear: the normal in the tangent space of the mesh, as glTF 2
+			// has it, with red along the tangent, green along the bitangent
+			// and blue along the normal, each one from -1 at 0 to 1 at 255
+			std::optional<texture> normal_texture{};
+			// multiplies the red and green of the normal texture
+			float normal_scale{1.0f};
 
 			bool operator==(material const&) const = default;
 		};

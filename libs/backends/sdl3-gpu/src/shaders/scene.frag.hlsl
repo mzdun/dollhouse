@@ -19,11 +19,38 @@ float2 texture_uv(texture_coords coords, fragment_input input) {
 	return float2(dot(coords.u_row.xyz, uv), dot(coords.v_row.xyz, uv));
 }
 
+// The normal of the surface: the normal of the vertices, tilted by the
+// normal texture in the tangent space of the mesh. The texture is read on
+// the coordinates KHR_texture_transform turns and mirrors, so its red and
+// green are turned back, onto the tangent and bitangent of the mesh, which
+// follow the coordinates as they are.
+float3 surface_normal(fragment_input input) {
+	float3 normal = normalize(input.normal);
+	// no tangent to tilt along: a mesh with no texture coordinates
+	float3 tangent = input.tangent.xyz - normal * dot(normal, input.tangent.xyz);
+	float length2 = dot(tangent, tangent);
+	if (length2 < 1e-12f) return normal;
+	tangent *= rsqrt(length2);
+	float3 bitangent = cross(normal, tangent) * (input.tangent.w < 0.0f ? -1.0f : 1.0f);
+
+	float3 tilted = normal_map.Sample(normal_sampler, texture_uv(normal_coords, input)).xyz * 2.0f - 1.0f;
+	// the texture goes up the image, where V goes down
+	float2 turned = float2(tilted.x, -tilted.y) * normal_scale;
+	// the columns of the transform, as unit vectors: U and V of the mesh,
+	// as seen on the texture; the scale is left out, so a tiled texture is
+	// as steep as one which is not
+	float2 u_column = normalize(float2(normal_coords.u_row.x, normal_coords.v_row.x));
+	float2 v_column = normalize(float2(normal_coords.u_row.y, normal_coords.v_row.y));
+	float2 along = float2(dot(u_column, turned), -dot(v_column, turned));
+
+	return normalize(along.x * tangent + along.y * bitangent + tilted.z * normal);
+}
+
 // The metallic/roughness material of glTF 2, lit by the sun and by the
 // ambient light coming evenly from every direction (see brdf.hlsli), with
 // the light it emits on its own.
 float4 main(fragment_input input) : SV_Target0 {
-	float3 normal = normalize(input.normal);
+	float3 normal = surface_normal(input);
 	float3 to_camera = normalize(camera_position - input.world_position);
 
 	float4 base = base_color * base_color_map.Sample(base_color_sampler, texture_uv(base_color_coords, input));

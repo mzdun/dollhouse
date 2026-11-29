@@ -63,6 +63,8 @@ namespace pyxel::sdl3::gpu {
 				range.occlusion_strength = material.occlusion_strength;
 				range.emissive = material.emissive * material.emissive_strength;
 				range.emissive_texture = usable(model, material.emissive_texture);
+				range.normal_texture = usable(model, material.normal_texture);
+				range.normal_scale = material.normal_scale;
 			}
 
 			auto const vertex_count = mesh.positions.size();
@@ -85,6 +87,7 @@ namespace pyxel::sdl3::gpu {
 				    .normal = index < mesh.normals.size() ? mesh.normals[index] : glm::vec3{},
 				    .uv0 = uv(0, index),
 				    .uv1 = uv(1, index),
+				    .tangent = index < mesh.tangents.size() ? mesh.tangents[index] : glm::vec4{},
 				});
 			}
 

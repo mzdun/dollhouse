@@ -161,6 +161,31 @@ namespace pyxel::sdl3::gpu::testing {
 			EXPECT_EQ(packed.meshes[1].occlusion_texture, std::nullopt);
 		}
 
+		TEST(packed_model, normal_texture_and_tangents) {
+			using gfx::loaded_model;
+			loaded_model model{};
+			model.images = {{.name = "bumps", .width = 1, .height = 1, .pixels = {128, 128, 255, 255}}};
+			model.materials = {
+			    {.name = "brick",
+			     .normal_texture = loaded_model::texture{.image = 0, .uv_set = 1},
+			     .normal_scale = 0.5f},
+			    // an image the model does not have
+			    {.name = "lost", .normal_texture = loaded_model::texture{.image = 3}},
+			};
+			model.meshes = {triangle(0), triangle(1)};
+			model.meshes[0].tangents = {{1, 0, 0, 1}, {0, 1, 0, -1}, {1, 0, 0, 1}};
+			auto const packed = pack(model);
+			ASSERT_EQ(packed.meshes.size(), 2u);
+			EXPECT_EQ(packed.meshes[0].normal_texture, (loaded_model::texture{.image = 0, .uv_set = 1}));
+			EXPECT_EQ(packed.meshes[0].normal_scale, 0.5f);
+			EXPECT_EQ(packed.meshes[1].normal_texture, std::nullopt);
+
+			ASSERT_EQ(packed.vertices.size(), 6u);
+			EXPECT_EQ(packed.vertices[1].tangent, (glm::vec4{0, 1, 0, -1}));
+			// a mesh with no tangents
+			EXPECT_EQ(packed.vertices[4].tangent, glm::vec4{0.0f});
+		}
+
 		TEST(packed_model, emissive_with_its_strength) {
 			using gfx::loaded_model;
 			loaded_model model{};

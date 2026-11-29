@@ -437,8 +437,9 @@ namespace pyxel::io::testing {
 		// material reads `image_uri` through a sampler, the second reads it
 		// from the second set, with no sampler, and has the image as its
 		// metallic-roughness map, from the second set, as its occlusion map,
-		// at half the strength, and as its emissive map, four times as strong
-		// as its factor. `transform` goes, as the
+		// at half the strength, as its emissive map, four times as strong as
+		// its factor, and, from the second set, as its normal map, twice as
+		// steep. `transform` goes, as the
 		// KHR_texture_transform of the first texture, into its extensions.
 		std::string textured_gltf(std::string_view image_uri, std::string_view transform = {}) {
 			auto const extensions = transform.empty()
@@ -468,6 +469,7 @@ namespace pyxel::io::testing {
 			                                             "metallicRoughnessTexture": {{"index": 1}}}},
 			                   "occlusionTexture": {{"index": 1, "texCoord": 1, "strength": 0.5}},
 			                   "emissiveTexture": {{"index": 1}}, "emissiveFactor": [1, 0.5, 0.25],
+			                   "normalTexture": {{"index": 1, "texCoord": 1, "scale": 2}},
 			                   "extensions": {{"KHR_materials_emissive_strength": {{"emissiveStrength": 4}}}}}}],
 			    "samplers": [{{"magFilter": 9728, "minFilter": 9985, "wrapS": 33071, "wrapT": 33648}}],
 			    "textures": [{{"source": 0, "sampler": 0}}, {{"source": 0}}],
@@ -511,6 +513,10 @@ namespace pyxel::io::testing {
 			EXPECT_EQ(model.materials[0].emissive_texture, std::nullopt);
 			EXPECT_EQ(model.materials[0].emissive, glm::vec3{0.0f});
 			EXPECT_EQ(model.materials[0].emissive_strength, 1.0f);
+			EXPECT_EQ(model.materials[1].normal_texture, (loaded_model::texture{.image = 0, .uv_set = 1}));
+			EXPECT_EQ(model.materials[1].normal_scale, 2.0f);
+			EXPECT_EQ(model.materials[0].normal_texture, std::nullopt);
+			EXPECT_EQ(model.materials[0].normal_scale, 1.0f);
 
 			// as the file has them: Assimp turns V upside down, and the
 			// importer turns it back
@@ -518,6 +524,52 @@ namespace pyxel::io::testing {
 			std::vector<glm::vec2> const uvs{{0, 0}, {1, 0.25f}, {0, 1}};
 			EXPECT_EQ(model.meshes[0].uvs[0], uvs);
 			EXPECT_EQ(model.meshes[0].uvs[1], uvs);
+
+			// no tangents in the file: the mesh with the normal map gets
+			// them from its set; V goes up the triangle, so the bitangent,
+			// up the image, goes down it, against cross(normal, tangent)
+			EXPECT_TRUE(model.meshes[0].tangents.empty());
+			auto const tangent = glm::normalize(glm::vec3{1, -0.25f, 0});
+			ASSERT_EQ(model.meshes[1].tangents.size(), 3u);
+			for (auto const& actual : model.meshes[1].tangents) {
+				EXPECT_NEAR(actual.x, tangent.x, 1e-6f);
+				EXPECT_NEAR(actual.y, tangent.y, 1e-6f);
+				EXPECT_NEAR(actual.z, tangent.z, 1e-6f);
+				EXPECT_EQ(actual.w, -1.0f);
+			}
+		}
+
+		// One triangle with the normals and the tangents in the file, all of
+		// them (0, 1, 0, -1), with `image_uri` as its normal map.
+		std::string tangents_gltf(std::string_view image_uri) {
+			std::array<float, 30> const vertices{
+			    0, 0, 0, 1,  0, 0, 0, 1,  0,            // POSITION
+			    0, 0, 1, 0,  0, 1, 0, 0,  1,            // NORMAL
+			    0, 1, 0, -1, 0, 1, 0, -1, 0, 1, 0, -1,  // TANGENT
+			};
+			std::array<float, 6> const uvs{0, 0, 1, 0, 0, 1};
+			std::string buffer{reinterpret_cast<char const*>(vertices.data()), sizeof(vertices)};
+			buffer.append(reinterpret_cast<char const*>(uvs.data()), sizeof(uvs));
+			return std::format(
+			    R"({{"asset": {{"version": "2.0"}}, "scene": 0, "scenes": [{{"nodes": [0]}}],
+			    "nodes": [{{"name": "tile", "mesh": 0}}],
+			    "meshes": [{{"primitives": [{{"attributes":
+			      {{"POSITION": 0, "NORMAL": 1, "TANGENT": 2, "TEXCOORD_0": 3}}, "material": 0}}]}}],
+			    "accessors": [
+			      {{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3",
+			        "min": [0, 0, 0], "max": [1, 1, 0]}},
+			      {{"bufferView": 1, "componentType": 5126, "count": 3, "type": "VEC3"}},
+			      {{"bufferView": 2, "componentType": 5126, "count": 3, "type": "VEC4"}},
+			      {{"bufferView": 3, "componentType": 5126, "count": 3, "type": "VEC2"}}],
+			    "bufferViews": [{{"buffer": 0, "byteLength": 36}},
+			                    {{"buffer": 0, "byteOffset": 36, "byteLength": 36}},
+			                    {{"buffer": 0, "byteOffset": 72, "byteLength": 48}},
+			                    {{"buffer": 0, "byteOffset": 120, "byteLength": 24}}],
+			    "buffers": [{{"byteLength": 144, "uri": "data:application/octet-stream;base64,{}"}}],
+			    "materials": [{{"normalTexture": {{"index": 0}}}}],
+			    "textures": [{{"source": 0}}],
+			    "images": [{{"uri": "{}"}}]}})",
+			    base64(buffer), image_uri);
 		}
 	}  // namespace
 
@@ -527,6 +579,19 @@ namespace pyxel::io::testing {
 		auto const path = temp_file("checker.gltf");
 		std::ofstream{path} << textured_gltf(as_str(image.filename().u8string()));
 		expect_checker_model(import_model(path).model);
+	}
+
+	TEST(import_model, tangents_as_the_file_has_them) {
+		auto const image = temp_file("checker.png");
+		std::ofstream{image, std::ios::binary} << checker_png();
+		auto const path = temp_file("tangents.gltf");
+		std::ofstream{path} << tangents_gltf(as_str(image.filename().u8string()));
+		auto const model = import_model(path).model;
+
+		ASSERT_GE(model.materials.size(), 1u);
+		EXPECT_EQ(model.materials[0].normal_texture, gfx::loaded_model::texture{.image = 0});
+		ASSERT_EQ(model.meshes.size(), 1u);
+		EXPECT_EQ(model.meshes[0].tangents, (std::vector<glm::vec4>(3, {0, 1, 0, -1})));
 	}
 
 	TEST(import_model, texture_transform_as_the_file_has_it) {

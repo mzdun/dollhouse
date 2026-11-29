@@ -89,7 +89,7 @@ Each stage ends with something that runs. Stage 3 (Plans) does not depend on the
 - [x] Metallic and roughness factors of plain-color materials, already read from the model, used by the shaders
 - [x] A tone map (Khronos PBR Neutral, with Reinhard and an ACES fit to compare) in place of the clipping, so the highlights fade into white instead of burning out
 - [ ] A floating-point color target, tone mapped in a pass of its own, so the semi-transparent meshes blend before the tone map, not after it
-- [ ] Textured materials: base color, normal, metallic-roughness, occlusion and emissive maps
+- [x] Textured materials: base color, normal, metallic-roughness, occlusion and emissive maps
 - [ ] Fallback sky box (the only one in Inspector)
 - [ ] Light from the sun, without shadows
 - [ ] Light sources from the model, without shadows

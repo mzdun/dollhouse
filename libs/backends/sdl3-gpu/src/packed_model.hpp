@@ -42,6 +42,10 @@ namespace pyxel::sdl3::gpu {
 		glm::vec3 emissive{0.0f};
 		// sRGB, multiplied by emissive
 		std::optional<gfx::loaded_model::texture> emissive_texture{};
+		// linear, as loaded_model::material has it, with its scale; the
+		// vertices of the mesh have the tangents it is read along
+		std::optional<gfx::loaded_model::texture> normal_texture{};
+		float normal_scale{1.0f};
 
 		// drawn after the opaque meshes, blended over them
 		bool transparent() const noexcept { return alpha == gfx::loaded_model::alpha_mode::blend; }
@@ -67,7 +71,8 @@ namespace pyxel::sdl3::gpu {
 
 	// Packs the meshes of the model. A vertex with no normal gets a zero one,
 	// a vertex with no texture coordinates in a set gets (0, 0) in it, a
-	// texture of an image the model does not have is left out,
+	// vertex with no tangent gets a zero one, which leaves the normal texture
+	// out, a texture of an image the model does not have is left out,
 	// a triangle pointing at a vertex the mesh does not have is left out,
 	// and so is an unfinished triangle at the end; a mesh with no material in
 	// the model is white, rough and not metallic. Throws std::length_error for a model too big for
