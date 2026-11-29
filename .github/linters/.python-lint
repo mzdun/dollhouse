@@ -26,7 +26,7 @@ disable=
 [FORMAT]
 # black wraps the code at 88, but never splits the string literals; the
 # same limit as linelength in CPPLINT.cfg
-max-line-length=120
+max-line-length=88
 
 [BASIC]
 # PascalCase, or snake_case for classes deriving from the shapes API
