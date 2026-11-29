@@ -42,6 +42,7 @@ namespace pyxel::sdl3 {
 
 	platform::platform() : session_{init()} {
 		if (!session_) throw_error("SDL_Init");
+		right_alt_is_alt_gr_ = layout_has_alt_gr();
 	}
 
 	platform::~platform() { set_live_redraw({}); }
@@ -73,14 +74,23 @@ namespace pyxel::sdl3 {
 				case SDL_EVENT_TEXT_INPUT:
 					events.emplace_back(app::text_entered{.text = event.text.text});
 					break;
+				case SDL_EVENT_KEYMAP_CHANGED:
+					right_alt_is_alt_gr_ = layout_has_alt_gr();
+					++keymaps_;
+					break;
 				default:
-					if (auto translated = to_input_event(event)) events.push_back(std::move(*translated));
+					if (auto translated = to_input_event(event, right_alt_is_alt_gr_))
+						events.push_back(std::move(*translated));
 					break;
 			}
 		}
 	}
 
 	void platform::idle() { SDL_Delay(10); }
+
+	void platform::describe(std::vector<app::info_line>& lines) const {
+		lines.push_back({.source = "SDL3", .label = "AltGr", .value = right_alt_is_alt_gr_ ? "right Alt" : "none"});
+	}
 
 	std::string platform::clipboard() const {
 		std::string result{};

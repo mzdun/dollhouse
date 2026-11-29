@@ -58,6 +58,19 @@ namespace pyxel::sdl3::testing {
 		EXPECT_EQ(to_modifiers(SDL_KMOD_LGUI), input::modifier::super);
 	}
 
+	TEST(translate, alt_gr) {
+		using input::modifier;
+		// Linux: the level 3 shift
+		EXPECT_EQ(to_modifiers(SDL_KMOD_MODE), modifier::alt_gr);
+		// Windows: the right Alt, on a layout with AltGr...
+		EXPECT_EQ(to_modifiers(SDL_KMOD_RALT, true), modifier::alt_gr);
+		EXPECT_EQ(to_modifiers(static_cast<SDL_Keymod>(SDL_KMOD_LALT | SDL_KMOD_RALT), true),
+		          modifier::alt | modifier::alt_gr);
+		EXPECT_EQ(to_modifiers(SDL_KMOD_LALT, true), modifier::alt);
+		// ...and the plain Alt on the others
+		EXPECT_EQ(to_modifiers(SDL_KMOD_RALT, false), modifier::alt);
+	}
+
 	TEST(translate, sticks_have_y_up) {
 		EXPECT_FLOAT_EQ(to_axis_value(input::gamepad_axis::left_x, SDL_JOYSTICK_AXIS_MAX), 1.0f);
 		EXPECT_FLOAT_EQ(to_axis_value(input::gamepad_axis::left_x, SDL_JOYSTICK_AXIS_MIN), -1.0f);

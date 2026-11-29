@@ -15,7 +15,13 @@ namespace pyxel::sdl3 {
 	// key in `place` for a character the US layout does not have, and for
 	// the keys typing no character
 	input::key to_label(SDL_Keycode code, input::key place) noexcept;
-	input::modifier to_modifiers(SDL_Keymod mods) noexcept;
+	// SDL_KMOD_MODE is the AltGr of Linux; Windows sends AltGr as the right
+	// Alt, which is AltGr only on some layouts (see layout_has_alt_gr())
+	input::modifier to_modifiers(SDL_Keymod mods, bool right_alt_is_alt_gr = false) noexcept;
+	// The keyboard layout types characters with AltGr: some key gives a
+	// character with SDL_KMOD_MODE. SDL fills that level of its keymap
+	// from the layout of the OS; it needs the video subsystem.
+	bool layout_has_alt_gr() noexcept;
 	std::optional<input::mouse_button> to_mouse_button(Uint8 button) noexcept;
 	std::optional<input::gamepad_button> to_gamepad_button(Uint8 button) noexcept;
 	std::optional<input::gamepad_axis> to_gamepad_axis(Uint8 axis) noexcept;
@@ -24,5 +30,5 @@ namespace pyxel::sdl3 {
 
 	// the input events of SDL as the engine's, or empty, if the event is
 	// something else or names a code the engine does not know
-	std::optional<app::event> to_input_event(SDL_Event const& event) noexcept;
+	std::optional<app::event> to_input_event(SDL_Event const& event, bool right_alt_is_alt_gr = false) noexcept;
 }  // namespace pyxel::sdl3
