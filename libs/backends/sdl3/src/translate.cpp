@@ -177,13 +177,30 @@ namespace pyxel::sdl3 {
 		}
 	}
 
-	input::modifier to_modifiers(SDL_Keymod mods) noexcept {
+	input::modifier to_modifiers(SDL_Keymod mods, bool right_alt_is_alt_gr) noexcept {
+		auto const alt = right_alt_is_alt_gr ? SDL_KMOD_LALT : SDL_KMOD_ALT;
+		auto const alt_gr = right_alt_is_alt_gr ? (SDL_KMOD_MODE | SDL_KMOD_RALT) : SDL_KMOD_MODE;
+
 		auto result = input::modifier::none;
 		if (mods & SDL_KMOD_SHIFT) result = result | input::modifier::shift;
 		if (mods & SDL_KMOD_CTRL) result = result | input::modifier::ctrl;
-		if (mods & SDL_KMOD_ALT) result = result | input::modifier::alt;
+		if (mods & alt) result = result | input::modifier::alt;
 		if (mods & SDL_KMOD_GUI) result = result | input::modifier::super;
+		if (mods & alt_gr) result = result | input::modifier::alt_gr;
 		return result;
+	}
+
+	bool layout_has_alt_gr() noexcept {
+		// the keys typing characters: the letters, the digits and the
+		// punctuation, up to the slash, and the key of the ISO keyboards
+		auto const types_with_alt_gr = [](SDL_Scancode code) {
+			auto const key = SDL_GetKeyFromScancode(code, SDL_KMOD_MODE, false);
+			return key != SDLK_UNKNOWN && !(key & SDLK_SCANCODE_MASK);
+		};
+		for (int code = SDL_SCANCODE_A; code <= SDL_SCANCODE_SLASH; ++code) {
+			if (types_with_alt_gr(static_cast<SDL_Scancode>(code))) return true;
+		}
+		return types_with_alt_gr(SDL_SCANCODE_NONUSBACKSLASH);
 	}
 
 	std::optional<input::mouse_button> to_mouse_button(Uint8 button) noexcept {
@@ -269,7 +286,8 @@ namespace pyxel::sdl3 {
 		return scaled;
 	}
 
-	std::optional<app::event> to_input_event(SDL_Event const& event) noexcept {
+	std::optional<app::event> to_input_event(SDL_Event const& event, bool right_alt_is_alt_gr) noexcept {
+		auto const modifiers = [&] { return to_modifiers(event.key.mod, right_alt_is_alt_gr); };
 		switch (event.type) {
 			case SDL_EVENT_WINDOW_FOCUS_LOST:
 				return app::window_focus_lost{.window = event.window.windowID};
@@ -280,7 +298,7 @@ namespace pyxel::sdl3 {
 			case SDL_EVENT_KEY_DOWN:
 				if (auto const key = to_key(event.key.scancode)) {
 					return app::key_pressed{.key = *key,
-					                        .modifiers = to_modifiers(event.key.mod),
+					                        .modifiers = modifiers(),
 					                        .repeat = event.key.repeat,
 					                        .label = to_label(event.key.key, *key)};
 				}
@@ -288,7 +306,7 @@ namespace pyxel::sdl3 {
 			case SDL_EVENT_KEY_UP:
 				if (auto const key = to_key(event.key.scancode)) {
 					return app::key_released{
-					    .key = *key, .modifiers = to_modifiers(event.key.mod), .label = to_label(event.key.key, *key)};
+					    .key = *key, .modifiers = modifiers(), .label = to_label(event.key.key, *key)};
 				}
 				return std::nullopt;
 			case SDL_EVENT_MOUSE_BUTTON_DOWN:

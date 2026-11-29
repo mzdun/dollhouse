@@ -82,6 +82,10 @@ namespace pyxel::input {
 		alt = 4,
 		// Windows, Command, Meta
 		super = 8,
+		// The right Alt on the layouts typing more characters with it (the
+		// "level 3 shift"), e.g. the Polish ą or the German @; it is not
+		// alt, so a chord with alt does not go off while the user types.
+		alt_gr = 16,
 	};
 
 	constexpr modifier operator|(modifier lhs, modifier rhs) noexcept {

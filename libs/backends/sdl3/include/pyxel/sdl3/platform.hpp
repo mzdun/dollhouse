@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
@@ -36,12 +37,19 @@ namespace pyxel::sdl3 {
 
 		std::string clipboard() const override;
 		void set_clipboard(std::string_view text) override;
+		// how the right Alt is taken, as "[SDL3] AltGr: ..."
+		void describe(std::vector<app::info_line>& lines) const override;
+		std::uint64_t revision() const noexcept override { return keymaps_; }
 
 	private:
 		static bool SDLCALL watch_events(void* self, SDL_Event* event);
 
 		sdl_session session_;
 		std::map<SDL_JoystickID, gamepad_ptr> gamepads_{};
+		// the layout of the keyboard types with AltGr, which Windows sends
+		// as the right Alt; checked again each time the layout changes
+		bool right_alt_is_alt_gr_{};
+		std::uint64_t keymaps_{};
 		std::function<void()> redraw_{};
 	};
 }  // namespace pyxel::sdl3
