@@ -50,7 +50,7 @@ Each stage ends with something that runs. Stage 3 (Plans) does not depend on the
 - [x] A CLI tool for quick checks of models: read a `.glb` or `.gltf` file and print its bounding box and active objects, with their states, actions, slots, variables and transitions
 - [x] Sample models: a door, a light switch, a lamp
 - [ ] **Soon:** visibility, the reserved `visible` group channel (as in `KHR_node_visibility`) and the predefined `visible` slot of geometry-based objects, to show and hide groups by state
-- [ ] Emissive groups that follow their light (`glows`): a light source names the groups whose emissive fades with it, by its current `enabled` and `intensity`; a group listed by several lights takes the largest factor
+- [x] Emissive groups that follow their light (`glows`): a light source names the groups whose emissive fades with it, by its current `enabled` and `intensity`; a group listed by several lights takes the largest factor
 
 ## Stage 1: Inspector as a viewer
 
@@ -60,29 +60,27 @@ Each stage ends with something that runs. Stage 3 (Plans) does not depend on the
   - [x] Mouse and keyboard
   - [x] Keep the window state between runs
 - [x] Dependencies: `sdl`, `stb_image` and `imgui` (docking branch) in `conanfile.txt` (see [Dependencies](ui-framework-analysis.md#dependencies))
-- [ ] SDL3 backend in `libs/backends/sdl3`, replacing `libs/backends/glfw`
+- [x] SDL3 backend in `libs/backends/sdl3`, replacing `libs/backends/glfw`
   - [x] Window and the main loop
   - [x] Mouse, keyboard and text events fed to the input binding engine
   - [x] Window position, size and state, for keeping them between runs
-  - [ ] Verify the application framework against it: an empty Inspector window that opens, takes input, closes and reopens where it was left
-- [ ] SDL3 GPU backend in `libs/backends/sdl3-gpu`
+  - [x] Verify the application framework against it: an empty Inspector window that opens, takes input, closes and reopens where it was left
+- [x] SDL3 GPU backend in `libs/backends/sdl3-gpu`
   - [x] Device, Vulkan first, with the platform's native driver as the fallback; the chosen driver goes to the log
   - [x] Shader pipeline: HLSL sources compiled by DXC into SPIR-V and DXIL at build time, built into the library
     - [x] Decide the source language: HLSL
     - [x] Decide when the shaders are compiled: at build time
     - [x] Get DXC: a pinned release, downloaded while configuring (no recipe on Conan Center)
-    - [ ] MSL for Metal, once macOS is built (SDL_shadercross from the SPIR-V)
-  - [ ] UI pass drawing the ImGui draw data through `imgui_impl_sdlgpu3`
-- [ ] UI in `libs/pyxel-ui` (Dear ImGui, independent of SDL)
+  - [x] UI pass drawing the ImGui draw data through `imgui_impl_sdlgpu3`
+- [x] UI in `libs/pyxel-ui` (Dear ImGui, independent of SDL)
   - [x] ImGui context fed from engine events, with the UI font of the OS (Windows for now; ProggyForever elsewhere)
   - [x] Docking, with the Inspector layout kept with the window state
-  - [ ] Log view (warnings, errors)
   - [x] Controls for the sun
 - [ ] Model loader/reloader, with a file watcher (the model and the files it depends on, such as the `.bin` of a `.gltf`)
   - [x] List of the files to watch, from an `Assimp::IOSystem` wrapper used by the import: the files opened, the ones looked for but missing, and the external textures of the materials (Assimp does not open those)
   - [x] The stats of each file, taken when it is opened, before it is read
   - [x] Polling watcher in `libs/pyxel-engine`, waking the Inspector loader once a change settles
-  - [ ] Native backends (inotify, `ReadDirectoryChangesW`, FSEvents)
+  - [ ] Native backends (inotify, `ReadDirectoryChangesW`)
 - [x] Simplest shaders, with diffusion materials
 - [x] Back-face culling and depth test
 - [x] Orbit camera around the model
@@ -91,7 +89,7 @@ Each stage ends with something that runs. Stage 3 (Plans) does not depend on the
 - [ ] A floating-point color target, tone mapped in a pass of its own, so the semi-transparent meshes blend before the tone map, not after it
 - [x] Textured materials: base color, normal, metallic-roughness, occlusion and emissive maps
 - [ ] Fallback sky box (the only one in Inspector)
-- [ ] Light from the sun, without shadows
+- [x] Light from the sun, without shadows
 - [ ] Light sources from the model, without shadows
 - [ ] Advanced glTF import
   - [ ] `KHR_materials_transmission`
@@ -104,6 +102,7 @@ Each stage ends with something that runs. Stage 3 (Plans) does not depend on the
 Needs stage 0.
 
 - [x] Load active objects, states, actions, slots and variables from the glb
+- [ ] Log view (warnings, errors)
 - [ ] Model checks (active objects, slots, slot types), reported in the log view
 - [ ] Runtime for states, actions and slots
 - [ ] UI
@@ -235,3 +234,6 @@ Driven by measurements, not done up front.
 - [ ] Range-checked unit conversions: `value_cast`, `round` and the converting constructor of `pyxel::math::value` have undefined behavior for NaN, infinity and out-of-range values when converting to integral storage (see the comment on [`detail::convert`](../libs/pyxel-models/include/pyxel/math/value.hpp#L65)); decide between throwing, clamping or a checked variant
 - [ ] Wires within one model, still in version 1.0 of the interactions: a bedside lamp with a switch on it wires the `enabled` output of its switch to the bulb inside it in the model itself, not in the floor plan
 - [ ] Several switches for one light, still in version 1.0 of the interactions: find a way to model two-way (staircase) and intermediate (cross) switches, where flipping any of them toggles the light
+- [ ] MacOS implementation
+  - [ ] Shader pipeline: MSL for Metal, once macOS is built (SDL_shadercross from the SPIR-V)
+  - [ ] Native file watcher backends base on FSEvents
