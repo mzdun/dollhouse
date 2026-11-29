@@ -7,12 +7,17 @@ set(SRCS
     include/pyxel/sdl3/window.hpp
 
     src/platform.cpp
-    src/system_font.cpp
     src/system_font.hpp
     src/translate.cpp
     src/translate.hpp
     src/window.cpp
 )
+
+if (WIN32)
+    list(APPEND SRCS src/system_font_win32.cpp)
+else()
+    list(APPEND SRCS src/system_font_none.cpp)
+endif()
 
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${SRCS})
 
