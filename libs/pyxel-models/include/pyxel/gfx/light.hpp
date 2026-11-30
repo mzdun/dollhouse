@@ -86,11 +86,20 @@ namespace pyxel::gfx {
 		// infinite at d = 0
 		float falloff_at(length distance) const noexcept;
 
-		// illuminance at `point`, given in the local space of the light, in
+		// Illuminance at `point`, given in the local space of the light, in
 		// lux, on a surface facing the light: the intensity, with the
-		// falloff and the spot cone or the area spread, as applicable for
-		// the type; the area is treated as a point, emitting only to its
-		// front
+		// falloff and the spot cone, as applicable for the type.
+		//
+		// An area light glows evenly over its surface, to its front only,
+		// with the intensity straight ahead: the luminance of the surface
+		// is the intensity over its area, and the light reaching the point
+		// is the integral over the solid angle the surface covers, on a
+		// surface facing the nearest point of the light. The spread and the
+		// range are measured from that nearest point, too, so the end of a
+		// long strip still shines straight ahead. Far away, this is the
+		// intensity over the distance squared, as for a point light, times
+		// the cosine of the angle off the direction. A light with no area
+		// is a point.
 		float illuminance_at(offset const& point) const noexcept;
 
 		bool operator==(light const&) const = default;

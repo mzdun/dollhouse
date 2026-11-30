@@ -186,8 +186,10 @@ class TestLightArea:
     def test_spread_limits_illuminance(self):
         lamp = shapes.light(type=shapes.light_type.area, intensity=8)
         off_axis = shapes.offset(x=cm(200), z=cm(-200))
-        # 45 degrees off the axis, at 2 * sqrt(2) m
-        assert lamp.illuminance_at(off_axis) == pytest.approx(1)
+        # 45 degrees off the axis, at 2 * sqrt(2) m: 1 m by 1 m is nearly a
+        # point there, glowing evenly, so the cosine of the angle is left
+        cosine = 1 / math.sqrt(2)
+        assert lamp.illuminance_at(off_axis) == pytest.approx(cosine, abs=0.05)
         # behind the surface
         assert lamp.illuminance_at(shapes.at_z(cm(200))) == 0
         lamp.area.spread = deg(60)
