@@ -71,6 +71,11 @@ namespace pyxel::sdl3::gpu {
 		bool can_turn_vsync_off() const noexcept override { return no_vsync_mode_ != SDL_GPU_PRESENTMODE_VSYNC; }
 		void set_vsync(bool on) override { wanted_mode_ = on ? SDL_GPU_PRESENTMODE_VSYNC : no_vsync_mode_; }
 
+		// SDL_SetGPUAllowedFramesInFlight(), which waits for the GPU to be
+		// idle, before the next frame
+		unsigned frames_in_flight() const noexcept override { return wanted_frames_; }
+		void set_frames_in_flight(unsigned count) override;
+
 		// drawn in the order added; the renderer does not own the pass, and
 		// no frame may be rendered after the pass is gone
 		void add_pass(pass& next) { passes_.push_back(&next); }
@@ -116,8 +121,13 @@ namespace pyxel::sdl3::gpu {
 		void make_targets(bool scene, bool display);
 		// hands wanted_mode_ over to the swapchain, if it has another one
 		void apply_present_mode();
+		// hands wanted_frames_ over to the device, if it has another count
+		void apply_frames_in_flight();
 
 		window_claim claim_;
+		// SDL's default
+		unsigned frames_in_flight_{2};
+		unsigned wanted_frames_{2};
 		SDL_GPUPresentMode present_mode_{SDL_GPU_PRESENTMODE_VSYNC};
 		SDL_GPUPresentMode wanted_mode_{SDL_GPU_PRESENTMODE_VSYNC};
 		// VSYNC, when the window has neither MAILBOX nor IMMEDIATE

@@ -6,10 +6,12 @@
 #include <imgui.h>
 #include <imgui_internal.h>
 #include <array>
+#include <charconv>
 #include <cmath>
 #include <format>
 #include <memory>
 #include <numbers>
+#include <optional>
 #include <pyxel/base/str.hpp>
 #include <pyxel/dialogs.hpp>
 #include <pyxel/scene.hpp>
@@ -19,6 +21,8 @@
 #include <pyxel/version.hpp>
 #include <sky_data.hpp>
 #include <string>
+#include <string_view>
+#include <system_error>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -50,6 +54,11 @@ namespace inspector {
 		// before the first frame, so the swapchain starts with it
 		renderer_->set_vsync(vsync_);
 		scene_->set_antialiasing(antialiasing_);
+		// as the scene pass and the renderer clamp them, for the settings
+		scene_->set_anisotropy(anisotropy_);
+		anisotropy_ = scene_->anisotropy();
+		renderer_->set_frames_in_flight(frames_in_flight_);
+		frames_in_flight_ = renderer_->frames_in_flight();
 		// the studio of data/licenses/monochrome_studio_02.txt
 		scene_->set_sky(pyxel::read_sky_map(sky_data::monochrome_studio_02));
 		return stack;
@@ -74,6 +83,24 @@ namespace inspector {
 	void application::set_antialiasing(pyxel::antialiasing mode) {
 		antialiasing_ = mode;
 		if (scene_) scene_->set_antialiasing(mode);
+		settings_changed();
+	}
+
+	void application::set_anisotropy(unsigned max) {
+		anisotropy_ = max;
+		if (scene_) {
+			scene_->set_anisotropy(max);
+			anisotropy_ = scene_->anisotropy();
+		}
+		settings_changed();
+	}
+
+	void application::set_frames_in_flight(unsigned count) {
+		frames_in_flight_ = count;
+		if (renderer_) {
+			renderer_->set_frames_in_flight(count);
+			frames_in_flight_ = renderer_->frames_in_flight();
+		}
 		settings_changed();
 	}
 
@@ -468,6 +495,16 @@ namespace inspector {
 
 		// by the values of pyxel::antialiasing
 		constexpr std::array antialiasing_names{"off"sv, "fxaa"sv, "taa"sv};
+
+		// `fallback`, unless `text` is a whole number
+		unsigned number_or(std::optional<std::string_view> text, unsigned fallback) noexcept {
+			if (!text) return fallback;
+			unsigned result{};
+			auto const* const last = text->data() + text->size();
+			auto const [end, error] = std::from_chars(text->data(), last, result);
+			if (error != std::errc{} || end != last) return fallback;
+			return result;
+		}
 	}  // namespace
 
 	void application::load_settings(pyxel::app::settings const& file) {
@@ -481,6 +518,9 @@ namespace inspector {
 			for (size_t index = 0; index < antialiasing_names.size(); ++index) {
 				if (mode == antialiasing_names[index]) antialiasing_ = static_cast<pyxel::antialiasing>(index);
 			}
+			// clamped by the scene pass and the renderer
+			anisotropy_ = number_or(options->get("anisotropy"), 1);
+			frames_in_flight_ = number_or(options->get("frames-in-flight"), 2);
 		}
 
 		auto const* models = file.find(models_section);
@@ -529,6 +569,8 @@ namespace inspector {
 		options.set("vsync", vsync_ ? "true"s : "false"s);
 		if (auto const index = static_cast<size_t>(antialiasing_); index < antialiasing_names.size())
 			options.set("antialiasing", std::string{antialiasing_names[index]});
+		options.set("anisotropy", std::to_string(anisotropy_));
+		options.set("frames-in-flight", std::to_string(frames_in_flight_));
 
 		auto& models = file.section(models_section);
 

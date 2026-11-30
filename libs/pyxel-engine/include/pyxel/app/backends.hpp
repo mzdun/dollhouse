@@ -88,6 +88,16 @@ namespace pyxel::app {
 		// from the next frame on; without can_turn_vsync_off(), the VSync
 		// stays on
 		virtual void set_vsync(bool on) { static_cast<void>(on); }
+
+		// How many frames may wait for the GPU, before the next one waits
+		// for the first of them: more for a steadier framerate, fewer for
+		// less latency. 2 at the start.
+		static constexpr unsigned min_frames_in_flight = 1;
+		static constexpr unsigned max_frames_in_flight = 3;
+		virtual unsigned frames_in_flight() const noexcept { return 2; }
+		// from the next frame on, clamped to [min_frames_in_flight,
+		// max_frames_in_flight]; a backend which cannot change it keeps 2
+		virtual void set_frames_in_flight(unsigned count) { static_cast<void>(count); }
 	};
 
 	// the UI layer as seen by the loop; pyxel-ui implements it with Dear
