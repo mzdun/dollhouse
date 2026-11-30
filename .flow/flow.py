@@ -111,7 +111,7 @@ class ExecPackage(Package):
         result = Version.proc_parse(proc)
         if result is None and print_output:
             if proc.stdout:
-                print(proc.stdout)
+                print(proc.stdout, file=sys.stderr)
             if proc.stderr:
                 print(proc.stderr, file=sys.stderr)
         return result
@@ -241,11 +241,13 @@ def activate_virtual_env():
 
 
 def bootstrap_proj_flow(requirements: list[Package], with_venv: bool):
-    global PACKAGE_VERSION
-
     if sys.prefix != sys.base_prefix:
-        # already running from a venv (e.g. .venv/bin on PATH)
+        # already running from a venv (e.g. .venv/bin on PATH, or CMake
+        # calling .venv/bin/python directly); find its proj-flow first,
+        # not one from pyenv or pipx later on PATH
         export_venv(sys.prefix)
+        bindir = Path(sys.executable).parent
+        os.environ["PATH"] = f"{bindir}{os.pathsep}{os.environ['PATH']}"
     else:
         # e.g. a pyenv shim; activate_virtual_env() repoints it, if needed
         export_python_root(sys.prefix)
@@ -270,20 +272,33 @@ def bootstrap_proj_flow(requirements: list[Package], with_venv: bool):
         versions.append(f"{pkg.name}>={pkg.version},<{pkg.version.major + 1}")
 
         if runtime is None:
-            print(f"Found no version of {pkg.name} package, installing from pypi.")
+            print(
+                f"Found no version of {pkg.name} package, installing from pypi.",
+                file=sys.stderr,
+            )
         elif runtime.major > pkg.version.major:
             print(
                 f"Found {pkg.name}=={runtime}, need >={pkg.version} and "
-                f"<{pkg.version.major + 1}, installing from pypi."
+                f"<{pkg.version.major + 1}, installing from pypi.",
+                file=sys.stderr,
             )
         else:
             print(
                 f"Found {pkg.name}=={runtime}, need >={pkg.version}, "
-                "installing from pypi."
+                "installing from pypi.",
+                file=sys.stderr,
             )
 
     if versions:
-        if pip("install", "-U", *versions).returncode != 0:
+        # pip reports to stdout, which belongs to the proj-flow command
+        # (e.g. `system --format os`, captured by CMake)
+        install = subprocess.run(
+            [PYTHON_EXECUTABLE, "-m", "pip", "install", "-U", *versions],
+            shell=False,
+            stdout=sys.stderr,
+            check=False,
+        )
+        if install.returncode != 0:
             print(
                 f"Cannot install {' '.join(versions)} with current pip. Exiting.\n",
                 file=sys.stderr,
