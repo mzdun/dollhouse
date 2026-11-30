@@ -121,10 +121,11 @@ namespace pyxel::sdl3::gpu::scene {
 	inline constexpr unsigned material_slot = 0;  // fragment
 	inline constexpr unsigned light_slot = 1;     // fragment
 	inline constexpr unsigned lights_slot = 2;    // fragment
-	inline constexpr unsigned fragment_uniforms = 3;
+	inline constexpr unsigned sky_slot = 3;       // fragment
+	inline constexpr unsigned fragment_uniforms = 4;
 
 	// the samplers of the fragment shader, in the order of their slots: the
-	// ones of the material, then the tables of the area lights
+	// ones of the material, then the tables of the area lights and the sky
 	enum class sampler_slot : unsigned {
 		base_color,
 		metallic_roughness,
@@ -132,10 +133,36 @@ namespace pyxel::sdl3::gpu::scene {
 		emissive,
 		normal,
 		ltc_matrix,
-		ltc_scale
+		ltc_scale,
+		sky
 	};
 	inline constexpr unsigned material_samplers = 5;
-	inline constexpr unsigned fragment_samplers = 7;
+	inline constexpr unsigned fragment_samplers = 8;
+
+	// fragment slot 3, once a frame
+	struct sky_uniforms {
+		// pyxel::sky_map::irradiance, in RGB, with a 0
+		glm::vec4 irradiance[9]{};
+		// the last mip level of the sky
+		float max_level{};
+		// the cosine and the sine of lighting::sky_yaw
+		float yaw_cos{1.0f};
+		float yaw_sin{};
+		float pad{};
+	};
+
+	// fragment slot 0 of src/shaders/sky.frag.hlsl, once a frame
+	struct background_uniforms {
+		// the inverse of the camera's projection times its view
+		glm::mat4 world_from_clip{1.0f};
+		// where the camera is, in the world
+		glm::vec3 eye{};
+		// the cosine and the sine of lighting::sky_yaw
+		float yaw_cos{1.0f};
+		// the radiance shown for a sky of 1, times the exposure
+		glm::vec3 scale{};
+		float yaw_sin{};
+	};
 
 	static_assert(sizeof(glm::vec3) == 12 && sizeof(glm::vec4) == 16 && sizeof(glm::mat4) == 64);
 
@@ -183,6 +210,17 @@ namespace pyxel::sdl3::gpu::scene {
 	static_assert(offsetof(area_light, ellipse) == 44);
 	static_assert(offsetof(area_light, direction) == 48);
 	static_assert(offsetof(area_light, radiance) == 64);
+
+	static_assert(sizeof(sky_uniforms) == 160);
+	static_assert(offsetof(sky_uniforms, max_level) == 144);
+	static_assert(offsetof(sky_uniforms, yaw_cos) == 148);
+	static_assert(offsetof(sky_uniforms, yaw_sin) == 152);
+
+	static_assert(sizeof(background_uniforms) == 96);
+	static_assert(offsetof(background_uniforms, eye) == 64);
+	static_assert(offsetof(background_uniforms, yaw_cos) == 76);
+	static_assert(offsetof(background_uniforms, scale) == 80);
+	static_assert(offsetof(background_uniforms, yaw_sin) == 92);
 
 	static_assert(sizeof(lights_uniforms) == 16 + 64 * max_lights + 80 * max_area_lights);
 	static_assert(offsetof(lights_uniforms, area_count) == 4);

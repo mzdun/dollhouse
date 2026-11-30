@@ -4,11 +4,13 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <pyxel/gfx/loaded_model.hpp>
 #include <pyxel/math/glm.hpp>
 #include <pyxel/scene.hpp>
 #include <pyxel/sdl3/gpu/renderer.hpp>
 #include <pyxel/sdl3/gpu/tone_map_pass.hpp>
+#include <pyxel/sky.hpp>
 #include <vector>
 
 namespace pyxel::sdl3::gpu {
@@ -53,6 +55,13 @@ namespace pyxel::sdl3::gpu {
 		// the area lights of the model, in the world; the first 8 of them
 		// shine, the rest are left out
 		void set_area_lights(std::vector<area_light> const& lights);
+		// The sky around the scene, which lights it in place of the even
+		// ambient light, scaled by the ambient illuminance, and is shown
+		// behind it, from its sharpest level, as bright as
+		// lighting::background_stops asks. Its texels are copied, and uploaded
+		// before the next frame. With none, the ambient light is even again,
+		// and the clear color of the renderer is behind the scene.
+		void set_sky(std::optional<sky_map> const& sky);
 
 		void prepare(SDL_GPUCommandBuffer* commands) override;
 		void record(SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* target) override;

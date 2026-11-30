@@ -4,6 +4,7 @@
 #include "area_light.hlsli"
 #include "brdf.hlsli"
 #include "scene.hlsli"
+#include "sky.hlsli"
 
 // where the texture is read on this fragment
 float2 texture_uv(texture_coords coords, fragment_input input) {
@@ -74,7 +75,7 @@ float3 model_lights(surface material, float3 normal, float3 to_camera, float3 po
 
 // The metallic/roughness material of glTF 2, lit by the sun, by the lights
 // of the model (for the area lights, see area_light.hlsli) and by the
-// ambient light coming evenly from every direction (see brdf.hlsli), with
+// light of the sky around, or an even one with no sky (see sky.hlsli), with
 // the light it emits on its own.
 float4 main(fragment_input input) : SV_Target0 {
 	float3 normal = surface_normal(input);
@@ -101,7 +102,7 @@ float4 main(fragment_input input) : SV_Target0 {
 	float3 luminance = directional_light(material, normal, towards_sun, to_camera, sun_illuminance) +
 	                   model_lights(material, normal, to_camera, input.world_position) +
 	                   area_lights_luminance(material, normal, to_camera, input.world_position) +
-	                   occlusion * ambient_light(material, surface_roughness, normal, to_camera, ambient_illuminance) +
+	                   occlusion * sky_light(material, surface_roughness, normal, to_camera, ambient_illuminance / PI) +
 	                   emitted * emissive_luminance;
 
 	// The luminance goes to the scene target in linear light, tone mapped

@@ -89,18 +89,4 @@ float3 ambient_specular_share(float3 f0, float roughness, float n_dot_v) {
 	return f0 * ab.x + ab.y;
 }
 
-// The luminance of a surface lit evenly from every direction, with the
-// illuminance on any of its sides. Until there is a sky box, this stands in
-// for the light reflected from around: without it, a metal is black outside
-// of the highlight of the sun. The surrounding is as bright as the ambient
-// light everywhere, so it reflects in the specular part with the share
-// above, and in the diffuse part with what is left of the light.
-float3 ambient_light(surface s, float roughness, float3 n, float3 v, float3 illuminance) {
-	float n_dot_v = max(dot(n, v), 1e-4f);
-	float3 specular = ambient_specular_share(s.f0, roughness, n_dot_v);
-	float3 diffuse = (1.0f - specular) * s.diffuse_color;
-	// a uniform surrounding has the luminance of illuminance / π
-	return (diffuse + specular) * illuminance / PI;
-}
-
 #endif  // BRDF_HLSLI

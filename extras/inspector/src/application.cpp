@@ -7,12 +7,15 @@
 #include <cmath>
 #include <format>
 #include <memory>
+#include <numbers>
 #include <pyxel/base/str.hpp>
 #include <pyxel/dialogs.hpp>
 #include <pyxel/scene.hpp>
 #include <pyxel/sdl3/gpu/imgui_stack.hpp>
 #include <pyxel/sdl3/gpu/scene_pass.hpp>
+#include <pyxel/sky.hpp>
 #include <pyxel/version.hpp>
+#include <sky_data.hpp>
 #include <string>
 #include <utility>
 #include <variant>
@@ -41,6 +44,8 @@ namespace inspector {
 	                                                             pyxel::app::driver_hints const& hints) {
 		auto stack = std::make_unique<pyxel::sdl3::gpu::imgui_stack>(options, hints);
 		scene_ = &stack->scene();
+		// the studio of data/licenses/monochrome_studio_02.txt
+		scene_->set_sky(pyxel::read_sky_map(sky_data::monochrome_studio_02));
 		return stack;
 	}
 
@@ -163,6 +168,18 @@ namespace inspector {
 		settings_changed();
 	}
 
+	void application::set_studio_yaw(int degrees) {
+		studio_yaw_ = degrees;
+		relight();
+		settings_changed();
+	}
+
+	void application::set_background(float stops) {
+		background_stops_ = stops;
+		relight();
+		settings_changed();
+	}
+
 	void application::set_tone_map(pyxel::tone_map tone) {
 		tone_map_ = tone;
 		relight();
@@ -173,6 +190,8 @@ namespace inspector {
 		if (!scene_) return;
 		auto light = pyxel::lighting_of(sun_, std::exp2(exposure_stops_));
 		light.tone = tone_map_;
+		light.background_stops = background_stops_;
+		light.sky_yaw = static_cast<float>(studio_yaw_) * std::numbers::pi_v<float> / 180.0f;
 		scene_->set_lighting(light);
 	}
 
@@ -341,7 +360,9 @@ namespace inspector {
 
 		kept_ = kept_model::read(*entry);
 		if (kept_->sun_yaw && kept_->sun_pitch) sun_angles_ = {.yaw = *kept_->sun_yaw, .pitch = *kept_->sun_pitch};
+		if (kept_->studio_yaw) studio_yaw_ = *kept_->studio_yaw;
 		if (kept_->exposure) exposure_stops_ = *kept_->exposure;
+		if (kept_->background) background_stops_ = *kept_->background;
 		if (kept_->tone) tone_map_ = *kept_->tone;
 	}
 
@@ -354,7 +375,9 @@ namespace inspector {
 		                          .pitch = orbit_.pitch()},
 		    .sun_yaw = sun_angles_.yaw,
 		    .sun_pitch = sun_angles_.pitch,
+		    .studio_yaw = studio_yaw_,
 		    .exposure = exposure_stops_,
+		    .background = background_stops_,
 		    .tone = tone_map_,
 		};
 

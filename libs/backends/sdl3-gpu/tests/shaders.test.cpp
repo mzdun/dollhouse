@@ -46,6 +46,8 @@ namespace pyxel::sdl3::gpu::testing {
 		                         embedded_shader,
 		                         ::testing::Values(named_shader{"scene_vert", &shaders::scene_vert},
 		                                           named_shader{"scene_frag", &shaders::scene_frag},
+		                                           named_shader{"sky_vert", &shaders::sky_vert},
+		                                           named_shader{"sky_frag", &shaders::sky_frag},
 		                                           named_shader{"tone_map_vert", &shaders::tone_map_vert},
 		                                           named_shader{"tone_map_frag", &shaders::tone_map_frag}),
 		                         [](auto const& info) { return std::string{info.param.name}; });

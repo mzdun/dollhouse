@@ -18,11 +18,19 @@ namespace inspector::panels {
 			changed |= ImGui::SliderInt("Yaw", &angles.yaw, -180, 180, "%d\xC2\xB0", flags);
 			ImGui::SetItemTooltip("0\xC2\xB0 is in front of the model (+Z), 90\xC2\xB0 on its +X side");
 			if (changed) app.aim_sun(angles);
+			auto studio = app.studio_yaw();
+			if (ImGui::SliderInt("Studio", &studio, -180, 180, "%d\xC2\xB0", flags)) app.set_studio_yaw(studio);
+			ImGui::SetItemTooltip("turns the studio around the model, as the yaw turns the sun");
 
 			ImGui::Separator();
 			auto stops = app.exposure_stops();
 			if (ImGui::SliderFloat("Exposure", &stops, -4.0f, 4.0f, "%+.1f EV", flags)) app.set_exposure(stops);
 			ImGui::SetItemTooltip("in stops: every +1 EV doubles the brightness");
+			auto background = app.background_stops();
+			if (ImGui::SliderFloat("Background", &background, -4.0f, 4.0f, "%+.1f EV", flags))
+				app.set_background(background);
+			ImGui::SetItemTooltip(
+			    "the sky behind the model, in stops; at 0, most of it is as bright as a grey card in the sun");
 
 			// in the order of pyxel::tone_map
 			static constexpr char const* tone_maps[] = {"None", "Neutral", "ACES", "Reinhard"};

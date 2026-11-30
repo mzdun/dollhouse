@@ -47,12 +47,15 @@ add_shaders(pyxel-sdl3-gpu
     SOURCES
         src/shaders/scene.frag.hlsl
         src/shaders/scene.vert.hlsl
+        src/shaders/sky.frag.hlsl
+        src/shaders/sky.vert.hlsl
         src/shaders/tone_map.frag.hlsl
         src/shaders/tone_map.vert.hlsl
     INCLUDES
         src/shaders/area_light.hlsli
         src/shaders/brdf.hlsli
         src/shaders/scene.hlsli
+        src/shaders/sky.hlsli
         src/shaders/tone_map.hlsli
 )
 

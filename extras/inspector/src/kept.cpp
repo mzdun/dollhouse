@@ -148,8 +148,12 @@ namespace inspector {
 					result.sun_yaw = (*numbers)[0];
 					result.sun_pitch = (*numbers)[1];
 				}
+			} else if (line.key == "studio"sv) {
+				if (auto const numbers = numbers_of<int>(words, 0, 1)) result.studio_yaw = numbers->front();
 			} else if (line.key == "exposure"sv) {
 				if (auto const numbers = numbers_of<float>(words, 0, 1)) result.exposure = numbers->front();
+			} else if (line.key == "background"sv) {
+				if (auto const numbers = numbers_of<float>(words, 0, 1)) result.background = numbers->front();
 			} else if (line.key == "tone-map"sv) {
 				for (size_t index = 0; index < tone_names.size(); ++index) {
 					if (words.size() == 1 && words.front() == tone_names[index])
@@ -179,7 +183,9 @@ namespace inspector {
 		}
 		if (sun_yaw && sun_pitch)
 			result.push_back({.key = "sun"s, .value = std::format("{} {}", *sun_yaw, *sun_pitch)});
+		if (studio_yaw) result.push_back({.key = "studio"s, .value = std::format("{}", *studio_yaw)});
 		if (exposure) result.push_back({.key = "exposure"s, .value = std::format("{}", *exposure)});
+		if (background) result.push_back({.key = "background"s, .value = std::format("{}", *background)});
 		if (tone) {
 			auto const index = static_cast<size_t>(*tone);
 			if (index < tone_names.size())

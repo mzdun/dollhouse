@@ -16,6 +16,7 @@ set(SRCS
     include/pyxel/input/codes.hpp
     include/pyxel/orbit.hpp
     include/pyxel/scene.hpp
+    include/pyxel/sky.hpp
     include/pyxel/sun.hpp
     include/pyxel/task_thread.hpp
     include/pyxel/watcher.hpp
@@ -25,6 +26,7 @@ set(SRCS
     src/camera.cpp
     src/orbit.cpp
     src/scene.cpp
+    src/sky.cpp
     src/settings.cpp
     src/sun.cpp
     src/task_thread.cpp
@@ -69,6 +71,7 @@ if(DOLLHOUSE_TESTING)
         tests/orbit.test.cpp
         tests/scene.test.cpp
         tests/settings.test.cpp
+        tests/sky.test.cpp
         tests/sun.test.cpp
         tests/task_thread.test.cpp
         tests/watcher.test.cpp
