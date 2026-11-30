@@ -92,7 +92,7 @@ Each stage ends with something that runs. Stage 3 (Plans) does not depend on the
 - [x] Textured materials: base color, normal, metallic-roughness, occlusion and emissive maps
 - [ ] Fallback sky box (the only one in Inspector)
 - [x] Light from the sun, without shadows
-- [ ] Light sources from the model, without shadows
+- [x] Light sources from the model, without shadows
 - [ ] Advanced glTF import
   - [ ] `KHR_materials_transmission`
   - [ ] `KHR_materials_volume`
