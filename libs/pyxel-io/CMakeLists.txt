@@ -64,6 +64,7 @@ if(DOLLHOUSE_TESTING)
         tests/import.test.cpp
         tests/interactions.test.cpp
         tests/interactions_rules.test.cpp
+        tests/memory_io.test.cpp
         tests/pose.test.cpp
         tests/sources.test.cpp
         tests/tangents.test.cpp

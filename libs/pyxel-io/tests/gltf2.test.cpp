@@ -17,6 +17,7 @@
 #include <pyxel/gfx.hpp>
 #include <pyxel/gfx/sink.hpp>
 #include <pyxel/io/export.hpp>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -268,5 +269,85 @@ namespace pyxel::io::testing {
 		ASSERT_NE(scene, nullptr);
 		EXPECT_EQ(scene->mNumLights, 0u);
 		EXPECT_STREQ(scene->mRootNode->mName.C_Str(), "empty");
+	}
+
+	class gltf2_export_errors : public ::testing::TestWithParam<std::string> {
+	protected:
+		// a scene of one node, as Assimp has it after reading a file
+		aiScene const* plain_scene() {
+			auto const path = temp_file("plain.gltf");
+			write_text(path, R"({
+	"asset": {"version": "2.0"},
+	"scenes": [{"nodes": [0]}],
+	"nodes": [{"name": "empty"}]
+})");
+			return import(importer_, path, false);
+		}
+
+		std::string extension() const { return GetParam() == "glb2" ? "glb" : "gltf"; }
+
+		Assimp::Importer importer_{};
+	};
+
+	TEST_P(gltf2_export_errors, unparsable_interactions_fail) {
+		auto const* scene = plain_scene();
+		ASSERT_NE(scene, nullptr);
+
+		Assimp::Exporter exporter{};
+		gltf2::register_exporters(exporter);
+		Assimp::ExportProperties properties{};
+		properties.SetPropertyString(gltf2::interactions_property, "[not json");
+
+		auto const format = std::string{gltf2::exporter_for(GetParam())};
+		auto const path = temp_file("broken." + extension());
+		EXPECT_NE(exporter.Export(scene, format, as_str(path.u8string()), 0u, &properties), aiReturn_SUCCESS);
+		auto const error = std::string_view{exporter.GetErrorString()};
+		EXPECT_NE(error.find(format), std::string_view::npos) << error;
+		EXPECT_NE(error.find("cannot be parsed"), std::string_view::npos) << error;
+	}
+
+	TEST_P(gltf2_export_errors, empty_interactions_are_left_out) {
+		auto const* scene = plain_scene();
+		ASSERT_NE(scene, nullptr);
+
+		Assimp::Exporter exporter{};
+		gltf2::register_exporters(exporter);
+		Assimp::ExportProperties properties{};
+		properties.SetPropertyString(gltf2::interactions_property, "");
+
+		auto const format = std::string{gltf2::exporter_for(GetParam())};
+		auto const path = temp_file("empty." + extension());
+		ASSERT_EQ(exporter.Export(scene, format, as_str(path.u8string()), 0u, &properties), aiReturn_SUCCESS)
+		    << exporter.GetErrorString();
+
+		Assimp::Importer importer{};
+		auto const* back = import(importer, path);
+		ASSERT_NE(back, nullptr);
+		auto const* found = gltf2::interactions_of(importer, back);
+		ASSERT_NE(found, nullptr);
+		EXPECT_TRUE(found->objects.empty());
+	}
+
+	TEST_P(gltf2_export_errors, directory_which_is_not_there_fails) {
+		auto const path = temp_file("not-there") / ("lights." + extension());
+		EXPECT_THROW(export_scene("lights", lights_sink(), gfx::materials{}, GetParam(), path), std::runtime_error);
+	}
+
+	INSTANTIATE_TEST_SUITE_P(formats, gltf2_export_errors, ::testing::Values("glb2", "gltf2"));
+
+	TEST(gltf2_exporter, light_with_no_color_is_white_and_dark) {
+		auto const path = temp_file("dark.gltf");
+		gfx::sink out{};
+		{
+			auto const scope = out.scope("dark");
+			out.add_light({.type = light_type::point, .color = gfx::rgb(0, 0, 0), .intensity = 10.0f}, glm::dmat4{1.0});
+		}
+		export_scene("dark", out, gfx::materials{}, "gltf2", path);
+
+		Assimp::Importer importer{};
+		auto const* scene = import(importer, path);
+		ASSERT_NE(scene, nullptr);
+		ASSERT_EQ(scene->mNumLights, 1u);
+		expect_color(scene->mLights[0]->mColorDiffuse, {0.0f, 0.0f, 0.0f});
 	}
 }  // namespace pyxel::io::testing

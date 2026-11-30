@@ -34,6 +34,10 @@ if(DOLLHOUSE_TESTING)
 
     add_project_test(pyxel-ui ${TEST_SRCS})
     target_link_libraries(pyxel-ui-test PUBLIC pyxel-ui imgui-null GTest::gmock_main)
+    # the imgui package ships a few fonts next to its backends; one of them
+    # stands in for the font of the OS
+    cmake_path(GET IMGUI_BINDINGS_DIR PARENT_PATH IMGUI_RES_DIR)
+    target_compile_definitions(pyxel-ui-test PRIVATE "PYXEL_TEST_FONT=\"${IMGUI_RES_DIR}/fonts/ProggyClean.ttf\"")
 
     add_test(NAME pyxel-ui COMMAND pyxel-ui-test "--gtest_output=xml:${TEST_REPORT_DIR}/pyxel-ui/${TEST_REPORT_FILE}")
 endif()
