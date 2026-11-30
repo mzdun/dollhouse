@@ -1,9 +1,10 @@
 // Copyright (c) 2026 Marcin Zdun
 // This code is licensed under MIT license (see LICENSE for details)
 
-// The scene target, brought to the screen. The uniform block is mirrored in
+// The scene target, brought to the screen, in its encoding. The uniform block is mirrored in
 // src/tone_map_uniforms.hpp; a change here needs a change there.
 
+#include "output.hlsli"
 #include "tone_map.hlsli"
 
 // as in scene.hlsli: a combined image sampler in SPIR-V, in space2
@@ -24,6 +25,14 @@ cbuffer tone_map_uniforms : register(b0, space3) {
 	float3 background;
 	// the values of pyxel::tone_map
 	uint tone_map;
+	// the values of pyxel::app::output_mode
+	uint output_mode;
+	// in nits; what 1 is on the screen
+	float paper_white;
+	// the peak of the screen over the paper white; 1 for the SDR output
+	float headroom;
+	// see apply_tone_map()
+	float input_scale;
 };
 
 float4 main(float4 position : SV_Position) : SV_Target0 {
@@ -33,7 +42,7 @@ float4 main(float4 position : SV_Position) : SV_Target0 {
 
 	// The background is a color of the screen already, so it stays out of
 	// the tone map; the scene is drawn over it, as the meshes left it.
-	float3 color = apply_tone_map(tone_map, scene.rgb) + scene.a * background;
+	float3 color = apply_tone_map(tone_map, scene.rgb, headroom, input_scale) + scene.a * background;
 	// the swapchain stays opaque, as the pipeline writes no alpha
-	return float4(linear_to_srgb(saturate(color)), 1.0f);
+	return float4(encode_output(color, output_mode, paper_white), 1.0f);
 }

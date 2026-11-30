@@ -19,12 +19,15 @@ namespace pyxel::sdl3::gpu {
 
 	// One triangle covering the whole target (fullscreen.vert.hlsl), with
 	// the fragment shader given, into a color target of `format` and no
-	// depth; writes the color only, so the window stays opaque.
+	// depth; writes the color only, so the window stays opaque. With
+	// `premultiplied`, the color is blended over the target, as
+	// ONE, ONE_MINUS_SRC_ALPHA; without it, it replaces the target.
 	graphics_pipeline_ptr create_fullscreen_pipeline(SDL_GPUDevice* device,
 	                                                 SDL_GPUTextureFormat format,
 	                                                 compiled_shader const& fragment,
 	                                                 Uint32 uniform_buffers,
-	                                                 Uint32 samplers);
+	                                                 Uint32 samplers,
+	                                                 bool premultiplied = false);
 
 	// A sampler of the full-screen passes: one level, clamped to the edges;
 	// NEAREST reads the texels one to one, LINEAR blends between them.

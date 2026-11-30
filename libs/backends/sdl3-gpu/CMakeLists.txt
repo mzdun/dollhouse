@@ -15,6 +15,7 @@ set(SRCS
     include/pyxel/sdl3/gpu/scene_pass.hpp
     include/pyxel/sdl3/gpu/temporal_pass.hpp
     include/pyxel/sdl3/gpu/tone_map_pass.hpp
+    include/pyxel/sdl3/gpu/ui_overlay_pass.hpp
 
     src/antialias_pass.cpp
     src/compiled_shader.hpp
@@ -35,7 +36,9 @@ set(SRCS
     src/temporal_pass.cpp
     src/temporal_uniforms.hpp
     src/tone_map_pass.cpp
+    src/output_uniforms.hpp
     src/tone_map_uniforms.hpp
+    src/ui_overlay_pass.cpp
 )
 
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${SRCS})
@@ -58,9 +61,11 @@ add_shaders(pyxel-sdl3-gpu
         src/shaders/sky.vert.hlsl
         src/shaders/taa.frag.hlsl
         src/shaders/tone_map.frag.hlsl
+        src/shaders/ui_overlay.frag.hlsl
     INCLUDES
         src/shaders/area_light.hlsli
         src/shaders/brdf.hlsli
+        src/shaders/output.hlsli
         src/shaders/scene.hlsli
         src/shaders/sky.hlsli
         src/shaders/tone_map.hlsli

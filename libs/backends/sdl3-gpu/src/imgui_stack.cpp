@@ -10,12 +10,15 @@ namespace pyxel::sdl3::gpu {
 	    , renderer_{device_.get(), *window_}
 	    , scene_{renderer_}
 	    , ui_{{.scale = window_->content_scale(), .platform = &platform_}}
-	    , widgets_{renderer_} {
+	    , widgets_{renderer_}
+	    , overlay_{renderer_} {
 		renderer_.add_pass(scene_);
 		renderer_.add_pass(scene_.temporal_aa());
 		renderer_.add_pass(scene_.tone_map());
 		renderer_.add_pass(scene_.post_aa());
 		renderer_.add_pass(widgets_);
+		// the UI layer of an HDR output, over the screen
+		renderer_.add_pass(overlay_);
 		window_->show();
 	}
 

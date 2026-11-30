@@ -13,9 +13,11 @@ namespace pyxel::sdl3::gpu {
 	// display target for an antialias_pass to finish: the luminance, after
 	// the exposure, through the tone map, with the clear color of the
 	// renderer wherever the background still shows (by the alpha of the
-	// target), then into sRGB. Draws nothing in a frame with no scene
-	// target. Create it after the renderer and destroy it before, with the
-	// GPU idle.
+	// target), then encoded for the output of the renderer: into sRGB, or,
+	// for an HDR output, with the white at the paper white and the
+	// highlights fitted under the peak (see renderer::levels()). Draws
+	// nothing in a frame with no scene target. Create it after the renderer
+	// and destroy it before, with the GPU idle.
 	class tone_map_pass : public pass {
 	public:
 		explicit tone_map_pass(renderer const& target);  // throws
@@ -32,11 +34,14 @@ namespace pyxel::sdl3::gpu {
 		// always
 		void set_source(temporal_pass const* source) noexcept { source_ = source; }
 
+		// makes the pipeline again, when the swapchain format changes
+		void prepare(SDL_GPUCommandBuffer* commands) override;
 		void record(SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* target) override;
 		pass_target draws_into() const noexcept override { return output_; }
 
 	private:
 		renderer const* renderer_;
+		SDL_GPUTextureFormat format_;
 		graphics_pipeline_ptr pipeline_;
 		sampler_ptr sampler_;
 		tone_map mode_{tone_map::neutral};

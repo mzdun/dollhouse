@@ -89,6 +89,26 @@ namespace inspector {
 		// see pyxel::app::renderer; kept in the settings, as the VSync
 		unsigned frames_in_flight() const noexcept { return renderer_ ? renderer_->frames_in_flight() : 2; }
 		void set_frames_in_flight(unsigned count);
+		// see pyxel::app::renderer; the output chosen and the levels are
+		// kept in the settings, as the VSync, and an output the window
+		// cannot show falls back to SDR
+		pyxel::app::output_mode output() const noexcept {
+			return renderer_ ? renderer_->output() : pyxel::app::output_mode::sdr;
+		}
+		void set_output(pyxel::app::output_mode mode);
+		// what the window can show, SDR first; empty before the stack is
+		// created
+		std::span<pyxel::app::output_mode const> output_modes() const noexcept {
+			if (!renderer_) return {};
+			return renderer_->outputs();
+		}
+		// in use: as set, or the display's
+		pyxel::app::hdr_levels levels() const noexcept {
+			return renderer_ ? renderer_->levels() : pyxel::app::hdr_levels{};
+		}
+		// none: the display's, as they change
+		std::optional<pyxel::app::hdr_levels> const& custom_levels() const noexcept { return levels_; }
+		void set_levels(std::optional<pyxel::app::hdr_levels> const& levels);
 		pyxel::gfx::loaded_model const& model() const noexcept { return model_; }
 		// one per model().objects: the values of its slots and channels
 		std::vector<pyxel::gfx::interactions::storage> const& storage() const noexcept { return storage_; }
@@ -181,6 +201,8 @@ namespace inspector {
 		// as chosen, or in the last run
 		unsigned anisotropy_{1};
 		unsigned frames_in_flight_{2};
+		pyxel::app::output_mode output_{pyxel::app::output_mode::sdr};
+		std::optional<pyxel::app::hdr_levels> levels_{};
 		// the last stamp of loaded::resets, which started the model over
 		unsigned resets_applied_{0};
 		bool show_demo_{false};

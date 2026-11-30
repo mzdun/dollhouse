@@ -51,7 +51,8 @@ namespace pyxel::sdl3::gpu::testing {
 		                                           named_shader{"sky_vert", &shaders::sky_vert},
 		                                           named_shader{"sky_frag", &shaders::sky_frag},
 		                                           named_shader{"taa_frag", &shaders::taa_frag},
-		                                           named_shader{"tone_map_frag", &shaders::tone_map_frag}),
+		                                           named_shader{"tone_map_frag", &shaders::tone_map_frag},
+		                                           named_shader{"ui_overlay_frag", &shaders::ui_overlay_frag}),
 		                         [](auto const& info) { return std::string{info.param.name}; });
 
 		TEST(compiled_shader, spirv_first) {

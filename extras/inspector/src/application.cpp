@@ -5,6 +5,7 @@
 
 #include <imgui.h>
 #include <imgui_internal.h>
+#include <algorithm>
 #include <array>
 #include <charconv>
 #include <cmath>
@@ -59,6 +60,10 @@ namespace inspector {
 		anisotropy_ = scene_->anisotropy();
 		renderer_->set_frames_in_flight(frames_in_flight_);
 		frames_in_flight_ = renderer_->frames_in_flight();
+		// kept as chosen, even when the window cannot show it, as the
+		// antialiasing
+		renderer_->set_output(output_);
+		renderer_->set_levels(levels_);
 		// the studio of data/licenses/monochrome_studio_02.txt
 		scene_->set_sky(pyxel::read_sky_map(sky_data::monochrome_studio_02));
 		return stack;
@@ -101,6 +106,18 @@ namespace inspector {
 			renderer_->set_frames_in_flight(count);
 			frames_in_flight_ = renderer_->frames_in_flight();
 		}
+		settings_changed();
+	}
+
+	void application::set_output(pyxel::app::output_mode mode) {
+		output_ = mode;
+		if (renderer_) renderer_->set_output(mode);
+		settings_changed();
+	}
+
+	void application::set_levels(std::optional<pyxel::app::hdr_levels> const& levels) {
+		levels_ = levels;
+		if (renderer_) renderer_->set_levels(levels);
 		settings_changed();
 	}
 
@@ -496,6 +513,30 @@ namespace inspector {
 		// by the values of pyxel::antialiasing
 		constexpr std::array antialiasing_names{"off"sv, "fxaa"sv, "taa"sv};
 
+		// by the values of pyxel::app::output_mode
+		constexpr std::array output_names{"sdr"sv, "hdr-linear"sv, "hdr10"sv};
+
+		// "display", or the paper white and the peak, in nits
+		constexpr auto display_levels = "display"sv;
+
+		std::optional<pyxel::app::hdr_levels> levels_of(std::optional<std::string_view> text) noexcept {
+			if (!text || *text == display_levels) return std::nullopt;
+			auto const space = text->find(' ');
+			if (space == std::string_view::npos) return std::nullopt;
+			auto const number = [](std::string_view word) -> std::optional<float> {
+				float result{};
+				auto const* const last = word.data() + word.size();
+				auto const [end, error] = std::from_chars(word.data(), last, result);
+				if (error != std::errc{} || end != last || !std::isfinite(result) || result <= 0.0f)
+					return std::nullopt;
+				return result;
+			};
+			auto const paper_white = number(text->substr(0, space));
+			auto const peak = number(text->substr(space + 1));
+			if (!paper_white || !peak) return std::nullopt;
+			return pyxel::app::hdr_levels{.paper_white = *paper_white, .peak = std::max(*peak, *paper_white)};
+		}
+
 		// `fallback`, unless `text` is a whole number
 		unsigned number_or(std::optional<std::string_view> text, unsigned fallback) noexcept {
 			if (!text) return fallback;
@@ -521,6 +562,13 @@ namespace inspector {
 			// clamped by the scene pass and the renderer
 			anisotropy_ = number_or(options->get("anisotropy"), 1);
 			frames_in_flight_ = number_or(options->get("frames-in-flight"), 2);
+			// SDR, unless the file names another mode
+			output_ = pyxel::app::output_mode::sdr;
+			auto const output = options->get("output");
+			for (size_t index = 0; index < output_names.size(); ++index) {
+				if (output == output_names[index]) output_ = static_cast<pyxel::app::output_mode>(index);
+			}
+			levels_ = levels_of(options->get("hdr-levels"));
 		}
 
 		auto const* models = file.find(models_section);
@@ -571,6 +619,10 @@ namespace inspector {
 			options.set("antialiasing", std::string{antialiasing_names[index]});
 		options.set("anisotropy", std::to_string(anisotropy_));
 		options.set("frames-in-flight", std::to_string(frames_in_flight_));
+		if (auto const index = static_cast<size_t>(output_); index < output_names.size())
+			options.set("output", std::string{output_names[index]});
+		options.set("hdr-levels",
+		            levels_ ? std::format("{} {}", levels_->paper_white, levels_->peak) : std::string{display_levels});
 
 		auto& models = file.section(models_section);
 

@@ -9,7 +9,9 @@ namespace pyxel::sdl3::gpu {
 		bool init(renderer const& target) {
 			ImGui_ImplSDLGPU3_InitInfo info{};
 			info.Device = target.device();
-			info.ColorTargetFormat = target.swapchain_format();
+			// the SDR swapchain, or the UI layer of an HDR one, in the same
+			// format
+			info.ColorTargetFormat = target.ui_format();
 			info.MSAASamples = SDL_GPU_SAMPLECOUNT_1;
 			info.SwapchainComposition = target.composition();
 			info.PresentMode = target.present_mode();
@@ -21,7 +23,7 @@ namespace pyxel::sdl3::gpu {
 		}
 	}  // namespace
 
-	imgui_pass::imgui_pass(renderer const& target) : backend_{init(target)} {
+	imgui_pass::imgui_pass(renderer const& target) : renderer_{&target}, backend_{init(target)} {
 		if (!backend_) throw std::runtime_error{"ImGui_ImplSDLGPU3_Init failed"};
 		// its only job is to create the device objects, once
 		ImGui_ImplSDLGPU3_NewFrame();
@@ -36,6 +38,10 @@ namespace pyxel::sdl3::gpu {
 			return;
 		}
 		ImGui_ImplSDLGPU3_PrepareDrawData(draw_data_, commands);
+	}
+
+	pass_target imgui_pass::draws_into() const noexcept {
+		return renderer_->current_output() == app::output_mode::sdr ? pass_target::screen : pass_target::ui;
 	}
 
 	void imgui_pass::record(SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* target) {
