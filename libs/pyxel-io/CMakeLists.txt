@@ -20,6 +20,7 @@ set(SRCS
     src/interactions_parse.cpp
     src/interactions_rules.cpp
     src/interactions_rules.hpp
+    src/memory_io.hpp
     src/pose.cpp
     src/shininess.hpp
     src/sources.cpp
