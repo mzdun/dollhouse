@@ -95,22 +95,44 @@ namespace pyxel::gfx {
 		return result;
 	}
 
-	std::vector<glm::dmat4> loaded_model::moves(std::span<std::optional<size_t> const> states) const {
-		std::vector<glm::dmat4> result(nodes.size(), identity_matrix);
-		for (size_t index = 0; index < objects.size() && index < states.size(); ++index) {
-			auto const& object = objects[index].object;
-			auto const& object_nodes = objects[index].nodes;
-			auto const state = states[index];
-			if (!state || *state >= object.states.size()) continue;
+	namespace {
+		// M = M1 · M2 · ..., in the order of the objects; `groups_of` gives
+		// the values of the group channels of an object, or nothing, if the
+		// object moves nothing
+		template <typename GroupsOf>
+		std::vector<glm::dmat4> moves_of(loaded_model const& model, size_t count, GroupsOf groups_of) {
+			std::vector<glm::dmat4> result(model.nodes.size(), identity_matrix);
+			for (size_t index = 0; index < model.objects.size() && index < count; ++index) {
+				auto const& active = model.objects[index];
+				if (active.object.kind == ia::object_kind::light) continue;
+				std::vector<std::vector<ia::group_transformation>> const* values = groups_of(index);
+				if (!values) continue;
 
-			auto const& values = object.states[*state].values.groups;
-			for (size_t group = 0; group < values.size() && group < object_nodes.size(); ++group) {
-				auto const node = object_nodes[group];
-				if (!node || *node >= result.size()) continue;
-				result[*node] = result[*node] * move_of(values[group]);
+				for (size_t group = 0; group < values->size() && group < active.nodes.size(); ++group) {
+					auto const node = active.nodes[group];
+					if (!node || *node >= result.size()) continue;
+					result[*node] = result[*node] * move_of((*values)[group]);
+				}
 			}
+			return result;
 		}
-		return result;
+	}  // namespace
+
+	std::vector<glm::dmat4> loaded_model::moves(std::span<std::optional<size_t> const> states) const {
+		return moves_of(*this, states.size(),
+		                [&](size_t index) -> std::vector<std::vector<ia::group_transformation>> const* {
+			                auto const& object = objects[index].object;
+			                auto const state = states[index];
+			                if (!state || *state >= object.states.size()) return nullptr;
+			                return &object.states[*state].values.groups;
+		                });
+	}
+
+	std::vector<glm::dmat4> loaded_model::moves(std::span<interactions::storage const> storage) const {
+		return moves_of(*this, storage.size(),
+		                [&](size_t index) -> std::vector<std::vector<ia::group_transformation>> const* {
+			                return &storage[index].channels.groups;
+		                });
 	}
 
 	std::vector<std::optional<size_t>> loaded_model::start_states() const {

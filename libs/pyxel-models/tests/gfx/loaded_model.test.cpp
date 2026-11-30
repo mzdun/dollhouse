@@ -169,6 +169,48 @@ namespace pyxel::gfx::testing {
 			EXPECT_EQ(move, glm::dmat4{1.0});
 	}
 
+	TEST(gfx_loaded_model, moves_of_stored_channels) {
+		namespace ia = interactions;
+		auto model = door();
+		ia::geo_active_object const swing{
+		    .name = "swing",
+		    .states = {ia::state("closed"), ia::state("opened").transform("hinge", ia::channel::rotate_y(90_deg))},
+		    .actions = {{"Open", "closed", "opened"}},
+		};
+		ia::geo_active_object const lift{
+		    .name = "lift",
+		    .states = {ia::state("down"), ia::state("up").transform("hinge", ia::channel::translate_x(1_m))},
+		    .actions = {{"Lift", "down", "up"}},
+		};
+		std::vector<std::string> const light_names{"lamp"};
+		model.resolve(ia::load({swing, lift}, light_names));
+		ASSERT_EQ(model.objects.size(), 3u);
+
+		std::vector<ia::storage> storage{};
+		for (auto const& active : model.objects)
+			storage.push_back(active.object.storage);
+		for (auto const& move : model.moves(storage))
+			EXPECT_EQ(move, glm::dmat4{1.0});
+
+		// the stored values move the nodes, whatever the state says
+		for (auto& stored : storage) {
+			if (!stored.state) continue;
+			auto const& object = model.objects[&stored - storage.data()].object;
+			stored.channels.groups = object.states[1].values.groups;
+		}
+		auto const moves = model.moves(storage);
+		ASSERT_EQ(moves.size(), model.nodes.size());
+		auto const origin = moves[2] * glm::dvec4{0, 0, 0, 1};
+		expect_vec3(glm::vec3{origin}, {0, 0, -1});
+		EXPECT_EQ(moves, model.moves(std::vector<std::optional<size_t>>{1u, 1u, std::nullopt}));
+
+		// missing entries move nothing
+		storage.resize(1);
+		auto const swung = model.moves(storage);
+		expect_vec3(glm::vec3{swung[2] * glm::dvec4{0, 0, 0, 1}}, {0, 0, 0});
+		expect_vec3(glm::vec3{swung[2] * glm::dvec4{1, 0, 0, 1}}, {0, 0, -1});
+	}
+
 	TEST(gfx_loaded_model, objects_find_their_nodes_and_lights) {
 		auto model = door();
 		interactions::geo_active_object const swing{

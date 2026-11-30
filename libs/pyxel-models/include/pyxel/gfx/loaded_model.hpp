@@ -253,6 +253,12 @@ namespace pyxel::gfx {
 		// do the light sources.
 		std::vector<glm::dmat4> moves(std::span<std::optional<size_t> const> states) const;
 
+		// The move of every node, as in moves() above, with the values of
+		// the group channels of each active object taken from `storage`,
+		// one per object, wherever its transition got to. An object past
+		// the end of `storage` moves nothing; so do the light sources.
+		std::vector<glm::dmat4> moves(std::span<interactions::storage const> storage) const;
+
 		// The states every object starts in, for moves().
 		std::vector<std::optional<size_t>> start_states() const;
 
