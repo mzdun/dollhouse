@@ -9,6 +9,7 @@
 #include <pyxel/sdl3/gpu/imgui_pass.hpp>
 #include <pyxel/sdl3/gpu/renderer.hpp>
 #include <pyxel/sdl3/gpu/scene_pass.hpp>
+#include <pyxel/sdl3/gpu/ui_overlay_pass.hpp>
 #include <pyxel/sdl3/platform.hpp>
 #include <pyxel/ui/context.hpp>
 
@@ -32,7 +33,7 @@ namespace pyxel::sdl3::gpu {
 		gpu::scene_pass& scene() noexcept { return scene_; }
 
 	private:
-		// destroyed bottom-up: the widgets, the ImGui context, the scene, the
+		// destroyed bottom-up: the overlay, the widgets, the ImGui context, the scene, the
 		// window claim, the device, the window and SDL itself last
 		sdl3::platform platform_;
 		std::unique_ptr<sdl3::window> window_;
@@ -41,5 +42,6 @@ namespace pyxel::sdl3::gpu {
 		scene_pass scene_;
 		pyxel::ui::context ui_;
 		imgui_pass widgets_;
+		ui_overlay_pass overlay_;
 	};
 }  // namespace pyxel::sdl3::gpu

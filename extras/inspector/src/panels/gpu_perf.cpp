@@ -4,8 +4,10 @@
 #include "panels/gpu_perf.hpp"
 
 #include <imgui.h>
+#include <algorithm>
 #include <array>
 #include <format>
+#include <optional>
 #include <pyxel/app/backends.hpp>
 #include <pyxel/scene.hpp>
 #include <string>
@@ -14,6 +16,46 @@
 
 namespace inspector::panels {
 	using namespace std::literals;
+
+	namespace {
+		// the output mode, and for HDR, the paper white and the peak
+		void draw_output(application& app) {
+			// by the values of pyxel::app::output_mode
+			constexpr std::array output_labels{"SDR", "HDR (scRGB)", "HDR10 (PQ)"};
+			auto const label_of = [&](pyxel::app::output_mode mode) {
+				auto const index = static_cast<size_t>(mode);
+				return index < output_labels.size() ? output_labels[index] : "?";
+			};
+			auto const current = app.output();
+			// only the modes the window can show
+			if (ImGui::BeginCombo("Output", label_of(current))) {
+				for (auto const mode : app.output_modes()) {
+					auto const selected = mode == current;
+					if (ImGui::Selectable(label_of(mode), selected)) app.set_output(mode);
+					if (selected) ImGui::SetItemDefaultFocus();
+				}
+				ImGui::EndCombo();
+			}
+			if (current == pyxel::app::output_mode::sdr) return;
+
+			auto from_display = !app.custom_levels();
+			if (ImGui::Checkbox("Levels of the display", &from_display)) {
+				// the display's, as a start for the sliders
+				app.set_levels(from_display ? std::nullopt : std::optional{app.levels()});
+			}
+			auto levels = app.levels();
+			ImGui::BeginDisabled(from_display);
+			auto changed = ImGui::SliderFloat("Paper white", &levels.paper_white, 80.0f, 500.0f, "%.0f nits",
+			                                  ImGuiSliderFlags_Logarithmic);
+			changed |= ImGui::SliderFloat("Peak", &levels.peak, levels.paper_white, 10000.0f, "%.0f nits",
+			                              ImGuiSliderFlags_Logarithmic);
+			if (changed) {
+				levels.peak = std::max(levels.peak, levels.paper_white);
+				app.set_levels(levels);
+			}
+			ImGui::EndDisabled();
+		}
+	}  // namespace
 
 	void gpu_perf::draw(application& app) {
 		if (ImGui::Begin("GPU Perf")) {
@@ -58,6 +100,8 @@ namespace inspector::panels {
 			                     static_cast<int>(pyxel::app::renderer::min_frames_in_flight),
 			                     static_cast<int>(pyxel::app::renderer::max_frames_in_flight)))
 				app.set_frames_in_flight(static_cast<unsigned>(frames));
+
+			draw_output(app);
 			if (app.loading()) ImGui::TextUnformatted("Loading...");
 			if (app.verbose()) {
 				for (auto const& [source, label, value] : app.backend_info())

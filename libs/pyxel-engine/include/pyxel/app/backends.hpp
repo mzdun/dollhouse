@@ -9,6 +9,7 @@
 #include <optional>
 #include <pyxel/app/event.hpp>
 #include <pyxel/app/window.hpp>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -71,6 +72,31 @@ namespace pyxel::app {
 		virtual void set_clipboard(std::string_view text) { static_cast<void>(text); }
 	};
 
+	// How the frames are encoded for the display. The values are the ones
+	// the shaders take.
+	enum class output_mode : std::uint32_t {
+		// sRGB, up to the white of the display
+		sdr = 0,
+		// scRGB: linear, with the primaries of sRGB, 1 being 80 nits; HDR
+		// above the paper white
+		hdr_linear = 1,
+		// HDR10: the primaries of BT.2020 and the PQ curve of SMPTE ST 2084,
+		// up to 10000 nits
+		hdr10 = 2,
+	};
+
+	// how bright the HDR output is, in nits (cd/m²)
+	struct hdr_levels {
+		// the white of the SDR content: a white surface of the scene, at the
+		// exposure, and the UI
+		float paper_white{80.0f};
+		// the brightest the display shows; the tone map fits the highlights
+		// under it; no lower than paper_white
+		float peak{80.0f};
+
+		bool operator==(hdr_levels const&) const = default;
+	};
+
 	// the GPU side: draws one frame into the window it was attached to
 	struct renderer : info_source {
 		~renderer() override;
@@ -98,6 +124,23 @@ namespace pyxel::app {
 		// from the next frame on, clamped to [min_frames_in_flight,
 		// max_frames_in_flight]; a backend which cannot change it keeps 2
 		virtual void set_frames_in_flight(unsigned count) { static_cast<void>(count); }
+
+		// The output modes the window can show, sdr first; known from the
+		// start.
+		virtual std::span<output_mode const> outputs() const noexcept;
+		// sdr at the start
+		virtual output_mode output() const noexcept { return output_mode::sdr; }
+		// from the next frame on; a mode not in outputs() falls back to sdr
+		virtual void set_output(output_mode mode) { static_cast<void>(mode); }
+
+		// The levels of an HDR output: as set, or the display's, when none
+		// are set; unused by sdr.
+		virtual hdr_levels levels() const noexcept { return display_levels(); }
+		// as the system has them for the display of the window: the white
+		// it shows the SDR windows with and its peak
+		virtual hdr_levels display_levels() const noexcept { return {}; }
+		// none: the display's, as they change
+		virtual void set_levels(std::optional<hdr_levels> levels) { static_cast<void>(levels); }
 	};
 
 	// the UI layer as seen by the loop; pyxel-ui implements it with Dear

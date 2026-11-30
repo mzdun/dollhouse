@@ -35,7 +35,8 @@ namespace pyxel::sdl3::gpu {
 	                                                 SDL_GPUTextureFormat format,
 	                                                 compiled_shader const& fragment,
 	                                                 Uint32 uniform_buffers,
-	                                                 Uint32 samplers) {
+	                                                 Uint32 samplers,
+	                                                 bool premultiplied) {
 		auto const vertex_shader = create_shader(device, shaders::fullscreen_vert, SDL_GPU_SHADERSTAGE_VERTEX, 0, 0);
 		auto const fragment_shader =
 		    create_shader(device, fragment, SDL_GPU_SHADERSTAGE_FRAGMENT, uniform_buffers, samplers);
@@ -45,6 +46,16 @@ namespace pyxel::sdl3::gpu {
 		color.blend_state.enable_color_write_mask = true;
 		color.blend_state.color_write_mask =
 		    SDL_GPU_COLORCOMPONENT_R | SDL_GPU_COLORCOMPONENT_G | SDL_GPU_COLORCOMPONENT_B;
+		if (premultiplied) {
+			color.blend_state.enable_blend = true;
+			color.blend_state.src_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
+			color.blend_state.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
+			color.blend_state.color_blend_op = SDL_GPU_BLENDOP_ADD;
+			// not written, but the blend state wants them valid
+			color.blend_state.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
+			color.blend_state.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
+			color.blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
+		}
 
 		SDL_GPUGraphicsPipelineCreateInfo info{};
 		info.vertex_shader = vertex_shader.get();

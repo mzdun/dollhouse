@@ -3,8 +3,10 @@
 
 // Fast Approximate Anti-Aliasing, after the algorithm of Timothy Lottes
 // (NVIDIA, 2009-2011): the display target, brought to the screen with its
-// edges smoothed. The image is in sRGB already, so the luma below is close
-// to how bright the eye sees it. For each pixel:
+// edges smoothed. The image is encoded for the screen already; the luma
+// below is taken from the sRGB of it, which is close to how bright the eye
+// sees it, and for the HDR outputs, from the luminance under the sRGB curve,
+// with the paper white at 1. For each pixel:
 //
 // 1. The contrast of the luma around the pixel decides, if it is on an edge
 //    at all; flat areas and noise too faint to see are copied as they are.
@@ -20,8 +22,11 @@
 //    edge search can see (a lone dot, a one pixel line) are blended by the
 //    contrast with their neighbors instead.
 //
-// No uniforms: the thresholds are the ones of the "quality" preset of FXAA
-// 3.11, with an edge search of up to 12 steps.
+// The thresholds are the ones of the "quality" preset of FXAA 3.11, with an
+// edge search of up to 12 steps. The uniform block is mirrored in
+// src/output_uniforms.hpp; a change here needs a change there.
+
+#include "output.hlsli"
 
 // as in scene.hlsli: a combined image sampler in SPIR-V, in space2
 #ifdef __spirv__
@@ -30,7 +35,15 @@
 #define COMBINED_IMAGE_SAMPLER
 #endif
 
-// the finished image, in sRGB; sampled with a bilinear filter, clamped to
+// fragment slot 0, pushed once a frame
+cbuffer output_uniforms : register(b0, space3) {
+	// the values of pyxel::app::output_mode
+	uint output_mode;
+	// in nits
+	float paper_white;
+};
+
+// the finished image, encoded for the screen; sampled with a bilinear filter, clamped to
 // the edges of the screen
 COMBINED_IMAGE_SAMPLER Texture2D<float4> display_map : register(t0, space2);
 COMBINED_IMAGE_SAMPLER SamplerState display_sampler : register(s0, space2);
@@ -51,7 +64,11 @@ static const float STEP_LENGTHS[SEARCH_STEPS] = {
     1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.5f, 2.0f, 2.0f, 2.0f, 2.0f, 4.0f, 8.0f,
 };
 
-float luma(float3 color) { return dot(color, float3(0.299f, 0.587f, 0.114f)); }
+float luma(float3 color) {
+	if (output_mode == OUTPUT_SDR) return dot(color, float3(0.299f, 0.587f, 0.114f));
+	float3 relative = decode_output(color, output_mode, paper_white);
+	return linear_to_srgb(max(dot(relative, float3(0.2126f, 0.7152f, 0.0722f)), 0.0f));
+}
 
 float3 sample_color(float2 uv) { return display_map.SampleLevel(display_sampler, uv, 0.0f).rgb; }
 

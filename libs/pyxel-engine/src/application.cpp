@@ -107,6 +107,11 @@ namespace pyxel::app {
 	info_source::~info_source() = default;
 	platform::~platform() = default;
 	renderer::~renderer() = default;
+
+	std::span<output_mode const> renderer::outputs() const noexcept {
+		static constexpr output_mode only_sdr[] = {output_mode::sdr};
+		return only_sdr;
+	}
 	ui::~ui() = default;
 	stack::~stack() = default;
 

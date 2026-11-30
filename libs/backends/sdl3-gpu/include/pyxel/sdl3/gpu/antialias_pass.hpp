@@ -24,10 +24,13 @@ namespace pyxel::sdl3::gpu {
 		pyxel::antialiasing mode() const noexcept { return mode_; }
 		void set_mode(pyxel::antialiasing mode) noexcept { mode_ = mode; }
 
+		// makes the pipeline again, when the swapchain format changes
+		void prepare(SDL_GPUCommandBuffer* commands) override;
 		void record(SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* target) override;
 
 	private:
 		renderer const* renderer_;
+		SDL_GPUTextureFormat format_;
 		graphics_pipeline_ptr fxaa_;
 		sampler_ptr sampler_;
 		pyxel::antialiasing mode_{pyxel::antialiasing::off};

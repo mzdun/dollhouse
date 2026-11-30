@@ -8,8 +8,10 @@
 
 namespace pyxel::sdl3::gpu {
 	// draws ImGui::GetDrawData() of the current ImGui context with
-	// imgui_impl_sdlgpu3; create it after the ImGui context and destroy it
-	// before, with the GPU idle
+	// imgui_impl_sdlgpu3, in renderer::ui_format(): on the screen, for the
+	// SDR output, or into the UI layer, for the HDR ones, which a
+	// ui_overlay_pass brings to the screen; create it after the ImGui
+	// context and destroy it before, with the GPU idle
 	class imgui_pass : public pass {
 	public:
 		explicit imgui_pass(renderer const& target);  // throws
@@ -20,8 +22,10 @@ namespace pyxel::sdl3::gpu {
 
 		void prepare(SDL_GPUCommandBuffer* commands) override;
 		void record(SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* target) override;
+		pass_target draws_into() const noexcept override;
 
 	private:
+		renderer const* renderer_;
 		init_guard<ImGui_ImplSDLGPU3_Shutdown> backend_;
 		ImDrawData* draw_data_{};
 	};
