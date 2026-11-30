@@ -6,6 +6,7 @@
 #include <imgui.h>
 #include <algorithm>
 #include <cstddef>
+#include <format>
 #include <pyxel/gfx/loaded_model.hpp>
 #include <variant>
 
@@ -56,6 +57,50 @@ namespace inspector::panels {
 			}
 		}
 
+		void draw_actions(application& app, size_t object_index) {
+			auto const& object = app.model().objects[object_index].object;
+			auto const& storage = app.storage()[object_index];
+			if (!storage.state) {
+				ImGui::TextDisabled("no current state");
+				return;
+			}
+
+			auto const& stg_state = object.states[*storage.state];
+
+			ImGui::SeparatorText(std::format("State: {}", stg_state.name).c_str());
+			ImGui::BeginDisabled(storage.progress < 1.0);
+			bool first = true;
+			for (auto const [action_id, target_state] : stg_state.machine) {
+				bool is_default_action = action_id == gfx_ia::default_interaction;
+				if (!is_default_action && (action_id < 0 || static_cast<size_t>(action_id) >= object.actions.size())) {
+					continue;
+				}
+
+				if (first)
+					first = false;
+				else
+					ImGui::SameLine();
+
+				ImGui::BeginDisabled(target_state >= object.states.size());
+				if (action_id == gfx_ia::default_interaction) {
+					static constexpr auto hue = 6.0f / 7.0f;
+					ImGui::PushStyleColor(ImGuiCol_Button, (ImVec4)ImColor::HSV(hue, 0.6f, 0.6f));
+					ImGui::PushStyleColor(ImGuiCol_ButtonHovered, (ImVec4)ImColor::HSV(hue, 0.7f, 0.7f));
+					ImGui::PushStyleColor(ImGuiCol_ButtonActive, (ImVec4)ImColor::HSV(hue, 0.8f, 0.8f));
+					if (ImGui::Button("[ Click ]")) {
+						app.next_object_state(object_index, target_state);
+					}
+					ImGui::PopStyleColor(3);
+				} else {
+					if (ImGui::Button(object.actions[action_id].c_str())) {
+						app.next_object_state(object_index, target_state);
+					}
+				}
+				ImGui::EndDisabled();
+			}
+			ImGui::EndDisabled();
+		}
+
 		// the groups glowing with the light source, the ones the model does
 		// not have greyed out
 		void draw_glows(pyxel::gfx::loaded_model::active_object const& loaded) {
@@ -77,33 +122,39 @@ namespace inspector::panels {
 
 		// a tree node for every light source; the index keeps the IDs apart,
 		// as the names of two objects may be the same
-		void draw_lights(application& app) {
+		void draw_objects(application& app, gfx_ia::object_kind kind, const char* no_items) {
 			auto const& model = app.model();
 			bool any = false;
 			for (size_t index = 0; index < model.objects.size() && index < app.storage().size(); ++index) {
 				auto const& loaded = model.objects[index];
-				if (loaded.object.kind != gfx_ia::object_kind::light) continue;
+				if (loaded.object.kind != kind) continue;
 				any = true;
 
 				ImGui::PushID(static_cast<int>(index));
-				if (ImGui::TreeNode("object", "%s", loaded.object.name.c_str())) {
+				if (ImGui::TreeNodeEx("object", ImGuiTreeNodeFlags_DefaultOpen, "%s", loaded.object.name.c_str())) {
 					draw_slots(app, index, direction::input, "Inputs");
 					ImGui::BeginDisabled();
 					draw_slots(app, index, direction::output, "Outputs");
 					ImGui::EndDisabled();
 					draw_slots(app, index, direction::variable, "Variables");
-					draw_glows(loaded);
+					draw_actions(app, index);
+					if (loaded.object.kind == gfx_ia::object_kind::light) draw_glows(loaded);
 					ImGui::TreePop();
 				}
 				ImGui::PopID();
 			}
-			if (!any) ImGui::TextDisabled("no lights");
+			if (!any) ImGui::TextDisabled(no_items);
 		}
 	}  // namespace
 
 	void controls::draw(application& app) {
-		if (ImGui::Begin("Controls")) {
-			if (ImGui::CollapsingHeader("Lights")) draw_lights(app);
+		if (ImGui::Begin("Lights")) {
+			draw_objects(app, gfx_ia::object_kind::light, "no lights");
+		}
+		ImGui::End();
+
+		if (ImGui::Begin("Objects")) {
+			draw_objects(app, gfx_ia::object_kind::geometry, "no objects");
 		}
 		ImGui::End();
 	}
