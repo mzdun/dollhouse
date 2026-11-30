@@ -50,7 +50,7 @@ namespace inspector {
 	}
 
 	void application::setup() {
-		log_.header = std::format("{} {}", title(), PYXEL_VERSION_STR);
+		log_.write(std::format("{} {}", title(), PYXEL_VERSION_STR));
 		point_sun();
 		bind_controls();
 		frame_camera();
@@ -65,8 +65,10 @@ namespace inspector {
 	void application::draw_ui() {
 		ImGui::DockSpaceOverViewport(0, nullptr, ImGuiDockNodeFlags_PassthruCentralNode);
 		draw_menu();
-		log_.draw(*this);
+		perf_panel_.draw(*this);
+		log_.draw();
 		sun_panel_.draw(*this);
+		camera_panel_.draw(*this);
 		controls_panel_.draw(*this);
 
 		// closed with its own button
@@ -150,7 +152,23 @@ namespace inspector {
 		scene_->set_area_lights(pyxel::area_lights(model_, {}, light_factors));
 	}
 
-	void application::aim_sun(inspector::sun_angles const& angles) {
+	namespace {
+		float degrees_of(float radians) noexcept { return radians * 180.0f / std::numbers::pi_v<float>; }
+
+		float radians_of(float degrees) noexcept { return degrees * std::numbers::pi_v<float> / 180.0f; }
+	}  // namespace
+
+	inspector::aim application::camera_aim() const noexcept {
+		// pyxel::orbit pitches the view up; the aim, the camera up
+		return {.yaw = degrees_of(orbit_.yaw()), .pitch = -degrees_of(orbit_.pitch())};
+	}
+
+	void application::aim_camera(inspector::aim const& angles) {
+		orbit_.look(orbit_.origin(), orbit_.distance(), radians_of(angles.yaw), -radians_of(angles.pitch));
+		camera_moved_ = true;
+	}
+
+	void application::aim_sun(inspector::aim const& angles) {
 		sun_angles_ = angles;
 		point_sun();
 		settings_changed();
@@ -218,7 +236,7 @@ namespace inspector {
 	void application::apply(load_result result) {
 		if (auto* next = std::get_if<loaded>(&result)) {
 			model_ = std::move(next->model);
-			notes_ = std::move(next->notes);
+			log_loaded(next->notes);
 
 			// every reload starts the objects over, from their defaults;
 			// the first one, from where the last run left them
@@ -228,7 +246,6 @@ namespace inspector {
 				storage_.push_back(object.object.storage);
 			if (kept_) restore_slots(kept_->slots);
 
-			error_.clear();
 			update_title();
 			if (scene_) {
 				scene_->set_model(model_);
@@ -255,7 +272,29 @@ namespace inspector {
 		}
 
 		// a failed load keeps the previous model
-		error_ = std::move(std::get<failed>(result).message);
+		log_.error(std::format("[Load] {}", std::get<failed>(result).message));
+	}
+
+	namespace {
+		std::string_view describe(pyxel::io::interactions::note::kind what) noexcept {
+			switch (what) {
+				case pyxel::io::interactions::note::upgraded:
+					return "upgraded"sv;
+				case pyxel::io::interactions::note::ignored:
+					return "ignored"sv;
+				case pyxel::io::interactions::note::dropped:
+					return "dropped"sv;
+			}
+			return "note"sv;
+		}
+	}  // namespace
+
+	void application::log_loaded(std::vector<pyxel::io::interactions::note> const& notes) {
+		if (options_.model_path) log_.write(std::format("[Load] {}", pyxel::as_str(options_.model_path->u8string())));
+		for (auto const& note : notes) {
+			log_.write(std::format("[Import] {}: {}: {}", note.object.empty() ? "<unnamed>"sv : note.object,
+			                       describe(note.what), note.reason));
+		}
 	}
 
 	void application::bind_controls() {

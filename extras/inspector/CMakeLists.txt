@@ -14,8 +14,14 @@ set(SRCS
   src/moving_average.hpp
   src/options.cpp
   src/options.hpp
+  src/panels/camera.cpp
+  src/panels/camera.hpp
+  src/panels/camera.cpp
+  src/panels/camera.hpp
   src/panels/controls.cpp
   src/panels/controls.hpp
+  src/panels/gpu_perf.cpp
+  src/panels/gpu_perf.hpp
   src/panels/log.cpp
   src/panels/log.hpp
   src/panels/sun.cpp

@@ -144,7 +144,7 @@ namespace inspector {
 					};
 				}
 			} else if (line.key == "sun"sv) {
-				if (auto const numbers = numbers_of<int>(words, 0, 2)) {
+				if (auto const numbers = numbers_of<float>(words, 0, 2)) {
 					result.sun_yaw = (*numbers)[0];
 					result.sun_pitch = (*numbers)[1];
 				}

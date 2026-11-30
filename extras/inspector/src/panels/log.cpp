@@ -4,58 +4,29 @@
 #include "panels/log.hpp"
 
 #include <imgui.h>
-#include <format>
-#include <pyxel/io/interactions.hpp>
-#include <string_view>
-
-#include "application.hpp"
 
 namespace inspector::panels {
-	using namespace std::literals;
-
 	namespace {
-		std::string_view describe(pyxel::io::interactions::note::kind what) noexcept {
-			switch (what) {
-				case pyxel::io::interactions::note::upgraded:
-					return "upgraded"sv;
-				case pyxel::io::interactions::note::ignored:
-					return "ignored"sv;
-				case pyxel::io::interactions::note::dropped:
-					return "dropped"sv;
-			}
-			return "note"sv;
-		}
+		// #800; the theme of ImGui has no color for errors
+		constexpr ImVec4 error_color{0x88 / 255.0f, 0.0f, 0.0f, 1.0f};
 	}  // namespace
 
-	void log::draw(application const& app) {
+	void log::draw() {
 		if (ImGui::Begin("Log")) {
-			ImGui::TextUnformatted(header.c_str());
-			ImGui::Text("%.1f FPS", fps.observe(static_cast<double>(ImGui::GetIO().Framerate)));
-			if (app.loading()) ImGui::TextUnformatted("Loading...");
-			if (auto const& error = app.error(); !error.empty())
-				ImGui::TextColored(ImVec4{1.0f, 0.4f, 0.4f, 1.0f}, "%s", error.c_str());
-			for (auto const& note : app.notes()) {
-				auto const line = std::format("[Import] {}: {}: {}", note.object.empty() ? "<unnamed>"sv : note.object,
-				                              describe(note.what), note.reason);
-				ImGui::TextUnformatted(line.c_str());
+			// the pane takes the whole window, and scrolls on its own
+			if (ImGui::BeginChild("lines", ImVec2{0.0f, 0.0f}, ImGuiChildFlags_None,
+			                      ImGuiWindowFlags_HorizontalScrollbar)) {
+				// at the end before the new lines came: stays at the end
+				auto const follow = ImGui::GetScrollY() >= ImGui::GetScrollMaxY();
+				for (auto const& [level, text] : lines_) {
+					if (level == severity::error) ImGui::PushStyleColor(ImGuiCol_Text, error_color);
+					ImGui::TextUnformatted(text.data(), text.data() + text.size());
+					if (level == severity::error) ImGui::PopStyleColor();
+				}
+				if (follow && lines_.size() != drawn_) ImGui::SetScrollHereY(1.0f);
+				drawn_ = lines_.size();
 			}
-			if (app.verbose()) {
-				for (auto const& [source, label, value] : app.backend_info())
-					ImGui::Text("[%s] %s: %s", source.c_str(), label.c_str(), value.c_str());
-				auto const& camera = app.camera();
-				ImGui::TextUnformatted(
-				    std::format("[Camera] eye: {:.3f}, {:.3f}, {:.3f}", camera.eye.x, camera.eye.y, camera.eye.z)
-				        .c_str());
-				ImGui::TextUnformatted(std::format("[Camera] target: {:.3f}, {:.3f}, {:.3f}", camera.target.x,
-				                                   camera.target.y, camera.target.z)
-				                           .c_str());
-				ImGui::TextUnformatted(
-				    std::format("[Camera] near/far: {:.3f} / {:.3f}", camera.near_plane, camera.far_plane).c_str());
-				auto const& sun = app.sun();
-				ImGui::TextUnformatted(
-				    std::format("[Sun] towards: {:.3f}, {:.3f}, {:.3f}", sun.towards.x, sun.towards.y, sun.towards.z)
-				        .c_str());
-			}
+			ImGui::EndChild();
 		}
 		ImGui::End();
 	}
