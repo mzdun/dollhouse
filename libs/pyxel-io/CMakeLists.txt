@@ -32,6 +32,9 @@ source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${SRCS})
 
 add_library(pyxel-io ${SRCS})
 
+# the notice of Assimp, which the binaries carry
+install(FILES ${PROJECT_SOURCE_DIR}/data/licenses/assimp.txt DESTINATION share/doc/dollhouse/licenses)
+
 target_compile_options(pyxel-io PRIVATE ${DOLLHOUSE_ADDITIONAL_COMPILE_FLAGS})
 target_link_options(pyxel-io PUBLIC ${DOLLHOUSE_ADDITIONAL_LINK_FLAGS})
 target_include_directories(pyxel-io
