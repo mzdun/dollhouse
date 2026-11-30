@@ -116,6 +116,11 @@ namespace inspector {
 		// redraws its glowing groups; ignores other objects, a value of
 		// another type and the indices out of range
 		void next_slot_value(size_t object, size_t slot, pyxel::gfx::interactions::slot_value const& next);
+		// moves the object to the state at once, with no transition, taking
+		// the values of its channels, and redraws the scene; ignores the
+		// objects with no current state or still in a transition, and the
+		// indices out of range
+		void next_object_state(size_t object, size_t state);
 		pyxel::camera const& camera() const noexcept { return camera_; }
 		pyxel::sun const& sun() const noexcept { return sun_; }
 		inspector::aim const& sun_aim() const noexcept { return sun_angles_; }

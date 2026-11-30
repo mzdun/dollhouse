@@ -140,10 +140,12 @@ namespace inspector {
 		bool has_saved_layout() { return ImGui::FindWindowSettingsByID(ImHashStr("Sun")) != nullptr; }
 
 		// The layout of a first run: the Log along the bottom, the Sun, the
-		// Camera and GPU Perf in a column on the left, the Controls on the
-		// right, and the scene in the rest. The shares are of the layout
-		// made by hand on a window of 3840 by 2019 pixels; each split takes
-		// the panel off the scene, which stays the central node.
+		// Camera and GPU Perf in a column on the left, the Lights and the
+		// Objects as two tabs on the right, the Lights shown, and the scene
+		// in the rest. The shares are of the layout made by hand on a window
+		// of 3840 by 2019 pixels; each split takes the panel off the scene,
+		// which stays the central node. The tab chosen later is kept with
+		// the layout.
 		void build_first_layout(ImGuiID dockspace) {
 			ImGui::DockBuilderSetNodeSize(dockspace, ImGui::GetMainViewport()->WorkSize);
 
@@ -157,23 +159,14 @@ namespace inspector {
 			auto const camera = ImGui::DockBuilderSplitNode(lower, ImGuiDir_Up, 0.24f, nullptr, &lower);
 
 			ImGui::DockBuilderDockWindow("Log", log);
-			// Windows docked into the same node become tabs of it, the first
-			// one docked shown first. To put Lights and States in place of
-			// Controls, as two tabs of this node, dock both into it:
-			//
-			//     ImGui::DockBuilderDockWindow("Lights", controls);
-			//     ImGui::DockBuilderDockWindow("States", controls);
-			//
-			// To have the tab shown be another one, add
-			// ImGui::DockBuilderGetNode(controls)->SelectedTabId =
-			// ImHashStr("States") before DockBuilderFinish(). For the two
-			// one above the other instead, split the node first, with
-			// DockBuilderSplitNode(controls, ImGuiDir_Up, <share>, ...), as
-			// the left column does.
-			ImGui::DockBuilderDockWindow("Controls", controls);
+			ImGui::DockBuilderDockWindow("Lights", controls);
+			ImGui::DockBuilderDockWindow("Objects", controls);
 			ImGui::DockBuilderDockWindow("Sun", sun);
 			ImGui::DockBuilderDockWindow("Camera", camera);
 			ImGui::DockBuilderDockWindow("GPU Perf", lower);
+			// the last one docked would be shown; the ID of a tab is the one of
+			// "#TAB" within its window (see ImGuiWindow::TabId)
+			ImGui::DockBuilderGetNode(controls)->SelectedTabId = ImHashStr("#TAB", 0, ImHashStr("Lights"));
 			ImGui::DockBuilderFinish(dockspace);
 		}
 	}  // namespace
@@ -240,6 +233,27 @@ namespace inspector {
 		settings_changed();
 	}
 
+	void application::next_object_state(size_t object_index, size_t state_index) {
+		if (object_index >= model_.objects.size() || object_index >= storage_.size()) return;
+		auto const& object = model_.objects[object_index].object;
+		auto& storage = storage_[object_index];
+		if (!storage.state || storage.progress < 1.0 || state_index >= object.states.size()) return;
+		if (*storage.state == state_index) return;
+
+		// TODO: start a transition from the current values, with progress at 0
+		auto const& values = object.states[state_index].values;
+		storage.state = state_index;
+		storage.progress = 1.0;
+		storage.channels.groups = values.groups;
+		for (size_t index = 0; index < object.slot_channels.size() && index < values.slots.size(); ++index) {
+			auto const slot = object.slot_channels[index].slot;
+			if (slot < storage.slots.size()) storage.slots[slot] = values.slots[index];
+		}
+
+		if (object.kind == gfx_ia::object_kind::light) storage.light = light_intensity(object, storage);
+		redraw();
+	}
+
 	void application::restore_slots(std::vector<kept_slot> const& slots) {
 		for (auto const& kept : slots) {
 			for (size_t object_index = 0; object_index < model_.objects.size() && object_index < storage_.size();
@@ -267,10 +281,11 @@ namespace inspector {
 			light_factors[index] = storage_[index].light.value_or(1.0);
 
 		auto const glows = model_.glow_factors(light_factors);
-		// TODO: the moves of the active objects, once they have states
-		scene_->set_draws(pyxel::draw_list(model_, {}, glows));
-		scene_->set_lights(pyxel::punctual_lights(model_, {}, light_factors));
-		scene_->set_area_lights(pyxel::area_lights(model_, {}, light_factors));
+		auto const precise = model_.moves(storage_);
+		std::vector<glm::mat4> const moves(precise.begin(), precise.end());
+		scene_->set_draws(pyxel::draw_list(model_, moves, glows));
+		scene_->set_lights(pyxel::punctual_lights(model_, moves, light_factors));
+		scene_->set_area_lights(pyxel::area_lights(model_, moves, light_factors));
 	}
 
 	namespace {
