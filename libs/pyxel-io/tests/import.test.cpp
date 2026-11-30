@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Marcin Zdun
 // This code is licensed under MIT license (see LICENSE for details)
 
+#include <assimp/texture.h>
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 #include <array>
@@ -32,6 +33,7 @@
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include <stb_image_write.h>
 
+#include "images.hpp"
 #include "shininess.hpp"
 
 namespace pyxel::io {
@@ -626,6 +628,58 @@ namespace pyxel::io::testing {
 			ASSERT_TRUE(model.materials[1].base_color_texture);
 			EXPECT_EQ(model.materials[1].base_color_texture->transform, gfx::loaded_model::uv_transform{});
 		}
+	}
+
+	TEST(import_model, min_filter_as_the_sampler_has_it) {
+		using enum gfx::loaded_model::filter;
+		auto const image = temp_file("checker.png");
+		std::ofstream{image, std::ios::binary} << checker_png();
+		auto const uri = as_str(image.filename().u8string());
+
+		struct filtered {
+			int gl;
+			gfx::loaded_model::filter min;
+			std::optional<gfx::loaded_model::filter> mip;
+		};
+		filtered const cases[] = {
+		    {9728, nearest, std::nullopt},  // NEAREST
+		    {9729, linear, std::nullopt},   // LINEAR
+		    {9984, nearest, nearest},       // NEAREST_MIPMAP_NEAREST
+		    {9985, linear, nearest},        // LINEAR_MIPMAP_NEAREST
+		    {9986, nearest, linear},        // NEAREST_MIPMAP_LINEAR
+		    {9987, linear, linear},         // LINEAR_MIPMAP_LINEAR
+		};
+		for (auto const& [gl, min, mip] : cases) {
+			SCOPED_TRACE(gl);
+			auto text = textured_gltf(uri);
+			auto const pos = text.find(R"("minFilter": 9985)");
+			ASSERT_NE(pos, std::string::npos);
+			text.replace(pos, 17, std::format(R"("minFilter": {})", gl));
+
+			auto const path = temp_file("filtered.gltf");
+			std::ofstream{path} << text;
+			auto const model = import_model(path).model;
+			ASSERT_GE(model.materials.size(), 1u);
+			ASSERT_TRUE(model.materials[0].base_color_texture);
+			auto const& sampling = model.materials[0].base_color_texture->sampling;
+			EXPECT_EQ(sampling.min, min);
+			EXPECT_EQ(sampling.mip, mip);
+		}
+	}
+
+	TEST(images, embedded_texels_are_rgba) {
+		aiTexture texture{};
+		texture.mWidth = 2;
+		texture.mHeight = 1;
+		// freed by the texture
+		texture.pcData = new aiTexel[2]{{.b = 3, .g = 2, .r = 1, .a = 4}, {.b = 7, .g = 6, .r = 5, .a = 8}};
+
+		auto const image = images::from_embedded(texture, "raw");
+		ASSERT_TRUE(image);
+		EXPECT_EQ(image->name, "raw");
+		EXPECT_EQ(image->width, 2u);
+		EXPECT_EQ(image->height, 1u);
+		EXPECT_EQ(image->pixels, (std::vector<std::uint8_t>{1, 2, 3, 4, 5, 6, 7, 8}));
 	}
 
 	TEST(import_model, base_color_texture_embedded) {
