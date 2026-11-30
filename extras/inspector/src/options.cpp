@@ -48,8 +48,6 @@ namespace inspector {
 		    .help("show the version and exit")
 		    .opt();
 		parser.set<std::true_type>(result.verbose, "v").help("show more information").opt();
-		parser.set<std::true_type>(result.driver.vsync, "vsync").help("turns the VSync ON").opt();
-		parser.set<std::false_type>(result.driver.vsync, "no-vsync").help("turns the VSync OFF").opt();
 		parser.arg(result.driver.preferred_api, "driver")
 		    .meta("vulkan|native")
 		    .help("selects GPU driver preference")

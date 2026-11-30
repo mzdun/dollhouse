@@ -13,6 +13,8 @@ using namespace std::literals;
 
 namespace pyxel::sdl3::gpu {
 	namespace {
+		// the fastest present mode without the VSync; VSYNC itself, if the
+		// window has none
 		SDL_GPUPresentMode best_present_mode(SDL_GPUDevice* device, SDL_Window* window) {
 			for (auto const mode : {SDL_GPU_PRESENTMODE_MAILBOX, SDL_GPU_PRESENTMODE_IMMEDIATE}) {
 				if (SDL_WindowSupportsGPUPresentMode(device, window, mode)) return mode;
@@ -83,11 +85,11 @@ namespace pyxel::sdl3::gpu {
 
 	pass::~pass() = default;
 
-	renderer::renderer(SDL_GPUDevice* device, sdl3::window const& window, bool vsync)
+	renderer::renderer(SDL_GPUDevice* device, sdl3::window const& window)
 	    : claim_{device, window.native()}
+	    , no_vsync_mode_{best_present_mode(device, window.native())}
 	    , depth_format_{best_depth_format(device)}
 	    , scene_format_{best_scene_format(device)} {
-		present_mode_ = vsync ? SDL_GPU_PRESENTMODE_VSYNC : best_present_mode(device, window.native());
 		if (!SDL_SetGPUSwapchainParameters(device, window.native(), composition(), present_mode_))
 			throw_error("SDL_SetGPUSwapchainParameters");
 	}
@@ -98,7 +100,19 @@ namespace pyxel::sdl3::gpu {
 		return SDL_GetGPUSwapchainTextureFormat(claim_.device(), claim_.window());
 	}
 
+	void renderer::apply_present_mode() {
+		if (wanted_mode_ == present_mode_) return;
+		// not with a swapchain texture acquired, so before the command
+		// buffer of the frame
+		if (!SDL_SetGPUSwapchainParameters(device(), claim_.window(), composition(), wanted_mode_))
+			throw_error("SDL_SetGPUSwapchainParameters");
+		present_mode_ = wanted_mode_;
+		++revision_;
+	}
+
 	void renderer::render() {
+		apply_present_mode();
+
 		SDL_GPUCommandBuffer* commands = SDL_AcquireGPUCommandBuffer(claim_.device());
 		if (!commands) throw_error("SDL_AcquireGPUCommandBuffer");
 

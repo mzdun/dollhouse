@@ -45,6 +45,9 @@ namespace inspector {
 	                                                             pyxel::app::driver_hints const& hints) {
 		auto stack = std::make_unique<pyxel::sdl3::gpu::imgui_stack>(options, hints);
 		scene_ = &stack->scene();
+		renderer_ = &stack->renderer();
+		// before the first frame, so the swapchain starts with it
+		renderer_->set_vsync(vsync_);
 		// the studio of data/licenses/monochrome_studio_02.txt
 		scene_->set_sky(pyxel::read_sky_map(sky_data::monochrome_studio_02));
 		return stack;
@@ -55,6 +58,12 @@ namespace inspector {
 		point_sun();
 		bind_controls();
 		frame_camera();
+	}
+
+	void application::set_vsync(bool on) {
+		vsync_ = on;
+		if (renderer_) renderer_->set_vsync(on);
+		settings_changed();
 	}
 
 	void application::update(pyxel::app::seconds) {
@@ -442,7 +451,11 @@ namespace inspector {
 	}  // namespace
 
 	void application::load_settings(pyxel::app::settings const& file) {
-		if (auto const* options = file.find(options_section)) show_demo_ = options->get("demo") == "true"sv;
+		if (auto const* options = file.find(options_section)) {
+			show_demo_ = options->get("demo") == "true"sv;
+			// on, unless the file says otherwise
+			vsync_ = options->get("vsync") != "false"sv;
+		}
 
 		auto const* models = file.find(models_section);
 		auto const* entry = models && options_.model_path ? models->find(key_of(*options_.model_path)) : nullptr;
@@ -485,7 +498,9 @@ namespace inspector {
 	}
 
 	void application::save_settings(pyxel::app::settings& file) const {
-		file.section(options_section).set("demo", show_demo_ ? "true"s : "false"s);
+		auto& options = file.section(options_section);
+		options.set("demo", show_demo_ ? "true"s : "false"s);
+		options.set("vsync", vsync_ ? "true"s : "false"s);
 
 		auto& models = file.section(models_section);
 
