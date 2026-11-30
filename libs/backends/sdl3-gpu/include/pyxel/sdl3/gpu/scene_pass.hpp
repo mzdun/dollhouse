@@ -8,9 +8,12 @@
 #include <pyxel/gfx/loaded_model.hpp>
 #include <pyxel/math/glm.hpp>
 #include <pyxel/scene.hpp>
+#include <pyxel/sdl3/gpu/antialias_pass.hpp>
 #include <pyxel/sdl3/gpu/renderer.hpp>
+#include <pyxel/sdl3/gpu/temporal_pass.hpp>
 #include <pyxel/sdl3/gpu/tone_map_pass.hpp>
 #include <pyxel/sky.hpp>
+#include <span>
 #include <vector>
 
 namespace pyxel::sdl3::gpu {
@@ -27,7 +30,9 @@ namespace pyxel::sdl3::gpu {
 	// nothing is sorted within a mesh.
 	//
 	// The tone map of the lighting is applied by tone_map(), a pass of its
-	// own, drawing the scene target on the screen; add it after this one.
+	// own, drawing the scene target on the screen. Add the passes after this
+	// one in the order of temporal_aa(), tone_map() and post_aa(); the
+	// antialiasing set decides, which of them draw (see set_antialiasing()).
 	//
 	// Everything is called on the render thread. Create it after the
 	// renderer and destroy it before, with the GPU idle.
@@ -67,12 +72,32 @@ namespace pyxel::sdl3::gpu {
 		void record(SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* target) override;
 		pass_target draws_into() const noexcept override { return pass_target::scene; }
 
+		// How the edges are smoothed; off at the start, and for a mode the
+		// device cannot do (see antialiasing_modes()). With taa, the scene is
+		// drawn with a jitter of the camera, and temporal_aa() blends the
+		// frames before the tone map. With fxaa, the tone map draws into the
+		// display target, and post_aa() brings it to the screen.
+		void set_antialiasing(pyxel::antialiasing mode) noexcept;
+		// as set, or off, when the device cannot do it
+		pyxel::antialiasing antialiasing() const noexcept { return antialiasing_; }
+		// the modes the device can do, off first; known from the start
+		std::span<pyxel::antialiasing const> antialiasing_modes() const noexcept { return modes_; }
+
+		// blends the jittered frames, between this pass and the tone map
+		pass& temporal_aa() noexcept { return temporal_; }
 		// brings the scene to the screen, with the tone map of the lighting
 		pass& tone_map() noexcept { return tone_map_; }
+		// smooths the edges of the tone-mapped scene on its way to the screen
+		pass& post_aa() noexcept { return antialias_; }
 
 	private:
 		struct state;
+		renderer const* renderer_;
 		std::unique_ptr<state> state_;
+		temporal_pass temporal_;
 		tone_map_pass tone_map_;
+		antialias_pass antialias_;
+		std::vector<pyxel::antialiasing> modes_{};
+		pyxel::antialiasing antialiasing_{pyxel::antialiasing::off};
 	};
 }  // namespace pyxel::sdl3::gpu

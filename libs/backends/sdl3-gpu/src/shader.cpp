@@ -4,6 +4,7 @@
 #include "shader.hpp"
 
 #include <pyxel/sdl3/handles.hpp>
+#include <scene_shaders.hpp>
 #include <stdexcept>
 
 namespace pyxel::sdl3::gpu {
@@ -27,6 +28,50 @@ namespace pyxel::sdl3::gpu {
 
 		shader_ptr result{device, SDL_CreateGPUShader(device, &info)};
 		if (!result) throw_error("SDL_CreateGPUShader");
+		return result;
+	}
+
+	graphics_pipeline_ptr create_fullscreen_pipeline(SDL_GPUDevice* device,
+	                                                 SDL_GPUTextureFormat format,
+	                                                 compiled_shader const& fragment,
+	                                                 Uint32 uniform_buffers,
+	                                                 Uint32 samplers) {
+		auto const vertex_shader = create_shader(device, shaders::fullscreen_vert, SDL_GPU_SHADERSTAGE_VERTEX, 0, 0);
+		auto const fragment_shader =
+		    create_shader(device, fragment, SDL_GPU_SHADERSTAGE_FRAGMENT, uniform_buffers, samplers);
+
+		SDL_GPUColorTargetDescription color{};
+		color.format = format;
+		color.blend_state.enable_color_write_mask = true;
+		color.blend_state.color_write_mask =
+		    SDL_GPU_COLORCOMPONENT_R | SDL_GPU_COLORCOMPONENT_G | SDL_GPU_COLORCOMPONENT_B;
+
+		SDL_GPUGraphicsPipelineCreateInfo info{};
+		info.vertex_shader = vertex_shader.get();
+		info.fragment_shader = fragment_shader.get();
+		info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+		info.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
+		info.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
+		info.target_info.color_target_descriptions = &color;
+		info.target_info.num_color_targets = 1;
+
+		// the pipeline keeps what it needs; the shaders go
+		graphics_pipeline_ptr result{device, SDL_CreateGPUGraphicsPipeline(device, &info)};
+		if (!result) throw_error("SDL_CreateGPUGraphicsPipeline");
+		return result;
+	}
+
+	sampler_ptr create_screen_sampler(SDL_GPUDevice* device, SDL_GPUFilter filter) {
+		SDL_GPUSamplerCreateInfo info{};
+		info.min_filter = filter;
+		info.mag_filter = filter;
+		info.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST;
+		info.address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+		info.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+		info.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+
+		sampler_ptr result{device, SDL_CreateGPUSampler(device, &info)};
+		if (!result) throw_error("SDL_CreateGPUSampler");
 		return result;
 	}
 }  // namespace pyxel::sdl3::gpu

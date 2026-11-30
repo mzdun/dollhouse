@@ -16,4 +16,17 @@ namespace pyxel::sdl3::gpu {
 	                         SDL_GPUShaderStage stage,
 	                         Uint32 uniform_buffers,
 	                         Uint32 samplers);
+
+	// One triangle covering the whole target (fullscreen.vert.hlsl), with
+	// the fragment shader given, into a color target of `format` and no
+	// depth; writes the color only, so the window stays opaque.
+	graphics_pipeline_ptr create_fullscreen_pipeline(SDL_GPUDevice* device,
+	                                                 SDL_GPUTextureFormat format,
+	                                                 compiled_shader const& fragment,
+	                                                 Uint32 uniform_buffers,
+	                                                 Uint32 samplers);
+
+	// A sampler of the full-screen passes: one level, clamped to the edges;
+	// NEAREST reads the texels one to one, LINEAR blends between them.
+	sampler_ptr create_screen_sampler(SDL_GPUDevice* device, SDL_GPUFilter filter);
 }  // namespace pyxel::sdl3::gpu

@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <glm/gtc/matrix_transform.hpp>
 #include <iterator>
 #include <numbers>
 #include <optional>
@@ -522,6 +523,17 @@ namespace pyxel::sdl3::gpu {
 			if (!result) throw_error("SDL_CreateGPUSampler");
 			return result;
 		}
+
+		// FXAA draws the display target, in the format of the swapchain, and
+		// reads it back; TAA reads the depth buffer
+		std::vector<pyxel::antialiasing> supported_antialiasing(renderer const& target) {
+			std::vector<pyxel::antialiasing> result{pyxel::antialiasing::off};
+			if (SDL_GPUTextureSupportsFormat(target.device(), target.swapchain_format(), SDL_GPU_TEXTURETYPE_2D,
+			                                 SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER))
+				result.push_back(pyxel::antialiasing::fxaa);
+			if (target.depth_readable()) result.push_back(pyxel::antialiasing::taa);
+			return result;
+		}
 	}  // namespace
 
 	struct scene_pass::state {
@@ -551,6 +563,9 @@ namespace pyxel::sdl3::gpu {
 		std::optional<packed_model> pending{};
 		std::vector<draw_item> draws{};
 		glm::mat4 clip_from_world{1.0f};
+		// with the jitter of the frame, if any; the meshes and the sky are
+		// drawn with this one
+		glm::mat4 frame_clip_from_world{1.0f};
 		glm::vec3 eye{};
 		lighting light{};
 		scene::lights_uniforms lights{};
@@ -586,13 +601,30 @@ namespace pyxel::sdl3::gpu {
 	};
 
 	scene_pass::scene_pass(renderer const& target)
-	    : state_{std::make_unique<state>(target.device(), create_pipelines(target))}, tone_map_{target} {}
+	    : renderer_{&target}
+	    , state_{std::make_unique<state>(target.device(), create_pipelines(target))}
+	    , temporal_{target}
+	    , tone_map_{target}
+	    , antialias_{target}
+	    , modes_{supported_antialiasing(target)} {
+		tone_map_.set_source(&temporal_);
+	}
 
 	scene_pass::~scene_pass() = default;
+
+	void scene_pass::set_antialiasing(pyxel::antialiasing mode) noexcept {
+		if (std::ranges::find(modes_, mode) == modes_.end()) mode = pyxel::antialiasing::off;
+		antialiasing_ = mode;
+		temporal_.set_enabled(mode == pyxel::antialiasing::taa);
+		antialias_.set_mode(mode);
+		tone_map_.set_output(mode == pyxel::antialiasing::fxaa ? pass_target::display : pass_target::screen);
+	}
 
 	void scene_pass::set_model(gfx::loaded_model const& model) {
 		state_->pending = pack(model);
 		state_->draws.clear();
+		// the old model would linger in the history
+		temporal_.reset();
 	}
 
 	void scene_pass::set_draws(std::vector<draw_item> draws) { state_->draws = std::move(draws); }
@@ -657,6 +689,14 @@ namespace pyxel::sdl3::gpu {
 	}
 
 	void scene_pass::prepare(SDL_GPUCommandBuffer* commands) {
+		auto& current = *state_;
+		auto const jitter = temporal_.next_jitter(renderer_->frame_width(), renderer_->frame_height());
+		// moved in the clip space, by `jitter` times w, so by `jitter` on the
+		// screen, after the division
+		current.frame_clip_from_world =
+		    glm::translate(glm::mat4{1.0f}, glm::vec3{jitter, 0.0f}) * current.clip_from_world;
+		temporal_.set_camera(current.clip_from_world, jitter);
+
 		if (state_->sky_pending) state_->upload_sky(commands);
 		if (!state_->pending) return;
 		auto const model = std::move(*state_->pending);
@@ -682,7 +722,7 @@ namespace pyxel::sdl3::gpu {
 
 	void scene_pass::state::draw_sky(SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* target) const {
 		scene::background_uniforms const uniforms{
-		    .world_from_clip = glm::inverse(clip_from_world),
+		    .world_from_clip = glm::inverse(frame_clip_from_world),
 		    .eye = eye,
 		    .yaw_cos = std::cos(light.sky_yaw),
 		    // the median as bright as a grey card of 18% facing the sun
@@ -863,7 +903,7 @@ namespace pyxel::sdl3::gpu {
 			auto const& mesh = meshes[draw.mesh];
 
 			scene::draw_uniforms const uniforms{
-			    .clip_from_model = clip_from_world * draw.world_from_model,
+			    .clip_from_model = frame_clip_from_world * draw.world_from_model,
 			    .normal_from_model = draw.normal_from_model,
 			    .world_from_model = draw.world_from_model,
 			};

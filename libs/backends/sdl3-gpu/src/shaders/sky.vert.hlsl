@@ -2,7 +2,7 @@
 // This code is licensed under MIT license (see LICENSE for details)
 
 // The sky behind the scene: one triangle covering the whole screen, as in
-// tone_map.vert.hlsl, with its position in the clip space handed on, for
+// fullscreen.vert.hlsl, with its position in the clip space handed on, for
 // sky.frag.hlsl to look along.
 
 struct sky_input {

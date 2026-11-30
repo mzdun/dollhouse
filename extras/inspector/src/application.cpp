@@ -5,6 +5,7 @@
 
 #include <imgui.h>
 #include <imgui_internal.h>
+#include <array>
 #include <cmath>
 #include <format>
 #include <memory>
@@ -48,6 +49,7 @@ namespace inspector {
 		renderer_ = &stack->renderer();
 		// before the first frame, so the swapchain starts with it
 		renderer_->set_vsync(vsync_);
+		scene_->set_antialiasing(antialiasing_);
 		// the studio of data/licenses/monochrome_studio_02.txt
 		scene_->set_sky(pyxel::read_sky_map(sky_data::monochrome_studio_02));
 		return stack;
@@ -58,6 +60,21 @@ namespace inspector {
 		point_sun();
 		bind_controls();
 		frame_camera();
+	}
+
+	pyxel::antialiasing application::antialiasing() const noexcept {
+		return scene_ ? scene_->antialiasing() : pyxel::antialiasing::off;
+	}
+
+	std::span<pyxel::antialiasing const> application::antialiasing_modes() const noexcept {
+		if (!scene_) return {};
+		return scene_->antialiasing_modes();
+	}
+
+	void application::set_antialiasing(pyxel::antialiasing mode) {
+		antialiasing_ = mode;
+		if (scene_) scene_->set_antialiasing(mode);
+		settings_changed();
 	}
 
 	void application::set_vsync(bool on) {
@@ -448,6 +465,9 @@ namespace inspector {
 
 	namespace {
 		std::string key_of(std::filesystem::path const& path) { return pyxel::as_str(path.u8string()); }
+
+		// by the values of pyxel::antialiasing
+		constexpr std::array antialiasing_names{"off"sv, "fxaa"sv, "taa"sv};
 	}  // namespace
 
 	void application::load_settings(pyxel::app::settings const& file) {
@@ -455,6 +475,12 @@ namespace inspector {
 			show_demo_ = options->get("demo") == "true"sv;
 			// on, unless the file says otherwise
 			vsync_ = options->get("vsync") != "false"sv;
+			// off, unless the file names another mode
+			antialiasing_ = pyxel::antialiasing::off;
+			auto const mode = options->get("antialiasing");
+			for (size_t index = 0; index < antialiasing_names.size(); ++index) {
+				if (mode == antialiasing_names[index]) antialiasing_ = static_cast<pyxel::antialiasing>(index);
+			}
 		}
 
 		auto const* models = file.find(models_section);
@@ -501,6 +527,8 @@ namespace inspector {
 		auto& options = file.section(options_section);
 		options.set("demo", show_demo_ ? "true"s : "false"s);
 		options.set("vsync", vsync_ ? "true"s : "false"s);
+		if (auto const index = static_cast<size_t>(antialiasing_); index < antialiasing_names.size())
+			options.set("antialiasing", std::string{antialiasing_names[index]});
 
 		auto& models = file.section(models_section);
 

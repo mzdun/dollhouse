@@ -6,14 +6,17 @@ include(shaders)
 add_imgui_binding(imgui-sdlgpu3 sdlgpu3 LINK SDL3::SDL3)
 
 set(SRCS
+    include/pyxel/sdl3/gpu/antialias_pass.hpp
     include/pyxel/sdl3/gpu/device.hpp
     include/pyxel/sdl3/gpu/imgui_pass.hpp
     include/pyxel/sdl3/gpu/imgui_stack.hpp
     include/pyxel/sdl3/gpu/renderer.hpp
     include/pyxel/sdl3/gpu/resource.hpp
     include/pyxel/sdl3/gpu/scene_pass.hpp
+    include/pyxel/sdl3/gpu/temporal_pass.hpp
     include/pyxel/sdl3/gpu/tone_map_pass.hpp
 
+    src/antialias_pass.cpp
     src/compiled_shader.hpp
     src/device.cpp
     src/draw_order.cpp
@@ -29,6 +32,8 @@ set(SRCS
     src/scene_uniforms.hpp
     src/shader.cpp
     src/shader.hpp
+    src/temporal_pass.cpp
+    src/temporal_uniforms.hpp
     src/tone_map_pass.cpp
     src/tone_map_uniforms.hpp
 )
@@ -45,12 +50,14 @@ add_shaders(pyxel-sdl3-gpu
     NAMESPACE pyxel::sdl3::gpu::shaders
     TYPE_HEADER compiled_shader.hpp
     SOURCES
+        src/shaders/fullscreen.vert.hlsl
+        src/shaders/fxaa.frag.hlsl
         src/shaders/scene.frag.hlsl
         src/shaders/scene.vert.hlsl
         src/shaders/sky.frag.hlsl
         src/shaders/sky.vert.hlsl
+        src/shaders/taa.frag.hlsl
         src/shaders/tone_map.frag.hlsl
-        src/shaders/tone_map.vert.hlsl
     INCLUDES
         src/shaders/area_light.hlsli
         src/shaders/brdf.hlsli
