@@ -153,6 +153,9 @@ namespace inspector {
 		// the last stamp of loaded::resets, which started the model over
 		unsigned resets_applied_{0};
 		bool show_demo_{false};
+		// the first frame looked for a saved layout, and built one without
+		// it (see draw_ui())
+		bool layout_checked_{false};
 		// what the last run left of the model, to be restored, once the
 		// model is loaded
 		std::optional<kept_model> kept_{};
