@@ -124,4 +124,38 @@ namespace pyxel {
 	std::vector<punctual_light> punctual_lights(gfx::loaded_model const& model,
 	                                            std::span<glm::mat4 const> moves = {},
 	                                            std::span<double const> light_factors = {});
+
+	// An area light, in the world: a rectangle or an ellipse around
+	// `center`, spanned by the two half axes, glowing evenly towards
+	// `direction` (see gfx::light::area_t).
+	struct area_light {
+		glm::vec3 center{};
+		// the local x of the light, times half of the width
+		glm::vec3 half_width{0.5f, 0.0f, 0.0f};
+		// the local y of the light, times half of the height
+		glm::vec3 half_height{0.0f, 0.5f, 0.0f};
+		// the side the light shines to, the local -z; normalized
+		glm::vec3 direction{0.0f, 0.0f, -1.0f};
+		// an ellipse fitting in the rectangle of the half axes, instead
+		bool ellipse{false};
+		// linear RGB times the luminance of the surface, in cd/m²: the
+		// intensity spread over the surface, as a flat surface glowing
+		// evenly has the intensity of its luminance times its area
+		// straight ahead
+		glm::vec3 radiance{};
+		// where the light reaches zero; none is infinite
+		std::optional<float> range{};
+		// the cosine of half of the spread, the largest angle off the
+		// direction the light reaches; 0 for the whole front half-space
+		float cos_half_spread{0.0f};
+
+		bool operator==(area_light const&) const = default;
+	};
+
+	// The area lights of the model, placed, switched and left out as in
+	// punctual_lights(); a light with no surface left in the world, e.g.
+	// scaled down to nothing, is left out as well.
+	std::vector<area_light> area_lights(gfx::loaded_model const& model,
+	                                    std::span<glm::mat4 const> moves = {},
+	                                    std::span<double const> light_factors = {});
 }  // namespace pyxel

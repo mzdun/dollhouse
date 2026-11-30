@@ -82,15 +82,40 @@ namespace pyxel::sdl3::gpu::scene {
 		std::uint32_t pad[3]{};
 	};
 
-	// as many lights as the shader takes; MAX_LIGHTS in scene.hlsli
+	// one area light of the model, in the world (see pyxel::area_light)
+	struct area_light {
+		glm::vec3 center{};
+		// 0 for no range
+		float range{};
+		// the local x of the light, times half of the width
+		glm::vec3 half_width{};
+		// the cosine of half of the spread; 0 for the whole front
+		float cos_half_spread{};
+		// the local y of the light, times half of the height
+		glm::vec3 half_height{};
+		// 1 for an ellipse, 0 for a rectangle
+		std::uint32_t ellipse{};
+		// the side the light shines to; normalized
+		glm::vec3 direction{0.0f, 0.0f, -1.0f};
+		float pad4{};
+		// linear RGB times cd/m²
+		glm::vec3 radiance{};
+		float pad5{};
+	};
+
+	// as many lights as the shader takes; MAX_LIGHTS and MAX_AREA_LIGHTS in
+	// scene.hlsli
 	inline constexpr unsigned max_lights = 32;
+	inline constexpr unsigned max_area_lights = 8;
 
 	// fragment slot 2, once a frame
 	struct lights_uniforms {
 		// how many of the lights are used
 		std::uint32_t count{};
-		std::uint32_t pad[3]{};
+		std::uint32_t area_count{};
+		std::uint32_t pad[2]{};
 		punctual_light lights[max_lights]{};
+		area_light area_lights[max_area_lights]{};
 	};
 
 	inline constexpr unsigned draw_slot = 0;      // vertex
@@ -99,9 +124,19 @@ namespace pyxel::sdl3::gpu::scene {
 	inline constexpr unsigned lights_slot = 2;    // fragment
 	inline constexpr unsigned fragment_uniforms = 3;
 
-	// the samplers of the fragment shader, in the order of their slots
-	enum class sampler_slot : unsigned { base_color, metallic_roughness, occlusion, emissive, normal };
-	inline constexpr unsigned fragment_samplers = 5;
+	// the samplers of the fragment shader, in the order of their slots: the
+	// ones of the material, then the tables of the area lights
+	enum class sampler_slot : unsigned {
+		base_color,
+		metallic_roughness,
+		occlusion,
+		emissive,
+		normal,
+		ltc_matrix,
+		ltc_scale
+	};
+	inline constexpr unsigned material_samplers = 5;
+	inline constexpr unsigned fragment_samplers = 7;
 
 	static_assert(sizeof(glm::vec3) == 12 && sizeof(glm::vec4) == 16 && sizeof(glm::mat4) == 64);
 
@@ -141,8 +176,19 @@ namespace pyxel::sdl3::gpu::scene {
 	static_assert(offsetof(punctual_light, cone_offset) == 44);
 	static_assert(offsetof(punctual_light, directional) == 48);
 
-	static_assert(sizeof(lights_uniforms) == 16 + 64 * max_lights);
+	static_assert(sizeof(area_light) == 80);
+	static_assert(offsetof(area_light, range) == 12);
+	static_assert(offsetof(area_light, half_width) == 16);
+	static_assert(offsetof(area_light, cos_half_spread) == 28);
+	static_assert(offsetof(area_light, half_height) == 32);
+	static_assert(offsetof(area_light, ellipse) == 44);
+	static_assert(offsetof(area_light, direction) == 48);
+	static_assert(offsetof(area_light, radiance) == 64);
+
+	static_assert(sizeof(lights_uniforms) == 16 + 64 * max_lights + 80 * max_area_lights);
+	static_assert(offsetof(lights_uniforms, area_count) == 4);
 	static_assert(offsetof(lights_uniforms, lights) == 16);
+	static_assert(offsetof(lights_uniforms, area_lights) == 16 + 64 * max_lights);
 
 	// the vertex buffer: positions, normals, both sets of texture
 	// coordinates and tangents, interleaved, at the locations of

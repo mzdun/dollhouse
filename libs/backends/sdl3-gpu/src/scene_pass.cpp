@@ -17,8 +17,18 @@
 #include <vector>
 
 #include "draw_order.hpp"
+#include "ltc_tables.hpp"
 #include "packed_model.hpp"
 #include "scene_uniforms.hpp"
+
+#ifdef __GNUC__
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wnull-dereference"
+#endif
+#include <glm/gtc/packing.hpp>
+#ifdef __GNUC__
+#pragma GCC diagnostic pop
+#endif
 
 namespace pyxel::sdl3::gpu {
 	namespace {
@@ -265,6 +275,82 @@ namespace pyxel::sdl3::gpu {
 			return result;
 		}
 
+		// The tables of the area lights (see ltc_tables.hpp), as textures of
+		// 16-bit floats, which every GPU filters: the matrix, then the
+		// scale, in red and green.
+		std::array<texture_ptr, 2> upload_ltc_tables(SDL_GPUDevice* device, SDL_GPUCommandBuffer* commands) {
+			constexpr size_t texels = size_t{ltc::size} * ltc::size;
+			constexpr size_t texture_bytes = texels * 4 * sizeof(std::uint16_t);
+			static_assert(texture_bytes % texture_alignment == 0);
+
+			std::vector<std::uint16_t> halves(2 * texels * 4);
+			for (size_t texel = 0; texel < texels; ++texel) {
+				for (size_t channel = 0; channel < 4; ++channel)
+					halves[texel * 4 + channel] = glm::packHalf1x16(ltc::matrix[texel * 4 + channel]);
+				halves[(texels + texel) * 4 + 0] = glm::packHalf1x16(ltc::scale[texel * 2 + 0]);
+				halves[(texels + texel) * 4 + 1] = glm::packHalf1x16(ltc::scale[texel * 2 + 1]);
+			}
+
+			std::array<texture_ptr, 2> result{};
+			for (auto& texture : result) {
+				SDL_GPUTextureCreateInfo info{};
+				info.type = SDL_GPU_TEXTURETYPE_2D;
+				info.format = SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT;
+				info.width = ltc::size;
+				info.height = ltc::size;
+				info.layer_count_or_depth = 1;
+				info.num_levels = 1;
+				info.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+				texture = texture_ptr{device, SDL_CreateGPUTexture(device, &info)};
+				if (!texture) throw_error("SDL_CreateGPUTexture");
+			}
+
+			SDL_GPUTransferBufferCreateInfo transfer_info{};
+			transfer_info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+			transfer_info.size = static_cast<Uint32>(2 * texture_bytes);
+			// released once the copy below is done
+			transfer_buffer_ptr transfer{device, SDL_CreateGPUTransferBuffer(device, &transfer_info)};
+			if (!transfer) throw_error("SDL_CreateGPUTransferBuffer");
+			auto* const mapped = SDL_MapGPUTransferBuffer(device, transfer.get(), false);
+			if (!mapped) throw_error("SDL_MapGPUTransferBuffer");
+			std::memcpy(mapped, halves.data(), 2 * texture_bytes);
+			SDL_UnmapGPUTransferBuffer(device, transfer.get());
+
+			SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(commands);
+			if (!copy) throw_error("SDL_BeginGPUCopyPass");
+			for (size_t index = 0; index < result.size(); ++index) {
+				SDL_GPUTextureTransferInfo source{};
+				source.transfer_buffer = transfer.get();
+				source.offset = static_cast<Uint32>(index * texture_bytes);
+				source.pixels_per_row = ltc::size;
+				source.rows_per_layer = ltc::size;
+				SDL_GPUTextureRegion destination{};
+				destination.texture = result[index].get();
+				destination.w = ltc::size;
+				destination.h = ltc::size;
+				destination.d = 1;
+				SDL_UploadToGPUTexture(copy, &source, &destination, false);
+			}
+			SDL_EndGPUCopyPass(copy);
+			return result;
+		}
+
+		// linear between the texels, clamped at the edges
+		sampler_ptr create_table_sampler(SDL_GPUDevice* device) {
+			SDL_GPUSamplerCreateInfo info{};
+			info.min_filter = SDL_GPU_FILTER_LINEAR;
+			info.mag_filter = SDL_GPU_FILTER_LINEAR;
+			info.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST;
+			info.address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+			info.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+			info.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+			info.min_lod = 0.0f;
+			info.max_lod = 0.0f;
+			sampler_ptr result{device, SDL_CreateGPUSampler(device, &info)};
+			if (!result) throw_error("SDL_CreateGPUSampler");
+			return result;
+		}
+
 		SDL_GPUFilter to_filter(loaded_model::filter filter) noexcept {
 			return filter == loaded_model::filter::nearest ? SDL_GPU_FILTER_NEAREST : SDL_GPU_FILTER_LINEAR;
 		}
@@ -314,10 +400,16 @@ namespace pyxel::sdl3::gpu {
 		std::vector<texture_ptr> linear_images{};
 		// what a mesh with no texture reads; uploaded with the first model
 		texture_ptr white{};
+		// the tables of the area lights, in the order of
+		// scene::sampler_slot, and how they are read; uploaded with the
+		// first model, too
+		std::array<texture_ptr, 2> ltc_tables{};
+		sampler_ptr table_sampler{};
 		// one for each sampling the textures have had, created as they come
 		std::vector<std::pair<loaded_model::sampler, sampler_ptr>> samplers{};
-		// one per mesh, in the order of scene::sampler_slot
-		std::vector<std::array<SDL_GPUTextureSamplerBinding, scene::fragment_samplers>> bindings{};
+		// one per mesh, in the order of scene::sampler_slot, up to the
+		// tables of the area lights
+		std::vector<std::array<SDL_GPUTextureSamplerBinding, scene::material_samplers>> bindings{};
 		// the model set since the last frame, not uploaded yet
 		std::optional<packed_model> pending{};
 		std::vector<draw_item> draws{};
@@ -361,7 +453,7 @@ namespace pyxel::sdl3::gpu {
 
 	void scene_pass::set_lights(std::vector<punctual_light> const& lights) {
 		auto& block = state_->lights;
-		block = {};
+		std::ranges::fill(block.lights, scene::punctual_light{});
 		auto const count = std::min<size_t>(lights.size(), scene::max_lights);
 		for (size_t index = 0; index < count; ++index) {
 			auto const& light = lights[index];
@@ -376,6 +468,26 @@ namespace pyxel::sdl3::gpu {
 			};
 		}
 		block.count = static_cast<std::uint32_t>(count);
+	}
+
+	void scene_pass::set_area_lights(std::vector<area_light> const& lights) {
+		auto& block = state_->lights;
+		std::ranges::fill(block.area_lights, scene::area_light{});
+		auto const count = std::min<size_t>(lights.size(), scene::max_area_lights);
+		for (size_t index = 0; index < count; ++index) {
+			auto const& light = lights[index];
+			block.area_lights[index] = {
+			    .center = light.center,
+			    .range = light.range.value_or(0.0f),
+			    .half_width = light.half_width,
+			    .cos_half_spread = light.cos_half_spread,
+			    .half_height = light.half_height,
+			    .ellipse = light.ellipse ? 1u : 0u,
+			    .direction = light.direction,
+			    .radiance = light.radiance,
+			};
+		}
+		block.area_count = static_cast<std::uint32_t>(count);
 	}
 
 	void scene_pass::prepare(SDL_GPUCommandBuffer* commands) {
@@ -445,6 +557,10 @@ namespace pyxel::sdl3::gpu {
 			loaded_model::image const pixel{.width = 1, .height = 1, .pixels = {255, 255, 255, 255}};
 			std::uint8_t const wanted[] = {1};
 			white = std::move(upload_images(device, commands, {&pixel, 1}, wanted, color_space::srgb).front());
+		}
+		if (!ltc_tables[0]) {
+			ltc_tables = upload_ltc_tables(device, commands);
+			table_sampler = create_table_sampler(device);
 		}
 
 		// an image used both ways is uploaded twice; a vector<bool> has no
@@ -520,6 +636,14 @@ namespace pyxel::sdl3::gpu {
 		if (items.empty()) return;
 
 		SDL_BindGPUGraphicsPipeline(target, with);
+
+		// the tables of the area lights, the same for every draw
+		std::array<SDL_GPUTextureSamplerBinding, scene::fragment_samplers - scene::material_samplers> const tables{{
+		    {.texture = ltc_tables[0].get(), .sampler = table_sampler.get()},
+		    {.texture = ltc_tables[1].get(), .sampler = table_sampler.get()},
+		}};
+		SDL_BindGPUFragmentSamplers(target, scene::material_samplers, tables.data(),
+		                            static_cast<Uint32>(tables.size()));
 
 		SDL_GPUBufferBinding vertex_binding{};
 		vertex_binding.buffer = vertices.get();

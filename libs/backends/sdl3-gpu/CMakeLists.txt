@@ -19,6 +19,8 @@ set(SRCS
     src/draw_order.hpp
     src/imgui_pass.cpp
     src/imgui_stack.cpp
+    src/ltc_tables.cpp
+    src/ltc_tables.hpp
     src/packed_model.cpp
     src/packed_model.hpp
     src/renderer.cpp
@@ -30,6 +32,9 @@ source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${SRCS})
 
 add_library(pyxel-sdl3-gpu ${SRCS})
 
+# the notice of the tables of src/ltc_tables.cpp, which the binaries carry
+install(FILES ${PROJECT_SOURCE_DIR}/data/licenses/ltc_code.txt DESTINATION share/doc/dollhouse/licenses)
+
 add_shaders(pyxel-sdl3-gpu
     HEADER scene_shaders.hpp
     NAMESPACE pyxel::sdl3::gpu::shaders
@@ -38,6 +43,7 @@ add_shaders(pyxel-sdl3-gpu
         src/shaders/scene.frag.hlsl
         src/shaders/scene.vert.hlsl
     INCLUDES
+        src/shaders/area_light.hlsli
         src/shaders/brdf.hlsli
         src/shaders/scene.hlsli
         src/shaders/tone_map.hlsli

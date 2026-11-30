@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <numbers>
 #include <optional>
 #include <pyxel/scene.hpp>
 #include <span>
@@ -15,6 +16,22 @@ namespace pyxel {
 			auto const value = static_cast<float>(channel) / 255.0f;
 			if (value <= 0.04045f) return value / 12.92f;
 			return std::pow((value + 0.055f) / 1.055f, 2.4f);
+		}
+
+		// The factor of the light source describing each light, or none
+		// for the lights no source describes; a light described by more
+		// than one takes the largest, as a glowing node does.
+		std::vector<std::optional<float>> source_factors(gfx::loaded_model const& model,
+		                                                 std::span<double const> light_factors) {
+			std::vector<std::optional<float>> factors(model.lights.size());
+			for (size_t index = 0; index < model.objects.size(); ++index) {
+				auto const light = model.objects[index].light;
+				if (!light || *light >= factors.size()) continue;
+				auto const factor = index < light_factors.size() ? static_cast<float>(light_factors[index]) : 1.0f;
+				auto& value = factors[*light];
+				value = value ? std::max(*value, factor) : factor;
+			}
+			return factors;
 		}
 	}  // namespace
 
@@ -61,18 +78,7 @@ namespace pyxel {
 	std::vector<punctual_light> punctual_lights(gfx::loaded_model const& model,
 	                                            std::span<glm::mat4 const> moves,
 	                                            std::span<double const> light_factors) {
-		// the factor of the light source describing each light; a light
-		// described by more than one takes the largest, as a glowing node
-		// does
-		std::vector<std::optional<float>> factors(model.lights.size());
-		for (size_t index = 0; index < model.objects.size(); ++index) {
-			auto const light = model.objects[index].light;
-			if (!light || *light >= factors.size()) continue;
-			auto const factor = index < light_factors.size() ? static_cast<float>(light_factors[index]) : 1.0f;
-			auto& value = factors[*light];
-			value = value ? std::max(*value, factor) : factor;
-		}
-
+		auto const factors = source_factors(model, light_factors);
 		auto const world = model.world_matrices(moves);
 		std::vector<punctual_light> result{};
 		result.reserve(model.lights.size());
@@ -104,6 +110,49 @@ namespace pyxel {
 				light.cone_offset = -cos_outer * light.cone_scale;
 			}
 			result.push_back(light);
+		}
+		return result;
+	}
+
+	std::vector<area_light> area_lights(gfx::loaded_model const& model,
+	                                    std::span<glm::mat4 const> moves,
+	                                    std::span<double const> light_factors) {
+		auto const factors = source_factors(model, light_factors);
+		auto const world = model.world_matrices(moves);
+		std::vector<area_light> result{};
+		for (size_t index = 0; index < model.lights.size(); ++index) {
+			auto const& source = model.lights[index];
+			if (source.type != gfx::light_type::area || source.node >= world.size()) continue;
+			auto const factor = factors[index].value_or(1.0f);
+			if (factor <= 0.0f) continue;
+
+			auto const square = source.shape == gfx::area_shape::square || source.shape == gfx::area_shape::disk;
+			auto const ellipse = source.shape == gfx::area_shape::disk || source.shape == gfx::area_shape::ellipse;
+			auto const height = square ? source.width : source.height;
+
+			auto const& matrix = world[source.node];
+			auto const half_width = glm::vec3{matrix * glm::vec4{source.width / 2, 0.0f, 0.0f, 0.0f}};
+			auto const half_height = glm::vec3{matrix * glm::vec4{0.0f, height / 2, 0.0f, 0.0f}};
+			// the light shines to the side the surface faces; a matrix
+			// mirroring the light turns the surface over, but not the
+			// side it shines to
+			auto const direction = glm::vec3{matrix * glm::vec4{0.0f, 0.0f, -1.0f, 0.0f}};
+			auto const length = glm::length(direction);
+			auto const normal = glm::cross(half_width, half_height);
+			auto surface = 4.0f * glm::length(normal);
+			if (ellipse) surface *= std::numbers::pi_v<float> / 4;
+			if (!(length > 0.0f) || !(surface > 0.0f) || !std::isfinite(surface)) continue;
+
+			result.push_back({
+			    .center = glm::vec3{matrix[3]},
+			    .half_width = half_width,
+			    .half_height = half_height,
+			    .direction = direction / length,
+			    .ellipse = ellipse,
+			    .radiance = source.color * (factor / surface),
+			    .range = source.range,
+			    .cos_half_spread = std::max(std::cos(source.spread / 2), 0.0f),
+			});
 		}
 		return result;
 	}

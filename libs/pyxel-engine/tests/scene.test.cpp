@@ -239,5 +239,111 @@ namespace pyxel::testing {
 		}
 
 		TEST(punctual_lights, empty_model) { EXPECT_TRUE(punctual_lights(gfx::loaded_model{}).empty()); }
+
+		// the lamp of lamps(), with area lights of each shape in it
+		gfx::loaded_model panels() {
+			auto model = lamps();
+			auto const pi = std::numbers::pi_v<float>;
+			model.lights = {
+			    {.name = "strip",
+			     .node = 1,
+			     .type = gfx::light_type::area,
+			     .color = {4, 8, 12},
+			     .range = 3.0f,
+			     .shape = gfx::area_shape::rectangle,
+			     .width = 2.0f,
+			     .height = 0.5f,
+			     .spread = pi},
+			    {.name = "tile",
+			     .node = 1,
+			     .type = gfx::light_type::area,
+			     .color = {1, 1, 1},
+			     .shape = gfx::area_shape::square,
+			     .width = 0.5f,
+			     .height = 7.0f,  // not used by squares
+			     .spread = pi / 2},
+			    {.name = "plate",
+			     .node = 1,
+			     .type = gfx::light_type::area,
+			     .color = {1, 1, 1},
+			     .shape = gfx::area_shape::disk,
+			     .width = 2.0f,
+			     .spread = pi},
+			    {.name = "bulb", .node = 1, .type = gfx::light_type::point},
+			    {.name = "flat", .node = 1, .type = gfx::light_type::area, .width = 0.0f, .spread = pi},
+			    {.name = "nowhere", .node = 7, .type = gfx::light_type::area, .width = 1.0f},
+			};
+			return model;
+		}
+
+		TEST(area_lights, placed_by_their_nodes) {
+			auto const lights = area_lights(panels());
+			ASSERT_EQ(lights.size(), 3u);
+
+			auto const& strip = lights[0];
+			expect_near(strip.center, {1, 2, 3});
+			// the lamp turns a quarter around x: y goes to z, -z to y
+			expect_near(strip.half_width, {1, 0, 0});
+			expect_near(strip.half_height, {0, 0, 0.25f});
+			expect_near(strip.direction, {0, 1, 0});
+			EXPECT_FALSE(strip.ellipse);
+			EXPECT_EQ(strip.range, 3.0f);
+			EXPECT_NEAR(strip.cos_half_spread, 0.0f, 1e-6f);
+
+			// a square takes its width for the height, too
+			auto const& tile = lights[1];
+			expect_near(tile.half_height, {0, 0, 0.25f});
+			EXPECT_NEAR(tile.cos_half_spread, std::cos(std::numbers::pi_v<float> / 4), 1e-6f);
+			EXPECT_EQ(tile.range, std::nullopt);
+
+			EXPECT_TRUE(lights[2].ellipse);
+			expect_near(lights[2].half_height, {0, 0, 1});
+		}
+
+		TEST(area_lights, intensity_spread_over_the_surface) {
+			auto const lights = area_lights(panels());
+			ASSERT_EQ(lights.size(), 3u);
+			// 2 m by 0.5 m
+			expect_near(lights[0].radiance, {4, 8, 12});
+			// 0.5 m by 0.5 m
+			expect_near(lights[1].radiance, glm::vec3{4});
+			// a disk 2 m across
+			expect_near(lights[2].radiance, glm::vec3{1 / std::numbers::pi_v<float>});
+		}
+
+		TEST(area_lights, scaled_with_their_nodes) {
+			std::vector<glm::mat4> const moves{glm::scale(glm::mat4{1.0f}, glm::vec3{2.0f}), glm::mat4{1.0f}};
+			auto const lights = area_lights(panels(), moves);
+			ASSERT_EQ(lights.size(), 3u);
+			expect_near(lights[0].center, {2, 4, 6});
+			expect_near(lights[0].half_width, {2, 0, 0});
+			// the same intensity, over four times the surface
+			expect_near(lights[0].radiance, {1, 2, 3});
+		}
+
+		TEST(area_lights, with_the_factor_of_their_source) {
+			auto model = panels();
+			model.objects.resize(1);
+			model.objects[0].object.kind = gfx::interactions::object_kind::light;
+			model.objects[0].light = 0;
+
+			std::vector<double> const half{0.5};
+			auto lights = area_lights(model, {}, half);
+			ASSERT_EQ(lights.size(), 3u);
+			expect_near(lights[0].radiance, {2, 4, 6});
+
+			std::vector<double> const off{0.0};
+			lights = area_lights(model, {}, off);
+			ASSERT_EQ(lights.size(), 2u);
+			EXPECT_TRUE(lights[1].ellipse);
+		}
+
+		TEST(area_lights, punctual_lights_leave_them_out) {
+			auto const lights = punctual_lights(panels());
+			ASSERT_EQ(lights.size(), 1u);
+			EXPECT_FALSE(lights[0].directional);
+		}
+
+		TEST(area_lights, empty_model) { EXPECT_TRUE(area_lights(gfx::loaded_model{}).empty()); }
 	}  // namespace
 }  // namespace pyxel::testing
