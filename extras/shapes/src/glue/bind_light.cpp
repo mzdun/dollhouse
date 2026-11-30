@@ -185,7 +185,10 @@ namespace shapes::glue {
 		         "1 / d^2, windowed to zero at `range`, if any; infinite at zero distance.")
 		    .def("illuminance_at", &light::illuminance_at, "point"_a,
 		         "Illuminance at `point`, given in the local space of the light, in lux, on a surface facing the "
-		         "light: the intensity, with the falloff and the spot cone or the area spread.")
+		         "light: the intensity, with the falloff and the spot cone. An area light glows evenly over its "
+		         "surface, to its front, with the intensity straight ahead; the light from all of the surface is "
+		         "added up, on a surface facing its nearest point, and the spread and the range are measured from "
+		         "that point.")
 		    .def(py::self == py::self)
 		    .def(py::self != py::self)
 		    .def("__repr__", &light_repr);
