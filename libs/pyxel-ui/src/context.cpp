@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Marcin Zdun
 // This code is licensed under MIT license (see LICENSE for details)
 
+#include <imgui_internal.h>
 #include <algorithm>
 #include <cfloat>
 #include <cstddef>
@@ -427,6 +428,7 @@ namespace pyxel::ui {
 	// is the one of the frame, unless the application draws it itself
 	void context::end_frame() {
 		ImGui::SetCurrentContext(ctx_.get());
+		watch_selected_tabs();
 		ImGui::Render();
 
 		ImGuiIO const& io = ImGui::GetIO();
@@ -436,6 +438,21 @@ namespace pyxel::ui {
 			if (shape) target_->set_cursor(*shape);
 		}
 		target_ = nullptr;
+	}
+
+	// ImGui keeps the selected tab of each dock node in the layout, but
+	// choosing another tab does not mark the layout as changed, so the
+	// choice would be saved only with the next change of something else
+	void context::watch_selected_tabs() {
+		ImGuiID hash = 0;
+		for (auto const& entry : ctx_->DockContext.Nodes.Data) {
+			auto const* const node = static_cast<ImGuiDockNode const*>(entry.val_p);
+			if (!node) continue;
+			hash = ImHashData(&node->ID, sizeof(node->ID), hash);
+			hash = ImHashData(&node->SelectedTabId, sizeof(node->SelectedTabId), hash);
+		}
+		if (selected_tabs_ && *selected_tabs_ != hash) ImGui::MarkIniSettingsDirty();
+		selected_tabs_ = hash;
 	}
 
 	void context::load_layout(std::string_view text) {
