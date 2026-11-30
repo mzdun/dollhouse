@@ -93,11 +93,6 @@ Each stage ends with something that runs. Stage 3 (Plans) does not depend on the
 - [x] Fallback sky box (the only one in Inspector)
 - [x] Light from the sun, without shadows
 - [x] Light sources from the model, without shadows
-- [ ] Advanced glTF import
-  - [ ] `KHR_materials_transmission`
-  - [ ] `KHR_materials_volume`
-  - [ ] `KHR_materials_specular`: the strength and the color of the reflection of the dielectrics, in place of the 4% of glTF 2
-  - [ ] The `texCoord` of `KHR_texture_transform`, which picks another set of texture coordinates
 
 ## Stage 2: Inspector as a tester
 
@@ -239,3 +234,8 @@ Driven by measurements, not done up front.
 - [ ] MacOS implementation
   - [ ] Shader pipeline: MSL for Metal, once macOS is built (SDL_shadercross from the SPIR-V)
   - [ ] Native file watcher backends base on FSEvents
+- [ ] Advanced glTF import
+  - [ ] `KHR_materials_transmission`
+  - [ ] `KHR_materials_volume`
+  - [ ] `KHR_materials_specular`: the strength and the color of the reflection of the dielectrics, in place of the 4% of glTF 2
+  - [ ] The `texCoord` of `KHR_texture_transform`, which picks another set of texture coordinates
