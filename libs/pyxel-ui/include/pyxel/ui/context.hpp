@@ -71,6 +71,7 @@ namespace pyxel::ui {
 		static void set_ime_data(ImGuiContext*, ImGuiViewport*, ImGuiPlatformImeData* data);
 
 		void handle_gamepads();
+		void watch_selected_tabs();
 
 		imgui_context_ptr ctx_;
 		app::platform* platform_{};
@@ -81,5 +82,7 @@ namespace pyxel::ui {
 		// the mouse buttons held, one bit for each ImGuiMouseButton
 		unsigned mouse_buttons_{};
 		std::map<input::gamepad_id, gamepad_state> gamepads_{};
+		// the selected tabs of the dock nodes, hashed, as of the last frame
+		std::optional<ImGuiID> selected_tabs_{};
 	};
 }  // namespace pyxel::ui

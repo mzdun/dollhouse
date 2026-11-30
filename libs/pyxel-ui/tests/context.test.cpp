@@ -6,6 +6,7 @@
 #include <imgui_internal.h>
 #include <cfloat>
 #include <cstdint>
+#include <cstdio>
 #include <fstream>
 #include <initializer_list>
 #include <iterator>
@@ -538,5 +539,48 @@ namespace pyxel::ui::testing {
 		EXPECT_NE(std::string::npos, saved->find("[Window][panel]\nPos=10,20\n")) << *saved;
 		EXPECT_FALSE(ui.save_layout(false));
 		EXPECT_EQ(saved, ui.save_layout(true));
+	}
+
+	TEST_F(headless, layout_after_another_tab) {
+		// two tabs of one dock node; the last one docked is selected
+		auto const panels = [&](bool build, bool focus_first = false) {
+			frame();
+			auto const dockspace = ImGui::DockSpaceOverViewport();
+			if (focus_first) ImGui::SetNextWindowFocus();
+			if (build) {
+				ImGui::DockBuilderDockWindow("first", dockspace);
+				ImGui::DockBuilderDockWindow("second", dockspace);
+				ImGui::DockBuilderFinish(dockspace);
+			}
+			for (auto const* name : {"first", "second"}) {
+				ImGui::Begin(name);
+				ImGui::End();
+			}
+			end();
+		};
+		// ImGui waits a while after the change; at 16 ms a frame, 30 frames
+		// are about 0.5 s
+		auto const settled = [&] {
+			std::optional<std::string> saved{};
+			for (int index = 0; index < 30; ++index) {
+				panels(false);
+				if (auto text = ui.save_layout(false)) saved = std::move(text);
+			}
+			return saved;
+		};
+
+		panels(true);
+		settled();
+		auto const* const first = ImGui::FindWindowByName("first");
+		ASSERT_NE(nullptr, first);
+		ASSERT_NE(nullptr, first->DockNode);
+		ASSERT_NE(first->TabId, first->DockNode->SelectedTabId);
+
+		panels(false, true);
+		auto const saved = settled();
+		ASSERT_TRUE(saved);
+		char selected[32]{};
+		std::snprintf(selected, sizeof(selected), " Selected=0x%08X", first->TabId);
+		EXPECT_NE(std::string::npos, saved->find(selected)) << *saved;
 	}
 }  // namespace pyxel::ui::testing
