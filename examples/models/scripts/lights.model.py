@@ -31,7 +31,7 @@ _dark_glass_rgb = rgb(22, 22, 22)
 _wood = library.register_paint(rgb(226, 196, 152), roughness=0.55)
 _black_plastic = library.register_paint(rgb(22, 22, 22), roughness=0.4)
 _bulb_glass = library.register_paint(
-    rgb(255, 242, 244), roughness=0.05, emissive=rgb(255, 255, 255)
+    rgb(255, 242, 244), roughness=0.05, metallic=0.8, emissive=rgb(255, 255, 255)
 )
 
 _red_plastic = library.register_paint(rgb(180, 22, 22), roughness=0.4)
@@ -153,7 +153,7 @@ def _add_lamp(
     glass_cover = lamp.add_group(
         name=f"{name}-glass-cover",
         material=library.register_paint(
-            glass_color, roughness=0.05, emissive=emissive_color
+            glass_color, roughness=0.05, metallic=0.8, emissive=emissive_color
         ),
     )
     glass_cover.add(glass)

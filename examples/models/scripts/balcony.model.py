@@ -22,7 +22,9 @@ from shapes import (
 )
 
 _frame_material = library.register_paint(rgb(255, 255, 255), roughness=0.9)
-_glass_material = library.register_paint(rgb(61, 162, 205, 0.43), roughness=0.1)
+_glass_material = library.register_paint(
+    rgb(61, 162, 205, 0.43), roughness=0.1, metallic=0.8
+)
 
 _offset = mm(25)
 _door_size = size(width=cm(180), height=cm(230), depth=cm(8))

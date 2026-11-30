@@ -17,9 +17,9 @@ from shapes import (
 )
 
 _concrete = library.register_paint(rgb(220, 220, 220))
-_red = library.register_paint(rgb(255, 0, 0, 0.4), roughness=0.1)
-_green = library.register_paint(rgb(0, 255, 0, 0.4), roughness=0.1)
-_blue = library.register_paint(rgb(0, 0, 255, 0.4), roughness=0.1)
+_red = library.register_paint(rgb(255, 0, 0, 0.4), roughness=0.1, metallic=0.6)
+_green = library.register_paint(rgb(0, 255, 0, 0.4), roughness=0.1, metallic=0.6)
+_blue = library.register_paint(rgb(0, 0, 255, 0.4), roughness=0.1, metallic=0.6)
 
 
 def _centered(width: length, height: length, depth: length):
