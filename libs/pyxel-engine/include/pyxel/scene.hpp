@@ -60,6 +60,21 @@ namespace pyxel {
 		reinhard = 3,
 	};
 
+	// How the edges of the tone-mapped image are smoothed, before the UI is
+	// drawn over it.
+	enum class antialiasing : std::uint32_t {
+		// the edges stay as rasterized
+		off = 0,
+		// a pass over the finished image, looking for the edges by the
+		// contrast of the luma and blending across them (Fast Approximate
+		// Anti-Aliasing); softens the textures a little, too
+		fxaa = 1,
+		// the camera moved by a fraction of a pixel each frame, and the frames
+		// blended over time (Temporal Anti-Aliasing); the smoothest edges,
+		// but a little blur, and a short trail behind what moves on its own
+		taa = 2,
+	};
+
 	// The light of the scene, in the units the scene shaders take: linear
 	// RGB times lux.
 	struct lighting {

@@ -13,6 +13,7 @@
 #include <pyxel/orbit.hpp>
 #include <pyxel/scene.hpp>
 #include <pyxel/sun.hpp>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -73,6 +74,13 @@ namespace inspector {
 		bool vsync() const noexcept { return renderer_ && renderer_->vsync(); }
 		bool can_turn_vsync_off() const noexcept { return renderer_ && renderer_->can_turn_vsync_off(); }
 		void set_vsync(bool on);
+		// as in use: off, while the one chosen is not in
+		// antialiasing_modes(); the choice is kept in the settings, as the
+		// VSync
+		pyxel::antialiasing antialiasing() const noexcept;
+		void set_antialiasing(pyxel::antialiasing mode);
+		// what the GPU can do, off first; empty before the stack is created
+		std::span<pyxel::antialiasing const> antialiasing_modes() const noexcept;
 		pyxel::gfx::loaded_model const& model() const noexcept { return model_; }
 		// one per model().objects: the values of its slots and channels
 		std::vector<pyxel::gfx::interactions::storage> const& storage() const noexcept { return storage_; }
@@ -159,6 +167,9 @@ namespace inspector {
 		// as chosen in the GPU Perf panel, or in the last run; the renderer
 		// keeps it on, when it cannot turn it off
 		bool vsync_{true};
+		// as chosen, or in the last run; scene_pass falls back to off, when
+		// the GPU cannot do it
+		pyxel::antialiasing antialiasing_{pyxel::antialiasing::off};
 		// the last stamp of loaded::resets, which started the model over
 		unsigned resets_applied_{0};
 		bool show_demo_{false};

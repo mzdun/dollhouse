@@ -89,6 +89,11 @@ namespace pyxel::sdl3::gpu {
 	    : claim_{device, window.native()}
 	    , no_vsync_mode_{best_present_mode(device, window.native())}
 	    , depth_format_{best_depth_format(device)}
+	    , depth_readable_{SDL_GPUTextureSupportsFormat(
+	          device,
+	          depth_format_,
+	          SDL_GPU_TEXTURETYPE_2D,
+	          SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER)}
 	    , scene_format_{best_scene_format(device)} {
 		if (!SDL_SetGPUSwapchainParameters(device, window.native(), composition(), present_mode_))
 			throw_error("SDL_SetGPUSwapchainParameters");
@@ -130,13 +135,21 @@ namespace pyxel::sdl3::gpu {
 			return;
 		}
 
+		// the size first, so prepare() knows it; the targets after it, as
+		// prepare() may change where the passes draw into
+		resize_targets(width, height);
 		for (auto* next : passes_)
 			next->prepare(commands);
 
-		auto const uses_scene =
-		    std::ranges::any_of(passes_, [](pass const* next) { return next->draws_into() == pass_target::scene; });
-		if (uses_scene) make_scene_targets(width, height);
+		auto const uses = [this](pass_target target) {
+			return std::ranges::any_of(passes_, [target](pass const* next) { return next->draws_into() == target; });
+		};
+		auto const uses_scene = uses(pass_target::scene);
+		auto const uses_display = uses(pass_target::display);
+		make_targets(uses_scene, uses_display);
 		scene_texture_ = uses_scene ? scene_.get() : nullptr;
+		depth_texture_ = uses_scene && depth_readable_ ? depth_.get() : nullptr;
+		display_texture_ = uses_display ? display_.get() : nullptr;
 
 		SDL_GPUColorTargetInfo screen{};
 		screen.texture = swapchain;
@@ -159,10 +172,18 @@ namespace pyxel::sdl3::gpu {
 		depth.stencil_load_op = SDL_GPU_LOADOP_DONT_CARE;
 		depth.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
 
+		SDL_GPUColorTargetInfo display{};
+		display.texture = display_.get();
+		// the passes drawing here write no alpha, so it stays opaque
+		display.clear_color = {0.0f, 0.0f, 0.0f, 1.0f};
+		display.load_op = SDL_GPU_LOADOP_CLEAR;
+		display.store_op = SDL_GPU_STOREOP_STORE;
+
 		// the last frame's targets are not needed, so SDL may hand out other
 		// textures instead of waiting for the GPU to be done with these
 		scene.cycle = true;
 		depth.cycle = true;
+		display.cycle = true;
 
 		// one render pass for each run of passes agreeing on draws_into();
 		// with no passes, one empty pass still clears the swapchain
@@ -173,8 +194,14 @@ namespace pyxel::sdl3::gpu {
 			while (end < passes_.size() && passes_[end]->draws_into() == into)
 				++end;
 
+			if (into == pass_target::own) {
+				for (; index < end; ++index)
+					passes_[index]->record_passes(commands);
+				continue;
+			}
+
 			auto const to_scene = into == pass_target::scene;
-			auto& color = to_scene ? scene : screen;
+			auto& color = to_scene ? scene : into == pass_target::display ? display : screen;
 			SDL_GPURenderPass* render_pass = SDL_BeginGPURenderPass(commands, &color, 1, to_scene ? &depth : nullptr);
 			if (!render_pass) {
 				SDL_CancelGPUCommandBuffer(commands);
@@ -194,18 +221,37 @@ namespace pyxel::sdl3::gpu {
 		} while (index < passes_.size());
 
 		scene_texture_ = nullptr;
+		depth_texture_ = nullptr;
+		display_texture_ = nullptr;
 		if (!SDL_SubmitGPUCommandBuffer(commands)) throw_error("SDL_SubmitGPUCommandBuffer");
 	}
 
-	void renderer::make_scene_targets(Uint32 width, Uint32 height) {
-		if (scene_ && targets_width_ == width && targets_height_ == height) return;
-
+	void renderer::resize_targets(Uint32 width, Uint32 height) {
+		if (targets_width_ == width && targets_height_ == height) return;
 		// the old ones are released once the GPU is done with them
-		scene_ = create_target(device(), scene_format_,
-		                       SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER, width, height);
-		depth_ = create_target(device(), depth_format_, SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET, width, height);
+		scene_.reset();
+		depth_.reset();
+		display_.reset();
 		targets_width_ = width;
 		targets_height_ = height;
+	}
+
+	void renderer::make_targets(bool scene, bool display) {
+		auto const width = targets_width_;
+		auto const height = targets_height_;
+		if (scene && !scene_) {
+			scene_ = create_target(device(), scene_format_,
+			                       SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER, width, height);
+			auto const depth_usage = depth_readable_
+			                             ? SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER
+			                             : SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
+			depth_ = create_target(device(), depth_format_, depth_usage, width, height);
+		}
+
+		if (display && !display_) {
+			display_ = create_target(device(), swapchain_format(),
+			                         SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER, width, height);
+		}
 	}
 
 	void renderer::wait_idle() { SDL_WaitForGPUIdle(claim_.device()); }
