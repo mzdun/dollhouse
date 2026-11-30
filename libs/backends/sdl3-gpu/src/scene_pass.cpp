@@ -505,8 +505,16 @@ namespace pyxel::sdl3::gpu {
 			return SDL_GPU_SAMPLERADDRESSMODE_REPEAT;
 		}
 
-		sampler_ptr create_sampler(SDL_GPUDevice* device, loaded_model::sampler const& settings) {
+		sampler_ptr create_sampler(SDL_GPUDevice* device, loaded_model::sampler const& settings, unsigned anisotropy) {
 			SDL_GPUSamplerCreateInfo info{};
+			// Direct3D 12 has one anisotropic filter for the minification,
+			// the magnification and the mipmaps, all of them linear; a
+			// texture asking for the nearest texels keeps them
+			if (anisotropy > 1 && settings.min == loaded_model::filter::linear &&
+			    settings.mag == loaded_model::filter::linear && settings.mip == loaded_model::filter::linear) {
+				info.enable_anisotropy = true;
+				info.max_anisotropy = static_cast<float>(anisotropy);
+			}
 			info.min_filter = to_filter(settings.min);
 			info.mag_filter = to_filter(settings.mag);
 			info.mipmap_mode = settings.mip == loaded_model::filter::nearest ? SDL_GPU_SAMPLERMIPMAPMODE_NEAREST
@@ -556,6 +564,10 @@ namespace pyxel::sdl3::gpu {
 		sampler_ptr table_sampler{};
 		// one for each sampling the textures have had, created as they come
 		std::vector<std::pair<loaded_model::sampler, sampler_ptr>> samplers{};
+		// what the samplers are made with (see set_anisotropy()), and what
+		// they are to be made with, from the next frame on
+		unsigned anisotropy{1};
+		unsigned wanted_anisotropy{1};
 		// one per mesh, in the order of scene::sampler_slot, up to the
 		// tables of the area lights
 		std::vector<std::array<SDL_GPUTextureSamplerBinding, scene::material_samplers>> bindings{};
@@ -588,6 +600,11 @@ namespace pyxel::sdl3::gpu {
 
 		void upload(SDL_GPUCommandBuffer* commands, packed_model const& model);
 		void upload_textures(SDL_GPUCommandBuffer* commands, packed_model const& model);
+		// the textures and samplers of each mesh, from the images uploaded
+		void bind_textures();
+		// drops the samplers, made with another anisotropy, and binds the
+		// textures again
+		void apply_anisotropy();
 		SDL_GPUSampler* sampler_for(loaded_model::sampler const& settings);
 		// the texture of the mesh in the images uploaded, or white
 		SDL_GPUTextureSamplerBinding binding_of(std::optional<loaded_model::texture> const& texture,
@@ -619,6 +636,16 @@ namespace pyxel::sdl3::gpu {
 		antialias_.set_mode(mode);
 		tone_map_.set_output(mode == pyxel::antialiasing::fxaa ? pass_target::display : pass_target::screen);
 	}
+
+	void scene_pass::set_anisotropy(unsigned max) noexcept {
+		// the largest power of two up to `max`, in [1, 16]
+		unsigned result = 1;
+		while (result < 16 && result * 2 <= max)
+			result *= 2;
+		state_->wanted_anisotropy = result;
+	}
+
+	unsigned scene_pass::anisotropy() const noexcept { return state_->wanted_anisotropy; }
 
 	void scene_pass::set_model(gfx::loaded_model const& model) {
 		state_->pending = pack(model);
@@ -698,6 +725,8 @@ namespace pyxel::sdl3::gpu {
 		temporal_.set_camera(current.clip_from_world, jitter);
 
 		if (state_->sky_pending) state_->upload_sky(commands);
+		// before a model is uploaded, so its samplers are made once
+		state_->apply_anisotropy();
 		if (!state_->pending) return;
 		auto const model = std::move(*state_->pending);
 		state_->pending.reset();
@@ -818,7 +847,11 @@ namespace pyxel::sdl3::gpu {
 		}
 		srgb_images = upload_images(device, commands, model.images, srgb, color_space::srgb);
 		linear_images = upload_images(device, commands, model.images, linear, color_space::linear);
+		bind_textures();
+	}
 
+	void scene_pass::state::bind_textures() {
+		bindings.clear();
 		bindings.reserve(meshes.size());
 		for (auto const& mesh : meshes) {
 			bindings.push_back({
@@ -842,7 +875,16 @@ namespace pyxel::sdl3::gpu {
 		for (auto const& [known, sampler] : samplers) {
 			if (known == settings) return sampler.get();
 		}
-		return samplers.emplace_back(settings, create_sampler(device, settings)).second.get();
+		return samplers.emplace_back(settings, create_sampler(device, settings, anisotropy)).second.get();
+	}
+
+	void scene_pass::state::apply_anisotropy() {
+		if (wanted_anisotropy == anisotropy) return;
+		anisotropy = wanted_anisotropy;
+		// the old ones are released once the GPU is done with them
+		samplers.clear();
+		// with no model uploaded, there is nothing to bind yet
+		if (!bindings.empty()) bind_textures();
 	}
 
 	void scene_pass::record(SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* target) {

@@ -83,6 +83,14 @@ namespace pyxel::sdl3::gpu {
 		// the modes the device can do, off first; known from the start
 		std::span<pyxel::antialiasing const> antialiasing_modes() const noexcept { return modes_; }
 
+		// The most texels a material texture is read with along the
+		// direction it is squeezed in on the screen, for the surfaces seen
+		// at a grazing angle: 1 (off), 2, 4, 8 or 16; others are rounded down
+		// to one of them. Only the textures filtered linearly, with mipmaps,
+		// are read so. The samplers are made again before the next frame.
+		void set_anisotropy(unsigned max) noexcept;
+		unsigned anisotropy() const noexcept;
+
 		// blends the jittered frames, between this pass and the tone map
 		pass& temporal_aa() noexcept { return temporal_; }
 		// brings the scene to the screen, with the tone map of the lighting

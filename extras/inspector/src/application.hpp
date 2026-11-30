@@ -60,7 +60,8 @@ namespace inspector {
 		void shutdown() override;
 		void report_error(std::string_view message) override;
 
-		// ~/.dollhouse-inspector: the menu options, the VSync, and the
+		// ~/.dollhouse-inspector: the menu options, the rendering options of
+		// the GPU Perf panel, and the
 		// camera, the light and the slots of each model (see kept_model)
 		std::filesystem::path settings_path() const override;
 		void load_settings(pyxel::app::settings const& file) override;
@@ -81,6 +82,13 @@ namespace inspector {
 		void set_antialiasing(pyxel::antialiasing mode);
 		// what the GPU can do, off first; empty before the stack is created
 		std::span<pyxel::antialiasing const> antialiasing_modes() const noexcept;
+		// see scene_pass::set_anisotropy(); 1 is off; kept in the settings,
+		// as the VSync
+		unsigned anisotropy() const noexcept { return anisotropy_; }
+		void set_anisotropy(unsigned max);
+		// see pyxel::app::renderer; kept in the settings, as the VSync
+		unsigned frames_in_flight() const noexcept { return renderer_ ? renderer_->frames_in_flight() : 2; }
+		void set_frames_in_flight(unsigned count);
 		pyxel::gfx::loaded_model const& model() const noexcept { return model_; }
 		// one per model().objects: the values of its slots and channels
 		std::vector<pyxel::gfx::interactions::storage> const& storage() const noexcept { return storage_; }
@@ -170,6 +178,9 @@ namespace inspector {
 		// as chosen, or in the last run; scene_pass falls back to off, when
 		// the GPU cannot do it
 		pyxel::antialiasing antialiasing_{pyxel::antialiasing::off};
+		// as chosen, or in the last run
+		unsigned anisotropy_{1};
+		unsigned frames_in_flight_{2};
 		// the last stamp of loaded::resets, which started the model over
 		unsigned resets_applied_{0};
 		bool show_demo_{false};

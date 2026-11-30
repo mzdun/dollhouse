@@ -115,8 +115,19 @@ namespace pyxel::sdl3::gpu {
 		++revision_;
 	}
 
+	void renderer::set_frames_in_flight(unsigned count) {
+		wanted_frames_ = std::clamp(count, min_frames_in_flight, max_frames_in_flight);
+	}
+
+	void renderer::apply_frames_in_flight() {
+		if (wanted_frames_ == frames_in_flight_) return;
+		if (!SDL_SetGPUAllowedFramesInFlight(device(), wanted_frames_)) throw_error("SDL_SetGPUAllowedFramesInFlight");
+		frames_in_flight_ = wanted_frames_;
+	}
+
 	void renderer::render() {
 		apply_present_mode();
+		apply_frames_in_flight();
 
 		SDL_GPUCommandBuffer* commands = SDL_AcquireGPUCommandBuffer(claim_.device());
 		if (!commands) throw_error("SDL_AcquireGPUCommandBuffer");

@@ -6,11 +6,15 @@
 #include <imgui.h>
 #include <array>
 #include <format>
+#include <pyxel/app/backends.hpp>
 #include <pyxel/scene.hpp>
+#include <string>
 
 #include "application.hpp"
 
 namespace inspector::panels {
+	using namespace std::literals;
+
 	void gpu_perf::draw(application& app) {
 		if (ImGui::Begin("GPU Perf")) {
 			ImGui::Text("Framerate: %.1f fps", ImGui::GetIO().Framerate);
@@ -35,6 +39,25 @@ namespace inspector::panels {
 				}
 				ImGui::EndCombo();
 			}
+
+			constexpr std::array anisotropy_levels{1u, 2u, 4u, 8u, 16u};
+			auto const anisotropy_label = [](unsigned level) { return level > 1 ? std::format("{}x", level) : "Off"s; };
+			auto const anisotropy = app.anisotropy();
+			if (ImGui::BeginCombo("Anisotropic filtering", anisotropy_label(anisotropy).c_str())) {
+				for (auto const level : anisotropy_levels) {
+					auto const selected = level == anisotropy;
+					if (ImGui::Selectable(anisotropy_label(level).c_str(), selected)) app.set_anisotropy(level);
+					if (selected) ImGui::SetItemDefaultFocus();
+				}
+				ImGui::EndCombo();
+			}
+
+			// fewer for less latency, more for a steadier framerate
+			auto frames = static_cast<int>(app.frames_in_flight());
+			if (ImGui::SliderInt("Frames in flight", &frames,
+			                     static_cast<int>(pyxel::app::renderer::min_frames_in_flight),
+			                     static_cast<int>(pyxel::app::renderer::max_frames_in_flight)))
+				app.set_frames_in_flight(static_cast<unsigned>(frames));
 			if (app.loading()) ImGui::TextUnformatted("Loading...");
 			if (app.verbose()) {
 				for (auto const& [source, label, value] : app.backend_info())
