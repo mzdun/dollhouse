@@ -12,6 +12,7 @@ namespace pyxel::sdl3::gpu {
 	    , ui_{{.scale = window_->content_scale(), .platform = &platform_}}
 	    , widgets_{renderer_} {
 		renderer_.add_pass(scene_);
+		renderer_.add_pass(scene_.tone_map());
 		renderer_.add_pass(widgets_);
 		window_->show();
 	}

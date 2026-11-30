@@ -57,8 +57,7 @@ namespace pyxel::sdl3::gpu::scene {
 		glm::vec3 towards_sun{0.0f, 1.0f, 0.0f};
 		float exposure{1.0f};
 		glm::vec3 sun_illuminance{1.0f};
-		// the values of pyxel::tone_map
-		std::uint32_t tone_map{};
+		float pad1{};
 		glm::vec3 ambient_illuminance{};
 		// the luminance of an emissive 1
 		float emissive_luminance{};
@@ -163,7 +162,7 @@ namespace pyxel::sdl3::gpu::scene {
 	static_assert(sizeof(light_uniforms) == 64);
 	static_assert(offsetof(light_uniforms, exposure) == 12);
 	static_assert(offsetof(light_uniforms, sun_illuminance) == 16);
-	static_assert(offsetof(light_uniforms, tone_map) == 28);
+	static_assert(offsetof(light_uniforms, pad1) == 28);
 	static_assert(offsetof(light_uniforms, ambient_illuminance) == 32);
 	static_assert(offsetof(light_uniforms, emissive_luminance) == 44);
 	static_assert(offsetof(light_uniforms, camera_position) == 48);

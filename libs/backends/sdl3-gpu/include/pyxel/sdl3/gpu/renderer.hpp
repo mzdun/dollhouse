@@ -10,23 +10,36 @@
 #include <vector>
 
 namespace pyxel::sdl3::gpu {
+	// what a pass draws into
+	enum class pass_target {
+		// The scene target of the renderer: a floating-point texture, in
+		// linear light, with the depth buffer. Its alpha is how much of the
+		// background still shows through, cleared to 1.
+		scene,
+		// the swapchain, with no depth buffer
+		screen,
+	};
+
 	// one part of a frame; prepare() runs for every pass before the render
 	// passes begin (uploads, copy passes), record() inside one of them
 	struct pass {
 		virtual ~pass();
 		virtual void prepare(SDL_GPUCommandBuffer*) {}
 		virtual void record(SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* target) = 0;
-		// true: records into a render pass with the renderer's depth buffer,
-		// and its pipelines are made for renderer::depth_format(); false: into
-		// one with no depth buffer at all (the ImGui pass)
-		virtual bool uses_depth() const noexcept { return false; }
+		// the target of the render pass record() runs in; its pipelines are
+		// made for renderer::scene_format() and renderer::depth_format(), or
+		// for renderer::swapchain_format()
+		virtual pass_target draws_into() const noexcept { return pass_target::screen; }
 	};
 
-	// claims the window for the device and draws the passes into its
-	// swapchain, cleared first. The passes next to each other, which agree
-	// on uses_depth(), share a render pass; the depth buffer, the size of
-	// the swapchain, is cleared to 1 (the far plane) by the first render
-	// pass using it.
+	// Claims the window for the device and draws the passes into their
+	// targets, in the order added. The passes next to each other, which
+	// agree on draws_into(), share a render pass. The scene target and the
+	// depth buffer are the size of the swapchain; the first render pass of a
+	// frame using them clears the color to (0, 0, 0, 1) and the depth to 1
+	// (the far plane), and the first one using the swapchain clears it to
+	// clear_color. A pass drawing on the screen brings the scene there (see
+	// tone_map_pass).
 	class renderer : public app::renderer {
 	public:
 		renderer(SDL_GPUDevice* device, sdl3::window const& window, bool vsync);  // throws
@@ -47,19 +60,31 @@ namespace pyxel::sdl3::gpu {
 		SDL_GPUPresentMode present_mode() const noexcept { return present_mode_; }
 		// D32_FLOAT, or the best the device has: D24_UNORM, D16_UNORM
 		SDL_GPUTextureFormat depth_format() const noexcept { return depth_format_; }
+		// R16G16B16A16_FLOAT, or R32G32B32A32_FLOAT if the device cannot
+		// draw into the first one
+		SDL_GPUTextureFormat scene_format() const noexcept { return scene_format_; }
+		// The scene target of the frame being rendered, for the passes
+		// drawing on the screen to read; null between frames, and in a frame
+		// with no pass drawing into it.
+		SDL_GPUTexture* scene_texture() const noexcept { return scene_texture_; }
 
+		// the background, in sRGB, as the screen shows it
 		SDL_FColor clear_color{0.12f, 0.13f, 0.15f, 1.0f};
 
 	private:
-		// a depth buffer of the given size, made again when the size changes
-		SDL_GPUTexture* depth_target(Uint32 width, Uint32 height);
+		// the scene target and the depth buffer of the given size, made
+		// again when the size changes
+		void make_scene_targets(Uint32 width, Uint32 height);
 
 		window_claim claim_;
 		SDL_GPUPresentMode present_mode_{SDL_GPU_PRESENTMODE_VSYNC};
 		SDL_GPUTextureFormat depth_format_{SDL_GPU_TEXTUREFORMAT_D16_UNORM};
+		SDL_GPUTextureFormat scene_format_{SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT};
+		texture_ptr scene_{};
 		texture_ptr depth_{};
-		Uint32 depth_width_{};
-		Uint32 depth_height_{};
+		Uint32 targets_width_{};
+		Uint32 targets_height_{};
+		SDL_GPUTexture* scene_texture_{};
 		std::vector<pass*> passes_{};
 	};
 }  // namespace pyxel::sdl3::gpu

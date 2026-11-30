@@ -27,7 +27,8 @@ namespace pyxel::sdl3::gpu {
 		app::ui* ui() noexcept override { return &ui_; }
 
 		gpu::renderer& gpu() noexcept { return renderer_; }
-		// drawn first, under the UI; alive as long as the stack
+		// drawn first, then tone mapped onto the screen, under the UI;
+		// alive as long as the stack
 		gpu::scene_pass& scene() noexcept { return scene_; }
 
 	private:
