@@ -12,6 +12,7 @@ set(SRCS
     include/pyxel/sdl3/gpu/renderer.hpp
     include/pyxel/sdl3/gpu/resource.hpp
     include/pyxel/sdl3/gpu/scene_pass.hpp
+    include/pyxel/sdl3/gpu/tone_map_pass.hpp
 
     src/compiled_shader.hpp
     src/device.cpp
@@ -26,6 +27,10 @@ set(SRCS
     src/renderer.cpp
     src/scene_pass.cpp
     src/scene_uniforms.hpp
+    src/shader.cpp
+    src/shader.hpp
+    src/tone_map_pass.cpp
+    src/tone_map_uniforms.hpp
 )
 
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${SRCS})
@@ -42,6 +47,8 @@ add_shaders(pyxel-sdl3-gpu
     SOURCES
         src/shaders/scene.frag.hlsl
         src/shaders/scene.vert.hlsl
+        src/shaders/tone_map.frag.hlsl
+        src/shaders/tone_map.vert.hlsl
     INCLUDES
         src/shaders/area_light.hlsli
         src/shaders/brdf.hlsli

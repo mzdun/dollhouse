@@ -20,6 +20,7 @@
 #include "ltc_tables.hpp"
 #include "packed_model.hpp"
 #include "scene_uniforms.hpp"
+#include "shader.hpp"
 
 #ifdef __GNUC__
 #pragma GCC diagnostic push
@@ -32,36 +33,15 @@
 
 namespace pyxel::sdl3::gpu {
 	namespace {
-		shader_ptr create_shader(SDL_GPUDevice* device,
-		                         compiled_shader const& shader,
-		                         SDL_GPUShaderStage stage,
-		                         Uint32 uniform_buffers,
-		                         Uint32 samplers) {
-			auto const code = shader.code_for(SDL_GetGPUShaderFormats(device));
-			if (code.format == SDL_GPU_SHADERFORMAT_INVALID)
-				throw std::runtime_error{"the GPU takes neither SPIR-V nor DXIL shaders"};
-
-			SDL_GPUShaderCreateInfo info{};
-			info.code_size = code.bytes.size();
-			info.code = code.bytes.data();
-			info.entrypoint = "main";
-			info.format = code.format;
-			info.stage = stage;
-			info.num_uniform_buffers = uniform_buffers;
-			info.num_samplers = samplers;
-
-			shader_ptr result{device, SDL_CreateGPUShader(device, &info)};
-			if (!result) throw_error("SDL_CreateGPUShader");
-			return result;
-		}
-
 		enum class blending { opaque, transparent };
 
-		// Both write the color only: the alpha of the swapchain stays at the
-		// 1 it was cleared to, and the window stays opaque. The transparent
-		// pipeline blends the color over what is drawn already, with the
-		// alpha of the material, and tests the depth without writing it, so
-		// the semi-transparent meshes do not hide each other.
+		// Both draw into the scene target, whose alpha is how much of the
+		// background still shows through (see pass_target::scene). The
+		// opaque pipeline writes the luminance as it is, and hides the
+		// background. The transparent one blends the luminance over what is
+		// drawn already, with the alpha of the material, leaving 1 - alpha of
+		// what showed through before, and tests the depth without writing it,
+		// so the semi-transparent meshes do not hide each other.
 		graphics_pipeline_ptr create_pipeline(renderer const& target,
 		                                      SDL_GPUShader* vertex,
 		                                      SDL_GPUShader* fragment,
@@ -90,20 +70,19 @@ namespace pyxel::sdl3::gpu {
 			auto const transparent = mode == blending::transparent;
 
 			SDL_GPUColorTargetDescription color{};
-			color.format = target.swapchain_format();
-			color.blend_state.enable_color_write_mask = true;
-			color.blend_state.color_write_mask =
-			    SDL_GPU_COLORCOMPONENT_R | SDL_GPU_COLORCOMPONENT_G | SDL_GPU_COLORCOMPONENT_B;
-			if (transparent) {
-				color.blend_state.enable_blend = true;
-				color.blend_state.src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA;
-				color.blend_state.dst_color_blendfactor = SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA;
-				color.blend_state.color_blend_op = SDL_GPU_BLENDOP_ADD;
-				// masked out above, but still has to be valid
-				color.blend_state.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ZERO;
-				color.blend_state.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
-				color.blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
-			}
+			color.format = target.scene_format();
+			color.blend_state.enable_blend = true;
+			color.blend_state.src_color_blendfactor =
+			    transparent ? SDL_GPU_BLENDFACTOR_SRC_ALPHA : SDL_GPU_BLENDFACTOR_ONE;
+			color.blend_state.dst_color_blendfactor =
+			    transparent ? SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA : SDL_GPU_BLENDFACTOR_ZERO;
+			color.blend_state.color_blend_op = SDL_GPU_BLENDOP_ADD;
+			// the background showing through: none behind an opaque mesh,
+			// 1 - alpha of it behind a semi-transparent one
+			color.blend_state.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ZERO;
+			color.blend_state.dst_alpha_blendfactor =
+			    transparent ? SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA : SDL_GPU_BLENDFACTOR_ZERO;
+			color.blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
 
 			SDL_GPUGraphicsPipelineCreateInfo info{};
 			info.vertex_shader = vertex;
@@ -433,7 +412,7 @@ namespace pyxel::sdl3::gpu {
 	};
 
 	scene_pass::scene_pass(renderer const& target)
-	    : state_{std::make_unique<state>(target.device(), create_pipelines(target))} {}
+	    : state_{std::make_unique<state>(target.device(), create_pipelines(target))}, tone_map_{target} {}
 
 	scene_pass::~scene_pass() = default;
 
@@ -449,7 +428,10 @@ namespace pyxel::sdl3::gpu {
 		state_->eye = eye;
 	}
 
-	void scene_pass::set_lighting(lighting const& light) noexcept { state_->light = light; }
+	void scene_pass::set_lighting(lighting const& light) noexcept {
+		state_->light = light;
+		tone_map_.set_tone_map(light.tone);
+	}
 
 	void scene_pass::set_lights(std::vector<punctual_light> const& lights) {
 		auto& block = state_->lights;
@@ -615,7 +597,6 @@ namespace pyxel::sdl3::gpu {
 		    .towards_sun = current.light.towards_sun,
 		    .exposure = current.light.exposure,
 		    .sun_illuminance = current.light.sun_illuminance,
-		    .tone_map = static_cast<std::uint32_t>(current.light.tone),
 		    .ambient_illuminance = current.light.ambient_illuminance,
 		    .emissive_luminance = current.light.emissive_luminance,
 		    .camera_position = current.eye,

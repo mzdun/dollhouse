@@ -3,7 +3,7 @@
 
 // The tone maps of pyxel::tone_map, bringing the linear luminance, after the
 // exposure, into the [0, 1] of the screen; still linear, before the sRGB
-// transfer function.
+// transfer function, which is here, too.
 
 #ifndef TONE_MAP_HLSLI
 #define TONE_MAP_HLSLI
@@ -68,6 +68,14 @@ float3 apply_tone_map(uint mode, float3 color) {
 			break;
 	}
 	return saturate(color);
+}
+
+// The sRGB transfer function; the swapchain is in the SDR composition, with
+// a UNORM format, which does not encode the color on its own.
+float3 linear_to_srgb(float3 color) {
+	float3 low = color * 12.92f;
+	float3 high = 1.055f * pow(color, 1.0f / 2.4f) - 0.055f;
+	return select(color <= 0.0031308f, low, high);
 }
 
 #endif  // TONE_MAP_HLSLI

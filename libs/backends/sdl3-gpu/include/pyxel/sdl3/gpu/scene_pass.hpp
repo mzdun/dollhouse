@@ -8,19 +8,24 @@
 #include <pyxel/math/glm.hpp>
 #include <pyxel/scene.hpp>
 #include <pyxel/sdl3/gpu/renderer.hpp>
+#include <pyxel/sdl3/gpu/tone_map_pass.hpp>
 #include <vector>
 
 namespace pyxel::sdl3::gpu {
 	// Draws the meshes of a model with the scene shaders (the metallic/
 	// roughness materials of glTF 2, lit by the sun, the lights of the model
 	// and the ambient light, with no shadows),
-	// into the renderer's depth buffer, with the back faces culled; the
+	// into the renderer's scene target, in linear light, after the exposure,
+	// and into its depth buffer, with the back faces culled; the
 	// front faces are counter-clockwise, as in glTF 2. The meshes with an
 	// alpha under 1 are drawn after the opaque ones, from the farthest to
 	// the nearest (by the middle of each mesh), blended over what is behind
 	// them; they do not write the depth, and only their front faces are
 	// drawn. Meshes crossing each other may come out in the wrong order, as
 	// nothing is sorted within a mesh.
+	//
+	// The tone map of the lighting is applied by tone_map(), a pass of its
+	// own, drawing the scene target on the screen; add it after this one.
 	//
 	// Everything is called on the render thread. Create it after the
 	// renderer and destroy it before, with the GPU idle.
@@ -51,10 +56,14 @@ namespace pyxel::sdl3::gpu {
 
 		void prepare(SDL_GPUCommandBuffer* commands) override;
 		void record(SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* target) override;
-		bool uses_depth() const noexcept override { return true; }
+		pass_target draws_into() const noexcept override { return pass_target::scene; }
+
+		// brings the scene to the screen, with the tone map of the lighting
+		pass& tone_map() noexcept { return tone_map_; }
 
 	private:
 		struct state;
 		std::unique_ptr<state> state_;
+		tone_map_pass tone_map_;
 	};
 }  // namespace pyxel::sdl3::gpu

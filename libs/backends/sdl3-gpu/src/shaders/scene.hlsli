@@ -95,12 +95,11 @@ COMBINED_IMAGE_SAMPLER SamplerState ltc_scale_sampler : register(s6, space2);
 cbuffer light_uniforms : register(b1, space3) {
 	// towards the sun, in the world; normalized
 	float3 towards_sun;
-	// multiplies the luminance before it is written out
+	// multiplies the luminance before it is written to the scene target
 	float exposure;
 	// linear RGB times the illuminance, in lux, on a surface facing the sun
 	float3 sun_illuminance;
-	// the values of pyxel::tone_map; see tone_map.hlsli
-	uint tone_map;
+	float pad1;
 	// the same, coming from every direction at once
 	float3 ambient_illuminance;
 	// the luminance of an emissive 1

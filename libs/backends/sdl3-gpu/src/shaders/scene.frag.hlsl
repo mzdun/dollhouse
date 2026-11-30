@@ -4,15 +4,6 @@
 #include "area_light.hlsli"
 #include "brdf.hlsli"
 #include "scene.hlsli"
-#include "tone_map.hlsli"
-
-// The sRGB transfer function; the swapchain is in the SDR composition, with
-// a UNORM format, which does not encode the color on its own.
-float3 linear_to_srgb(float3 color) {
-	float3 low = color * 12.92f;
-	float3 high = 1.055f * pow(color, 1.0f / 2.4f) - 0.055f;
-	return select(color <= 0.0031308f, low, high);
-}
 
 // where the texture is read on this fragment
 float2 texture_uv(texture_coords coords, fragment_input input) {
@@ -113,10 +104,11 @@ float4 main(fragment_input input) : SV_Target0 {
 	                   occlusion * ambient_light(material, surface_roughness, normal, to_camera, ambient_illuminance) +
 	                   emitted * emissive_luminance;
 
-	float3 color = apply_tone_map(tone_map, luminance * exposure);
-	// The alpha is what the transparent pipeline blends with; neither of the
-	// pipelines writes it to the swapchain, which stays opaque. The blending
-	// happens after the tone map, on the colors of the screen, not on the
-	// luminance, until there is a floating-point target to blend into.
-	return float4(linear_to_srgb(color), base.a);
+	// The luminance goes to the scene target in linear light, tone mapped
+	// later (see tone_map.frag.hlsl), so the transparent pipeline blends
+	// the luminance, too. The exposure keeps it near 1, well inside the
+	// 65504 of a half float, which a highlight of the sun would overflow;
+	// the cap keeps the rest finite. The alpha is what the transparent
+	// pipeline blends with (see scene_pass.cpp).
+	return float4(min(luminance * exposure, 65000.0f), base.a);
 }

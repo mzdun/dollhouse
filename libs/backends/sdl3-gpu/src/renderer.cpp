@@ -1,8 +1,10 @@
 // Copyright (c) 2026 Marcin Zdun
 // This code is licensed under MIT license (see LICENSE for details)
 
+#include <algorithm>
 #include <initializer_list>
 #include <pyxel/sdl3/gpu/renderer.hpp>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -26,6 +28,36 @@ namespace pyxel::sdl3::gpu {
 			}
 			// every device has it
 			return SDL_GPU_TEXTUREFORMAT_D16_UNORM;
+		}
+
+		SDL_GPUTextureFormat best_scene_format(SDL_GPUDevice* device) {
+			for (auto const format :
+			     {SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT, SDL_GPU_TEXTUREFORMAT_R32G32B32A32_FLOAT}) {
+				if (SDL_GPUTextureSupportsFormat(device, format, SDL_GPU_TEXTURETYPE_2D,
+				                                 SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER))
+					return format;
+			}
+			throw std::runtime_error{"the GPU cannot draw into a floating-point texture"};
+		}
+
+		texture_ptr create_target(SDL_GPUDevice* device,
+		                          SDL_GPUTextureFormat format,
+		                          SDL_GPUTextureUsageFlags usage,
+		                          Uint32 width,
+		                          Uint32 height) {
+			SDL_GPUTextureCreateInfo info{};
+			info.type = SDL_GPU_TEXTURETYPE_2D;
+			info.format = format;
+			info.usage = usage;
+			info.width = width;
+			info.height = height;
+			info.layer_count_or_depth = 1;
+			info.num_levels = 1;
+			info.sample_count = SDL_GPU_SAMPLECOUNT_1;
+
+			texture_ptr result{device, SDL_CreateGPUTexture(device, &info)};
+			if (!result) throw_error("SDL_CreateGPUTexture");
+			return result;
 		}
 
 		std::string driver_name(char const* driver) {
@@ -52,7 +84,9 @@ namespace pyxel::sdl3::gpu {
 	pass::~pass() = default;
 
 	renderer::renderer(SDL_GPUDevice* device, sdl3::window const& window, bool vsync)
-	    : claim_{device, window.native()}, depth_format_{best_depth_format(device)} {
+	    : claim_{device, window.native()}
+	    , depth_format_{best_depth_format(device)}
+	    , scene_format_{best_scene_format(device)} {
 		present_mode_ = vsync ? SDL_GPU_PRESENTMODE_VSYNC : best_present_mode(device, window.native());
 		if (!SDL_SetGPUSwapchainParameters(device, window.native(), composition(), present_mode_))
 			throw_error("SDL_SetGPUSwapchainParameters");
@@ -85,38 +119,49 @@ namespace pyxel::sdl3::gpu {
 		for (auto* next : passes_)
 			next->prepare(commands);
 
-		SDL_GPUColorTargetInfo target{};
-		target.texture = swapchain;
-		target.clear_color = clear_color;
-		target.load_op = SDL_GPU_LOADOP_CLEAR;
-		target.store_op = SDL_GPU_STOREOP_STORE;
+		auto const uses_scene =
+		    std::ranges::any_of(passes_, [](pass const* next) { return next->draws_into() == pass_target::scene; });
+		if (uses_scene) make_scene_targets(width, height);
+		scene_texture_ = uses_scene ? scene_.get() : nullptr;
+
+		SDL_GPUColorTargetInfo screen{};
+		screen.texture = swapchain;
+		screen.clear_color = clear_color;
+		screen.load_op = SDL_GPU_LOADOP_CLEAR;
+		screen.store_op = SDL_GPU_STOREOP_STORE;
+
+		SDL_GPUColorTargetInfo scene{};
+		scene.texture = scene_.get();
+		// nothing drawn yet, and all of the background showing
+		scene.clear_color = {0.0f, 0.0f, 0.0f, 1.0f};
+		scene.load_op = SDL_GPU_LOADOP_CLEAR;
+		scene.store_op = SDL_GPU_STOREOP_STORE;
 
 		SDL_GPUDepthStencilTargetInfo depth{};
+		depth.texture = depth_.get();
 		depth.clear_depth = 1.0f;
 		depth.load_op = SDL_GPU_LOADOP_CLEAR;
 		depth.store_op = SDL_GPU_STOREOP_STORE;
 		depth.stencil_load_op = SDL_GPU_LOADOP_DONT_CARE;
 		depth.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
-		// the last frame's depth is not needed, so SDL may hand out another
-		// texture instead of waiting for the GPU to be done with this one
+
+		// the last frame's targets are not needed, so SDL may hand out other
+		// textures instead of waiting for the GPU to be done with these
+		scene.cycle = true;
 		depth.cycle = true;
 
-		// one render pass for each run of passes agreeing on uses_depth();
+		// one render pass for each run of passes agreeing on draws_into();
 		// with no passes, one empty pass still clears the swapchain
 		size_t index = 0;
 		do {
-			auto const with_depth = index < passes_.size() && passes_[index]->uses_depth();
+			auto const into = index < passes_.size() ? passes_[index]->draws_into() : pass_target::screen;
 			auto end = index;
-			while (end < passes_.size() && passes_[end]->uses_depth() == with_depth)
+			while (end < passes_.size() && passes_[end]->draws_into() == into)
 				++end;
 
-			SDL_GPUDepthStencilTargetInfo const* depth_info = nullptr;
-			if (with_depth) {
-				depth.texture = depth_target(width, height);
-				depth_info = &depth;
-			}
-
-			SDL_GPURenderPass* render_pass = SDL_BeginGPURenderPass(commands, &target, 1, depth_info);
+			auto const to_scene = into == pass_target::scene;
+			auto& color = to_scene ? scene : screen;
+			SDL_GPURenderPass* render_pass = SDL_BeginGPURenderPass(commands, &color, 1, to_scene ? &depth : nullptr);
 			if (!render_pass) {
 				SDL_CancelGPUCommandBuffer(commands);
 				throw_error("SDL_BeginGPURenderPass");
@@ -126,35 +171,27 @@ namespace pyxel::sdl3::gpu {
 			SDL_EndGPURenderPass(render_pass);
 
 			// the next render passes draw over this one
-			target.load_op = SDL_GPU_LOADOP_LOAD;
-			if (with_depth) {
+			color.load_op = SDL_GPU_LOADOP_LOAD;
+			color.cycle = false;
+			if (to_scene) {
 				depth.load_op = SDL_GPU_LOADOP_LOAD;
 				depth.cycle = false;
 			}
 		} while (index < passes_.size());
 
+		scene_texture_ = nullptr;
 		if (!SDL_SubmitGPUCommandBuffer(commands)) throw_error("SDL_SubmitGPUCommandBuffer");
 	}
 
-	SDL_GPUTexture* renderer::depth_target(Uint32 width, Uint32 height) {
-		if (depth_ && depth_width_ == width && depth_height_ == height) return depth_.get();
+	void renderer::make_scene_targets(Uint32 width, Uint32 height) {
+		if (scene_ && targets_width_ == width && targets_height_ == height) return;
 
-		SDL_GPUTextureCreateInfo info{};
-		info.type = SDL_GPU_TEXTURETYPE_2D;
-		info.format = depth_format_;
-		info.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
-		info.width = width;
-		info.height = height;
-		info.layer_count_or_depth = 1;
-		info.num_levels = 1;
-		info.sample_count = SDL_GPU_SAMPLECOUNT_1;
-
-		// the old one is released once the GPU is done with it
-		depth_ = texture_ptr{device(), SDL_CreateGPUTexture(device(), &info)};
-		if (!depth_) throw_error("SDL_CreateGPUTexture");
-		depth_width_ = width;
-		depth_height_ = height;
-		return depth_.get();
+		// the old ones are released once the GPU is done with them
+		scene_ = create_target(device(), scene_format_,
+		                       SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER, width, height);
+		depth_ = create_target(device(), depth_format_, SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET, width, height);
+		targets_width_ = width;
+		targets_height_ = height;
 	}
 
 	void renderer::wait_idle() { SDL_WaitForGPUIdle(claim_.device()); }
