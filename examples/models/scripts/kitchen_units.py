@@ -23,6 +23,7 @@ from typing import ClassVar
 from shapes import (
     I,
     action,
+    angle,
     at_x,
     at_y,
     channel,
@@ -273,18 +274,19 @@ def _doors(
     hinge: str = "left",
     handle_y: length,
     handle_span: length = cm(16),
+    swing=deg(100),
 ):
     """One door over the slot `width` x `h`, or two, if it is too wide."""
     front = _rect.slot(width, y, h)
     common = {"z": z, "handle_y": handle_y, "handle_span": handle_span}
     if width <= _single_door_max:
-        _door(parent, name, front, hinge=hinge, **common)
+        _door(parent, name, front, hinge=hinge, swing=swing, **common)
         return
     half = (front.w - _gap) / 2
     left = _rect(front.x, front.y, half, front.h)
     right = _rect(front.right - half, front.y, half, front.h)
-    _door(parent, f"{name}-left", left, hinge="left", **common)
-    _door(parent, f"{name}-right", right, hinge="right", **common)
+    _door(parent, f"{name}-left", left, hinge="left", swing=swing, **common)
+    _door(parent, f"{name}-right", right, hinge="right", swing=swing, **common)
 
 
 def _flap(parent: group, name: str, *, width: length, y: length, h: length, z: length):
@@ -344,7 +346,9 @@ def _drawer_box(
 # ---------------------------------------------------------------- wall cabinet
 
 
-def _wall_cabinet(parent: group, name: str, width: length, *, hinge: str):
+def _wall_cabinet(
+    parent: group, name: str, width: length, *, hinge: str, swing=deg(100)
+):
     height = _tall_top - wall_bottom
     for part in _cabinet(
         width, wall_bottom, height, wall_depth, shelves=[wall_bottom + height / 2]
@@ -359,6 +363,7 @@ def _wall_cabinet(parent: group, name: str, width: length, *, hinge: str):
         z=wall_depth,
         hinge=hinge,
         handle_y=wall_bottom + cm(10),
+        swing=swing,
     )
 
 
@@ -818,6 +823,7 @@ class base(unit):
     wall: bool = True
     hinge: str = "left"  # of the wall cabinet
     kind: ClassVar[str] = "base"
+    swing: angle = deg(100)
     under_worktop: ClassVar[bool] = True
 
     def build(self, parent: group, name: str):
@@ -839,7 +845,9 @@ class base(unit):
         if self.on_top is not None:
             self.on_top.build(parent, self.width, f"{name}-{self.on_top.kind}")
         if self.wall:
-            _wall_cabinet(parent, f"{name}-wall", self.width, hinge=self.hinge)
+            _wall_cabinet(
+                parent, f"{name}-wall", self.width, hinge=self.hinge, swing=self.swing
+            )
 
 
 @dataclass
@@ -905,7 +913,7 @@ layout: tuple[unit, ...] = (
     base(cm(60), on_top=spice_rack(), hinge="right"),
     sink_base(cm(80)),
     base(cm(40), hinge="right"),
-    base(cm(50), fronts=three, hinge="right"),
+    base(cm(50), fronts=three, hinge="right", swing=deg(85)),
     fridge_column(cm(60)),
 )
 
