@@ -154,6 +154,9 @@ if(DOLLHOUSE_TESTING)
 
   set(DOLLHOUSE_COVERALLS_DIRS ${LEGACY_COVERAGE})
   set(DOLLHOUSE_COVERALLS_TARGET dollhouse)
+  # lines no test is meant to reach: the braces after a `return` or `throw`,
+  # reached only by exceptions, and the defaults of the interfaces
+  set(DOLLHOUSE_COVERALLS_RULES exception-braces virtual-defaults)
 
   set(__SANITIZER)
 
