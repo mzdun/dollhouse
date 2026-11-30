@@ -83,6 +83,13 @@ COMBINED_IMAGE_SAMPLER SamplerState emissive_sampler : register(s3, space2);
 // along the bitangent, blue along the normal
 COMBINED_IMAGE_SAMPLER Texture2D<float4> normal_map : register(t4, space2);
 COMBINED_IMAGE_SAMPLER SamplerState normal_sampler : register(s4, space2);
+// The tables of the area lights, the same for every material (see
+// src/ltc_tables.hpp): the inverse matrix of the lobe, and in red and green,
+// its scale and the part of it due to the Fresnel.
+COMBINED_IMAGE_SAMPLER Texture2D<float4> ltc_matrix_map : register(t5, space2);
+COMBINED_IMAGE_SAMPLER SamplerState ltc_matrix_sampler : register(s5, space2);
+COMBINED_IMAGE_SAMPLER Texture2D<float4> ltc_scale_map : register(t6, space2);
+COMBINED_IMAGE_SAMPLER SamplerState ltc_scale_sampler : register(s6, space2);
 
 // fragment slot 1, pushed once a frame
 cbuffer light_uniforms : register(b1, space3) {
@@ -121,15 +128,41 @@ struct punctual_light {
 	uint3 pad;
 };
 
-// max_lights in src/scene_uniforms.hpp
+// one area light of the model, in the world (see pyxel::area_light)
+struct area_light {
+	float3 center;
+	// 0 for no range
+	float range;
+	// the local x of the light, times half of the width
+	float3 half_width;
+	// the cosine of half of the spread, the largest angle off the
+	// direction the light reaches; 0 for the whole front half-space
+	float cos_half_spread;
+	// the local y of the light, times half of the height
+	float3 half_height;
+	// 1 for an ellipse in the rectangle of the half axes, 0 for the
+	// rectangle itself
+	uint ellipse;
+	// the side the light shines to; normalized
+	float3 direction;
+	float pad4;
+	// linear RGB times the luminance of the surface, in cd/m²
+	float3 radiance;
+	float pad5;
+};
+
+// max_lights and max_area_lights in src/scene_uniforms.hpp
 #define MAX_LIGHTS 32
+#define MAX_AREA_LIGHTS 8
 
 // fragment slot 2, pushed once a frame
 cbuffer lights_uniforms : register(b2, space3) {
 	// how many of the lights are used
 	uint light_count;
-	uint3 pad3;
+	uint area_light_count;
+	uint2 pad3;
 	punctual_light lights[MAX_LIGHTS];
+	area_light area_lights[MAX_AREA_LIGHTS];
 };
 
 struct vertex_input {

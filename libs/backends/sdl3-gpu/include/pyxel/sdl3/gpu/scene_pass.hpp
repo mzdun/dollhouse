@@ -45,6 +45,9 @@ namespace pyxel::sdl3::gpu {
 		// the lights of the model, in the world; the first 32 of them shine,
 		// the rest are left out
 		void set_lights(std::vector<punctual_light> const& lights);
+		// the area lights of the model, in the world; the first 8 of them
+		// shine, the rest are left out
+		void set_area_lights(std::vector<area_light> const& lights);
 
 		void prepare(SDL_GPUCommandBuffer* commands) override;
 		void record(SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* target) override;

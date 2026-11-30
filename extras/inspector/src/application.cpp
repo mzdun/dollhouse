@@ -142,6 +142,7 @@ namespace inspector {
 		// TODO: the moves of the active objects, once they have states
 		scene_->set_draws(pyxel::draw_list(model_, {}, glows));
 		scene_->set_lights(pyxel::punctual_lights(model_, {}, light_factors));
+		scene_->set_area_lights(pyxel::area_lights(model_, {}, light_factors));
 	}
 
 	void application::aim_sun(inspector::sun_angles const& angles) {
