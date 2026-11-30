@@ -4,6 +4,7 @@
 #include "application.hpp"
 
 #include <imgui.h>
+#include <imgui_internal.h>
 #include <cmath>
 #include <format>
 #include <memory>
@@ -62,8 +63,58 @@ namespace inspector {
 		if (camera_moved_ || pixel_size() != frame_size_) update_camera();
 	}
 
+	namespace {
+		// ImGui has saved a layout with the panels in it, which it loaded
+		// before the first frame; a window it has never seen has no
+		// settings
+		bool has_saved_layout() { return ImGui::FindWindowSettingsByID(ImHashStr("Sun")) != nullptr; }
+
+		// The layout of a first run: the Log along the bottom, the Sun, the
+		// Camera and GPU Perf in a column on the left, the Controls on the
+		// right, and the scene in the rest. The shares are of the layout
+		// made by hand on a window of 3840 by 2019 pixels; each split takes
+		// the panel off the scene, which stays the central node.
+		void build_first_layout(ImGuiID dockspace) {
+			ImGui::DockBuilderSetNodeSize(dockspace, ImGui::GetMainViewport()->WorkSize);
+
+			ImGuiID scene = dockspace;
+			auto const log = ImGui::DockBuilderSplitNode(scene, ImGuiDir_Down, 0.13f, nullptr, &scene);
+			auto const left = ImGui::DockBuilderSplitNode(scene, ImGuiDir_Left, 0.125f, nullptr, &scene);
+			auto const controls = ImGui::DockBuilderSplitNode(scene, ImGuiDir_Right, 0.16f, nullptr, &scene);
+
+			ImGuiID lower = left;
+			auto const sun = ImGui::DockBuilderSplitNode(lower, ImGuiDir_Up, 0.13f, nullptr, &lower);
+			auto const camera = ImGui::DockBuilderSplitNode(lower, ImGuiDir_Up, 0.24f, nullptr, &lower);
+
+			ImGui::DockBuilderDockWindow("Log", log);
+			// Windows docked into the same node become tabs of it, the first
+			// one docked shown first. To put Lights and States in place of
+			// Controls, as two tabs of this node, dock both into it:
+			//
+			//     ImGui::DockBuilderDockWindow("Lights", controls);
+			//     ImGui::DockBuilderDockWindow("States", controls);
+			//
+			// To have the tab shown be another one, add
+			// ImGui::DockBuilderGetNode(controls)->SelectedTabId =
+			// ImHashStr("States") before DockBuilderFinish(). For the two
+			// one above the other instead, split the node first, with
+			// DockBuilderSplitNode(controls, ImGuiDir_Up, <share>, ...), as
+			// the left column does.
+			ImGui::DockBuilderDockWindow("Controls", controls);
+			ImGui::DockBuilderDockWindow("Sun", sun);
+			ImGui::DockBuilderDockWindow("Camera", camera);
+			ImGui::DockBuilderDockWindow("GPU Perf", lower);
+			ImGui::DockBuilderFinish(dockspace);
+		}
+	}  // namespace
+
 	void application::draw_ui() {
-		ImGui::DockSpaceOverViewport(0, nullptr, ImGuiDockNodeFlags_PassthruCentralNode);
+		auto const dockspace = ImGui::DockSpaceOverViewport(0, nullptr, ImGuiDockNodeFlags_PassthruCentralNode);
+		// before the panels begin, so they go where the layout puts them
+		if (!layout_checked_) {
+			layout_checked_ = true;
+			if (!has_saved_layout()) build_first_layout(dockspace);
+		}
 		draw_menu();
 		perf_panel_.draw(*this);
 		log_.draw();
