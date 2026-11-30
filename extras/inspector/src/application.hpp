@@ -21,7 +21,9 @@
 #include "kept.hpp"
 #include "loader.hpp"
 #include "options.hpp"
+#include "panels/camera.hpp"
 #include "panels/controls.hpp"
+#include "panels/gpu_perf.hpp"
 #include "panels/log.hpp"
 #include "panels/sun.hpp"
 
@@ -30,10 +32,15 @@ namespace pyxel::sdl3::gpu {
 }  // namespace pyxel::sdl3::gpu
 
 namespace inspector {
-	// where the sun is, in whole degrees (see pyxel::sun::direction())
-	struct sun_angles {
-		int yaw{};
-		int pitch{};
+	// Where the sun or the camera is, in degrees. The yaw is the side
+	// of the model it is on: 0 in front of it (+Z), 90 on its +X side. The
+	// pitch is the height above the model: 90 straight above, negative
+	// below. For the sun, see pyxel::sun::direction(); for the camera, the
+	// pitch is the inverse of the one of pyxel::orbit, so a camera looking
+	// down at the model has a positive pitch.
+	struct aim {
+		float yaw{};
+		float pitch{};
 	};
 
 	class application : public pyxel::app::application {
@@ -61,8 +68,6 @@ namespace inspector {
 		// for the panels
 		bool verbose() const noexcept { return options_.verbose; }
 		bool loading() const noexcept { return loader_.loading(); }
-		std::string const& error() const noexcept { return error_; }
-		std::vector<pyxel::io::interactions::note> const& notes() const noexcept { return notes_; }
 		pyxel::gfx::loaded_model const& model() const noexcept { return model_; }
 		// one per model().objects: the values of its slots and channels
 		std::vector<pyxel::gfx::interactions::storage> const& storage() const noexcept { return storage_; }
@@ -72,9 +77,13 @@ namespace inspector {
 		void next_slot_value(size_t object, size_t slot, pyxel::gfx::interactions::slot_value const& next);
 		pyxel::camera const& camera() const noexcept { return camera_; }
 		pyxel::sun const& sun() const noexcept { return sun_; }
-		inspector::sun_angles const& sun_aim() const noexcept { return sun_angles_; }
+		inspector::aim const& sun_aim() const noexcept { return sun_angles_; }
 		// moves the sun and lights the scene with it
-		void aim_sun(inspector::sun_angles const& angles);
+		void aim_sun(inspector::aim const& angles);
+		// where the camera looks at its target from
+		inspector::aim camera_aim() const noexcept;
+		// turns the camera around its target, at the same distance
+		void aim_camera(inspector::aim const& angles);
 		// in stops: the luminance is multiplied by 2^stops before it is
 		// written out
 		float exposure_stops() const noexcept { return exposure_stops_; }
@@ -89,6 +98,8 @@ namespace inspector {
 
 	private:
 		void draw_menu();
+		// the model loaded and what its import had to say
+		void log_loaded(std::vector<pyxel::io::interactions::note> const& notes);
 		// points the sun at sun_angles_ and lights the scene with it
 		void point_sun();
 		// hands the sun and the exposure over to the scene
@@ -115,8 +126,6 @@ namespace inspector {
 		options options_{};
 		pyxel::gfx::loaded_model model_{};
 		std::vector<pyxel::gfx::interactions::storage> storage_{};
-		std::vector<pyxel::io::interactions::note> notes_{};
-		std::string error_{};
 		pyxel::orbit orbit_{};
 		orbit_speeds speeds_{default_orbit_speeds()};
 		// what the orbit looks like now
@@ -127,7 +136,7 @@ namespace inspector {
 		pyxel::sun sun_{};
 		// close to the default of pyxel::sun, normalize(1, 4, 3): about
 		// 18.4° and 51.7°
-		inspector::sun_angles sun_angles_{.yaw = 18, .pitch = 52};
+		inspector::aim sun_angles_{.yaw = 18.4f, .pitch = 51.7f};
 		// a white surface facing the sun, with the ambient light of 0.2 of
 		// the sun, has a luminance of about 1.2 / π, which 2^1.4 brings up
 		// to about 1
@@ -148,7 +157,9 @@ namespace inspector {
 		// model is loaded
 		std::optional<kept_model> kept_{};
 		panels::log log_{};
+		panels::gpu_perf perf_panel_{};
 		panels::sun sun_panel_{};
+		panels::camera camera_panel_{};
 		panels::controls controls_panel_{};
 		// last: its thread stops before anything else here is gone
 		loader loader_{};

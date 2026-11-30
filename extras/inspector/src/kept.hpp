@@ -53,8 +53,8 @@ namespace inspector {
 
 		std::optional<std::chrono::sys_days> written{};
 		std::optional<kept_camera> camera{};
-		std::optional<int> sun_yaw{};
-		std::optional<int> sun_pitch{};
+		std::optional<float> sun_yaw{};
+		std::optional<float> sun_pitch{};
 		std::optional<int> studio_yaw{};
 		std::optional<float> exposure{};
 		std::optional<float> background{};

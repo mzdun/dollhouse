@@ -99,7 +99,7 @@ Each stage ends with something that runs. Stage 3 (Plans) does not depend on the
 Needs stage 0.
 
 - [x] Load active objects, states, actions, slots and variables from the glb
-- [ ] Log view (warnings, errors)
+- [x] Log view (warnings, errors)
 - [ ] Model checks (active objects, slots, slot types), reported in the log view
 - [ ] Runtime for states, actions and slots
 - [ ] UI
