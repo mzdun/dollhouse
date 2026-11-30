@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <pyxel/app/backends.hpp>
 #include <pyxel/sdl3/gpu/device.hpp>
 #include <pyxel/sdl3/gpu/resource.hpp>
@@ -42,13 +43,22 @@ namespace pyxel::sdl3::gpu {
 	// tone_map_pass).
 	class renderer : public app::renderer {
 	public:
-		renderer(SDL_GPUDevice* device, sdl3::window const& window, bool vsync);  // throws
+		// with the VSync on
+		renderer(SDL_GPUDevice* device, sdl3::window const& window);  // throws
 		~renderer() override;
 
 		void render() override;
 		void wait_idle() override;
 		// [SDL] Backend: <driver>, [SDL] VSync: on|off|mailbox
 		void describe(std::vector<app::info_line>& lines) const override;
+		std::uint64_t revision() const noexcept override { return revision_; }
+
+		// on: SDL_GPU_PRESENTMODE_VSYNC; off: MAILBOX, or IMMEDIATE, if the
+		// window has no MAILBOX; the swapchain changes before the next
+		// frame
+		bool vsync() const noexcept override { return wanted_mode_ == SDL_GPU_PRESENTMODE_VSYNC; }
+		bool can_turn_vsync_off() const noexcept override { return no_vsync_mode_ != SDL_GPU_PRESENTMODE_VSYNC; }
+		void set_vsync(bool on) override { wanted_mode_ = on ? SDL_GPU_PRESENTMODE_VSYNC : no_vsync_mode_; }
 
 		// drawn in the order added; the renderer does not own the pass, and
 		// no frame may be rendered after the pass is gone
@@ -57,6 +67,7 @@ namespace pyxel::sdl3::gpu {
 		SDL_GPUDevice* device() const noexcept { return claim_.device(); }
 		SDL_GPUTextureFormat swapchain_format() const noexcept;
 		SDL_GPUSwapchainComposition composition() const noexcept { return SDL_GPU_SWAPCHAINCOMPOSITION_SDR; }
+		// of the swapchain, as it is now
 		SDL_GPUPresentMode present_mode() const noexcept { return present_mode_; }
 		// D32_FLOAT, or the best the device has: D24_UNORM, D16_UNORM
 		SDL_GPUTextureFormat depth_format() const noexcept { return depth_format_; }
@@ -75,9 +86,15 @@ namespace pyxel::sdl3::gpu {
 		// the scene target and the depth buffer of the given size, made
 		// again when the size changes
 		void make_scene_targets(Uint32 width, Uint32 height);
+		// hands wanted_mode_ over to the swapchain, if it has another one
+		void apply_present_mode();
 
 		window_claim claim_;
 		SDL_GPUPresentMode present_mode_{SDL_GPU_PRESENTMODE_VSYNC};
+		SDL_GPUPresentMode wanted_mode_{SDL_GPU_PRESENTMODE_VSYNC};
+		// VSYNC, when the window has neither MAILBOX nor IMMEDIATE
+		SDL_GPUPresentMode no_vsync_mode_{SDL_GPU_PRESENTMODE_VSYNC};
+		std::uint64_t revision_{};
 		SDL_GPUTextureFormat depth_format_{SDL_GPU_TEXTUREFORMAT_D16_UNORM};
 		SDL_GPUTextureFormat scene_format_{SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT};
 		texture_ptr scene_{};

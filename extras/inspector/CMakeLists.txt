@@ -11,7 +11,6 @@ set(SRCS
   src/loader.cpp
   src/loader.hpp
   src/main.cpp
-  src/moving_average.hpp
   src/options.cpp
   src/options.hpp
   src/panels/camera.cpp

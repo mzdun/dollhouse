@@ -9,9 +9,13 @@
 #include "application.hpp"
 
 namespace inspector::panels {
-	void gpu_perf::draw(application const& app) {
+	void gpu_perf::draw(application& app) {
 		if (ImGui::Begin("GPU Perf")) {
-			ImGui::Text("%.1f FPS", fps.observe(static_cast<double>(ImGui::GetIO().Framerate)));
+			ImGui::Text("Framerate: %.1f fps", ImGui::GetIO().Framerate);
+			auto vsync = app.vsync();
+			ImGui::BeginDisabled(!app.can_turn_vsync_off());
+			if (ImGui::Checkbox("VSync", &vsync)) app.set_vsync(vsync);
+			ImGui::EndDisabled();
 			if (app.loading()) ImGui::TextUnformatted("Loading...");
 			if (app.verbose()) {
 				for (auto const& [source, label, value] : app.backend_info())

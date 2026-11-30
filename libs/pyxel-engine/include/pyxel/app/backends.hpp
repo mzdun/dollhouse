@@ -77,6 +77,17 @@ namespace pyxel::app {
 
 		virtual void render() = 0;
 		virtual void wait_idle() = 0;
+
+		// The frames wait for the display's refresh; on at the start. With
+		// it off, the backend picks the fastest present mode it has, and
+		// tells which one through describe().
+		virtual bool vsync() const noexcept { return true; }
+		// the window has a present mode, which does not wait for the
+		// refresh
+		virtual bool can_turn_vsync_off() const noexcept { return false; }
+		// from the next frame on; without can_turn_vsync_off(), the VSync
+		// stays on
+		virtual void set_vsync(bool on) { static_cast<void>(on); }
 	};
 
 	// the UI layer as seen by the loop; pyxel-ui implements it with Dear
@@ -119,7 +130,7 @@ namespace pyxel::app {
 		virtual app::renderer& renderer() noexcept = 0;
 		virtual app::ui* ui() noexcept { return nullptr; }
 
-		// the lines of the platform, the renderer and the UI, in that order
+		// the lines of the renderer, the platform and the UI, in that order
 		void collect_info(std::vector<info_line>& lines);
 		// moves on, when collect_info() would give something new
 		std::uint64_t info_revision();

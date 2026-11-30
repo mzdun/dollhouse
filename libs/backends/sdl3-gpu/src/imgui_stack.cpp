@@ -7,7 +7,7 @@ namespace pyxel::sdl3::gpu {
 	imgui_stack::imgui_stack(app::window_options const& options, app::driver_hints const& hints)
 	    : window_{platform_.open_window(options)}
 	    , device_{create_device(hints.preferred_api == app::gpu_api::vulkan)}
-	    , renderer_{device_.get(), *window_, hints.vsync}
+	    , renderer_{device_.get(), *window_}
 	    , scene_{renderer_}
 	    , ui_{{.scale = window_->content_scale(), .platform = &platform_}}
 	    , widgets_{renderer_} {

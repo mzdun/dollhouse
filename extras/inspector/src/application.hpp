@@ -59,8 +59,8 @@ namespace inspector {
 		void shutdown() override;
 		void report_error(std::string_view message) override;
 
-		// ~/.dollhouse-inspector: the menu options, and the camera, the
-		// light and the slots of each model (see kept_model)
+		// ~/.dollhouse-inspector: the menu options, the VSync, and the
+		// camera, the light and the slots of each model (see kept_model)
 		std::filesystem::path settings_path() const override;
 		void load_settings(pyxel::app::settings const& file) override;
 		void save_settings(pyxel::app::settings& file) const override;
@@ -68,6 +68,11 @@ namespace inspector {
 		// for the panels
 		bool verbose() const noexcept { return options_.verbose; }
 		bool loading() const noexcept { return loader_.loading(); }
+		// see pyxel::app::renderer; set_vsync() keeps the choice in the
+		// settings, for the next run
+		bool vsync() const noexcept { return renderer_ && renderer_->vsync(); }
+		bool can_turn_vsync_off() const noexcept { return renderer_ && renderer_->can_turn_vsync_off(); }
+		void set_vsync(bool on);
 		pyxel::gfx::loaded_model const& model() const noexcept { return model_; }
 		// one per model().objects: the values of its slots and channels
 		std::vector<pyxel::gfx::interactions::storage> const& storage() const noexcept { return storage_; }
@@ -150,6 +155,10 @@ namespace inspector {
 		// owned by the stack from create_stack(), which outlives setup() to
 		// shutdown(), where it is used
 		pyxel::sdl3::gpu::scene_pass* scene_{nullptr};
+		pyxel::app::renderer* renderer_{nullptr};
+		// as chosen in the GPU Perf panel, or in the last run; the renderer
+		// keeps it on, when it cannot turn it off
+		bool vsync_{true};
 		// the last stamp of loaded::resets, which started the model over
 		unsigned resets_applied_{0};
 		bool show_demo_{false};

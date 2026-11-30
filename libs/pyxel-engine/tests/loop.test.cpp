@@ -24,7 +24,7 @@ namespace pyxel::app::testing {
 		std::function<std::unique_ptr<stack>()> make_stack{};
 		bool init_result{true};
 		std::optional<driver_hints> hints{};
-		driver_hints received_hints{.vsync = false, .preferred_api = gpu_api::native};
+		driver_hints received_hints{.preferred_api = gpu_api::native};
 		std::optional<window_options> received_options{};
 
 		explicit test_app(journal& log) : log{log} {}
@@ -301,14 +301,13 @@ namespace pyxel::app::testing {
 		char* argv[] = {arg0, nullptr};
 		EXPECT_EQ(1, plain.main(1, argv));
 		EXPECT_EQ((driver_hints{}), plain.received_hints);
-		EXPECT_TRUE(plain.received_hints.vsync);
 		EXPECT_EQ(gpu_api::vulkan, plain.received_hints.preferred_api);
 	}
 
 	TEST(main, driver_hints_reach_the_stack) {
 		journal log{};
 		test_app app{log};
-		app.hints = {.vsync = false, .preferred_api = gpu_api::native};
+		app.hints = {.preferred_api = gpu_api::native};
 
 		char arg0[] = "test-app";
 		char* argv[] = {arg0, nullptr};

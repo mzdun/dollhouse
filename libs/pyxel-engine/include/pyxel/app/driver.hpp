@@ -15,9 +15,6 @@ namespace pyxel::app {
 	// hints only: a backend takes what it can and ignores the rest, and
 	// tells what it ended up with through describe()
 	struct driver_hints {
-		// wait for the display's refresh; without it, the backend picks the
-		// fastest present mode it has
-		bool vsync{true};
 		gpu_api preferred_api{gpu_api::vulkan};
 
 		bool operator==(driver_hints const&) const noexcept = default;

@@ -111,8 +111,8 @@ namespace pyxel::app {
 	stack::~stack() = default;
 
 	void stack::collect_info(std::vector<info_line>& lines) {
-		platform().describe(lines);
 		renderer().describe(lines);
+		platform().describe(lines);
 		if (auto const* layer = ui()) layer->describe(lines);
 	}
 
