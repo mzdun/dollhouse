@@ -73,6 +73,14 @@ namespace pyxel {
 		float exposure{1.0f};
 		// applied after the exposure
 		tone_map tone{tone_map::neutral};
+		// How bright the sky behind the scene is, in stops: at 0, its median
+		// (see sky_map::median) is as bright as a grey card of 18% facing
+		// the sun. The exposure applies to it, as to the scene.
+		float background_stops{};
+		// How the sky is turned about +Y, in radians: from +Z towards +X,
+		// counter-clockwise seen from above, as the yaw of the sun (see
+		// sun::direction()). It turns the light of the sky, too.
+		float sky_yaw{};
 		// The luminance of an emissive 1 (see loaded_model::material). glTF 2
 		// gives the emissive no unit; the viewers show an emissive 1 about
 		// as bright as a white surface lit head-on by a light of intensity

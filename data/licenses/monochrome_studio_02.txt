@@ -1,0 +1,12 @@
+The studio sky of Inspector, its background and the light reflected off the
+models, is made from "Monochrome Studio 02" by Grzegorz Wronkowski:
+
+  https://polyhaven.com/a/monochrome_studio_02
+  https://polyhaven.com/all?a=Grzegorz%20Wronkowski
+
+The image is published by Poly Haven under CC0 1.0 Universal (public domain
+dedication), https://creativecommons.org/publicdomain/zero/1.0/, which asks
+for no attribution; it is given here all the same, with thanks.
+
+The sky shipped is the 4K version of the image, turned into a cube map and
+its blurred levels by tools/prepare_sky.py.

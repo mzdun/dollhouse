@@ -37,11 +37,14 @@ namespace inspector {
 	//         written = <yyyy-mm-dd>
 	//         camera = <origin x y z> <distance> <yaw> <pitch>
 	//         sun = <yaw> <pitch>
+	//         studio = <yaw>
 	//         exposure = <stops>
+	//         background = <stops>
 	//         tone-map = none|neutral|aces|reinhard
 	//         slot = <object> <slot> <type> <value...>
 	//
-	// The angles of the camera are in radians, of the sun in degrees. A
+	// The angles of the camera are in radians, of the sun and the studio in
+	// degrees. A
 	// line, which cannot be read, is left out. `written` is the day of the
 	// last write of the entry, in UTC; an entry not written for `kept_for`
 	// is dropped (see expired()).
@@ -52,7 +55,9 @@ namespace inspector {
 		std::optional<kept_camera> camera{};
 		std::optional<int> sun_yaw{};
 		std::optional<int> sun_pitch{};
+		std::optional<int> studio_yaw{};
 		std::optional<float> exposure{};
+		std::optional<float> background{};
 		std::optional<pyxel::tone_map> tone{};
 		std::vector<kept_slot> slots{};
 

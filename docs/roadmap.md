@@ -90,7 +90,7 @@ Each stage ends with something that runs. Stage 3 (Plans) does not depend on the
 - [x] A tone map (Khronos PBR Neutral, with Reinhard and an ACES fit to compare) in place of the clipping, so the highlights fade into white instead of burning out
 - [x] A floating-point color target, tone mapped in a pass of its own, so the semi-transparent meshes blend before the tone map, not after it
 - [x] Textured materials: base color, normal, metallic-roughness, occlusion and emissive maps
-- [ ] Fallback sky box (the only one in Inspector)
+- [x] Fallback sky box (the only one in Inspector)
 - [x] Light from the sun, without shadows
 - [x] Light sources from the model, without shadows
 - [ ] Advanced glTF import

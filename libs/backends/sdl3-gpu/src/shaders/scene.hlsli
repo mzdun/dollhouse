@@ -90,6 +90,11 @@ COMBINED_IMAGE_SAMPLER Texture2D<float4> ltc_matrix_map : register(t5, space2);
 COMBINED_IMAGE_SAMPLER SamplerState ltc_matrix_sampler : register(s5, space2);
 COMBINED_IMAGE_SAMPLER Texture2D<float4> ltc_scale_map : register(t6, space2);
 COMBINED_IMAGE_SAMPLER SamplerState ltc_scale_sampler : register(s6, space2);
+// The sky (see pyxel::sky_map): a cube map of radiance, 1 on average, whose
+// mip level n is the reflection off a surface of a roughness of
+// n / sky_max_level; a single white texel, with no sky.
+COMBINED_IMAGE_SAMPLER TextureCube<float4> sky_map : register(t7, space2);
+COMBINED_IMAGE_SAMPLER SamplerState sky_sampler : register(s7, space2);
 
 // fragment slot 1, pushed once a frame
 cbuffer light_uniforms : register(b1, space3) {
@@ -162,6 +167,21 @@ cbuffer lights_uniforms : register(b2, space3) {
 	uint2 pad3;
 	punctual_light lights[MAX_LIGHTS];
 	area_light area_lights[MAX_AREA_LIGHTS];
+};
+
+// fragment slot 3, pushed once a frame
+cbuffer sky_uniforms : register(b3, space3) {
+	// The irradiance of the sky, as spherical harmonics (see
+	// pyxel::sky_map::irradiance), in RGB; π on average, and π everywhere
+	// with no sky.
+	float4 sky_irradiance[9];
+	// the last mip level of sky_map, the one of the roughness of 1
+	float sky_max_level;
+	// the cosine and the sine of the turn of the sky (see
+	// pyxel::lighting::sky_yaw)
+	float sky_yaw_cos;
+	float sky_yaw_sin;
+	float pad4;
 };
 
 struct vertex_input {

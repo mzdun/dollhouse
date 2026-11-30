@@ -79,6 +79,11 @@ namespace inspector {
 		// written out
 		float exposure_stops() const noexcept { return exposure_stops_; }
 		void set_exposure(float stops);
+		// in degrees, as the yaw of the sun (see pyxel::lighting::sky_yaw)
+		int studio_yaw() const noexcept { return studio_yaw_; }
+		void set_studio_yaw(int degrees);
+		float background_stops() const noexcept { return background_stops_; }
+		void set_background(float stops);
 		pyxel::tone_map tone_map() const noexcept { return tone_map_; }
 		void set_tone_map(pyxel::tone_map tone);
 
@@ -127,6 +132,10 @@ namespace inspector {
 		// the sun, has a luminance of about 1.2 / π, which 2^1.4 brings up
 		// to about 1
 		float exposure_stops_{1.4f};
+		// see pyxel::lighting::sky_yaw, in degrees
+		int studio_yaw_{};
+		// see pyxel::lighting::background_stops
+		float background_stops_{};
 		pyxel::tone_map tone_map_{pyxel::tone_map::neutral};
 		pyxel::app::extent frame_size_{};
 		// owned by the stack from create_stack(), which outlives setup() to

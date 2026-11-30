@@ -26,6 +26,14 @@ source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${SRCS})
 
 add_executable(inspector WIN32 ${SRCS})
 
+# the sky around the models, made by tools/prepare_sky.py
+include(embed)
+add_embedded_files(inspector
+  HEADER sky_data.hpp
+  NAMESPACE inspector::sky_data
+  FILES ${PROJECT_SOURCE_DIR}/data/sky/monochrome_studio_02.bin
+)
+
 add_win32_icon(inspector "inspector.ico")
 target_compile_options(inspector PRIVATE ${DOLLHOUSE_ADDITIONAL_COMPILE_FLAGS})
 target_link_options(inspector PUBLIC ${DOLLHOUSE_ADDITIONAL_LINK_FLAGS})
@@ -43,4 +51,6 @@ set_target_properties(inspector PROPERTIES
 
 if (DOLLHOUSE_INSTALL)
   install(TARGETS inspector)
+  # the notice of the sky, which the binary carries
+  install(FILES ${PROJECT_SOURCE_DIR}/data/licenses/monochrome_studio_02.txt DESTINATION share/doc/dollhouse/licenses)
 endif()

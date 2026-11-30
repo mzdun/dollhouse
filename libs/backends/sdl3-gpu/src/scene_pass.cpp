@@ -3,10 +3,12 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <iterator>
+#include <numbers>
 #include <optional>
 #include <pyxel/sdl3/gpu/resource.hpp>
 #include <pyxel/sdl3/gpu/scene_pass.hpp>
@@ -109,9 +111,38 @@ namespace pyxel::sdl3::gpu {
 			return result;
 		}
 
+		// The sky behind the meshes, drawn first over the whole scene target;
+		// it writes an alpha of 0, so none of the clear color shows through
+		// (see pass_target::scene), and leaves the depth alone.
+		graphics_pipeline_ptr create_sky_pipeline(renderer const& target) {
+			auto* const device = target.device();
+			auto const vertex = create_shader(device, shaders::sky_vert, SDL_GPU_SHADERSTAGE_VERTEX, 0, 0);
+			// slot: background_uniforms; sampler: the sky
+			auto const fragment = create_shader(device, shaders::sky_frag, SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1);
+
+			SDL_GPUColorTargetDescription color{};
+			color.format = target.scene_format();
+
+			SDL_GPUGraphicsPipelineCreateInfo info{};
+			info.vertex_shader = vertex.get();
+			info.fragment_shader = fragment.get();
+			info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+			info.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
+			info.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
+			info.target_info.color_target_descriptions = &color;
+			info.target_info.num_color_targets = 1;
+			info.target_info.depth_stencil_format = target.depth_format();
+			info.target_info.has_depth_stencil_target = true;
+
+			graphics_pipeline_ptr result{device, SDL_CreateGPUGraphicsPipeline(device, &info)};
+			if (!result) throw_error("SDL_CreateGPUGraphicsPipeline");
+			return result;
+		}
+
 		struct pipelines {
 			graphics_pipeline_ptr opaque;
 			graphics_pipeline_ptr transparent;
+			graphics_pipeline_ptr sky;
 		};
 
 		pipelines create_pipelines(renderer const& target) {
@@ -124,6 +155,7 @@ namespace pyxel::sdl3::gpu {
 			return {
 			    .opaque = create_pipeline(target, vertex.get(), fragment.get(), blending::opaque),
 			    .transparent = create_pipeline(target, vertex.get(), fragment.get(), blending::transparent),
+			    .sky = create_sky_pipeline(target),
 			};
 		}
 
@@ -315,6 +347,132 @@ namespace pyxel::sdl3::gpu {
 		}
 
 		// linear between the texels, clamped at the edges
+		// One white texel on each face, as R11G11B10_UFLOAT: a 1 has the
+		// exponent of 15 and no mantissa, in the 11 bits of red and green and
+		// the 10 of blue.
+		inline constexpr std::uint32_t white_texel = (15u << 6) | (15u << 6) << 11 | (15u << 5) << 22;
+		alignas(4) constexpr std::array<std::uint32_t, sky_map::faces> white_faces{
+		    white_texel, white_texel, white_texel, white_texel, white_texel, white_texel};
+
+		// The sky of 1 everywhere, which makes the sky light the even
+		// ambient light: its irradiance is π all around.
+		sky_map white_sky() noexcept {
+			sky_map result{.size = 1, .levels = 1};
+			result.irradiance[0] = glm::vec3{std::numbers::pi_v<float> / 0.282095f};
+			result.texels = std::as_bytes(std::span{white_faces});
+			return result;
+		}
+
+		// R11G11B10_UFLOAT as R16G16B16A16_FLOAT, for a GPU unable to sample
+		// the first one: both have the exponent of 5 bits with the same bias,
+		// so only the mantissas move.
+		std::vector<std::byte> widen_texels(std::span<std::byte const> packed) {
+			std::vector<std::byte> result(packed.size() * 2);
+			for (size_t offset = 0; offset < packed.size(); offset += 4) {
+				std::uint32_t texel{};
+				std::memcpy(&texel, packed.data() + offset, 4);
+				std::array<std::uint16_t, 4> const halves{
+				    static_cast<std::uint16_t>((texel & 0x7FFu) << 4),
+				    static_cast<std::uint16_t>(((texel >> 11) & 0x7FFu) << 4),
+				    static_cast<std::uint16_t>(((texel >> 22) & 0x3FFu) << 5), std::uint16_t{0x3C00},  // 1
+				};
+				std::memcpy(result.data() + offset * 2, halves.data(), sizeof(halves));
+			}
+			return result;
+		}
+
+		// The cube map of the sky, with all of its levels.
+		texture_ptr upload_sky(SDL_GPUDevice* device, SDL_GPUCommandBuffer* commands, sky_map const& sky) {
+			auto const packed = SDL_GPUTextureSupportsFormat(device, SDL_GPU_TEXTUREFORMAT_R11G11B10_UFLOAT,
+			                                                 SDL_GPU_TEXTURETYPE_CUBE, SDL_GPU_TEXTUREUSAGE_SAMPLER);
+			std::vector<std::byte> wide{};
+			if (!packed) wide = widen_texels(sky.texels);
+
+			SDL_GPUTextureCreateInfo info{};
+			info.type = SDL_GPU_TEXTURETYPE_CUBE;
+			info.format = packed ? SDL_GPU_TEXTUREFORMAT_R11G11B10_UFLOAT : SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT;
+			info.width = sky.size;
+			info.height = sky.size;
+			info.layer_count_or_depth = sky_map::faces;
+			info.num_levels = sky.levels;
+			info.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+			texture_ptr result{device, SDL_CreateGPUTexture(device, &info)};
+			if (!result) throw_error("SDL_CreateGPUTexture");
+
+			// every face from an offset D3D12 copies from
+			struct face_copy {
+				Uint32 level;
+				Uint32 face;
+				Uint32 offset;
+				std::span<std::byte const> bytes;
+			};
+			std::vector<face_copy> faces{};
+			Uint64 size{};
+			for (unsigned level = 0; level < sky.levels; ++level) {
+				for (unsigned face = 0; face < sky_map::faces; ++face) {
+					auto bytes = sky.face(level, face);
+					if (!packed) {
+						auto const start = static_cast<size_t>(bytes.data() - sky.texels.data()) * 2;
+						bytes = std::span<std::byte const>{wide}.subspan(start, bytes.size() * 2);
+					}
+					size = (size + texture_alignment - 1) / texture_alignment * texture_alignment;
+					faces.push_back({level, face, static_cast<Uint32>(size), bytes});
+					size += bytes.size();
+				}
+			}
+			if (size > UINT32_MAX) throw std::length_error{"the sky is too big for the scene pass"};
+
+			SDL_GPUTransferBufferCreateInfo transfer_info{};
+			transfer_info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+			transfer_info.size = static_cast<Uint32>(size);
+			// released once the copy below is done
+			transfer_buffer_ptr transfer{device, SDL_CreateGPUTransferBuffer(device, &transfer_info)};
+			if (!transfer) throw_error("SDL_CreateGPUTransferBuffer");
+			auto* const mapped = static_cast<std::byte*>(SDL_MapGPUTransferBuffer(device, transfer.get(), false));
+			if (!mapped) throw_error("SDL_MapGPUTransferBuffer");
+			for (auto const& face : faces)
+				std::memcpy(mapped + face.offset, face.bytes.data(), face.bytes.size());
+			SDL_UnmapGPUTransferBuffer(device, transfer.get());
+
+			SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(commands);
+			if (!copy) throw_error("SDL_BeginGPUCopyPass");
+			for (auto const& face : faces) {
+				auto const side = sky.size >> face.level;
+				SDL_GPUTextureTransferInfo source{};
+				source.transfer_buffer = transfer.get();
+				source.offset = face.offset;
+				source.pixels_per_row = side;
+				source.rows_per_layer = side;
+				SDL_GPUTextureRegion destination{};
+				destination.texture = result.get();
+				destination.mip_level = face.level;
+				destination.layer = face.face;
+				destination.w = side;
+				destination.h = side;
+				destination.d = 1;
+				SDL_UploadToGPUTexture(copy, &source, &destination, false);
+			}
+			SDL_EndGPUCopyPass(copy);
+			return result;
+		}
+
+		// linear between the texels and between the levels, clamped at the
+		// edges of the faces
+		sampler_ptr create_sky_sampler(SDL_GPUDevice* device) {
+			SDL_GPUSamplerCreateInfo info{};
+			info.min_filter = SDL_GPU_FILTER_LINEAR;
+			info.mag_filter = SDL_GPU_FILTER_LINEAR;
+			info.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_LINEAR;
+			info.address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+			info.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+			info.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+			info.min_lod = 0.0f;
+			info.max_lod = 1000.0f;
+			sampler_ptr result{device, SDL_CreateGPUSampler(device, &info)};
+			if (!result) throw_error("SDL_CreateGPUSampler");
+			return result;
+		}
+
 		sampler_ptr create_table_sampler(SDL_GPUDevice* device) {
 			SDL_GPUSamplerCreateInfo info{};
 			info.min_filter = SDL_GPU_FILTER_LINEAR;
@@ -396,6 +554,22 @@ namespace pyxel::sdl3::gpu {
 		glm::vec3 eye{};
 		lighting light{};
 		scene::lights_uniforms lights{};
+		// the sky set since the last frame, with its texels copied, or none
+		// for the white one; uploaded with the first frame, too
+		bool sky_pending{true};
+		std::optional<sky_map> next_sky{};
+		std::vector<std::byte> next_sky_texels{};
+		// the sky uploaded, and how it is read
+		texture_ptr sky{};
+		sampler_ptr sky_sampler{};
+		scene::sky_uniforms sky_light{};
+		// see sky_map::median
+		float sky_median{1.0f};
+		// a sky was set, so it is drawn behind the meshes
+		bool sky_background{false};
+
+		void upload_sky(SDL_GPUCommandBuffer* commands);
+		void draw_sky(SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* target) const;
 
 		void upload(SDL_GPUCommandBuffer* commands, packed_model const& model);
 		void upload_textures(SDL_GPUCommandBuffer* commands, packed_model const& model);
@@ -472,11 +646,55 @@ namespace pyxel::sdl3::gpu {
 		block.area_count = static_cast<std::uint32_t>(count);
 	}
 
+	void scene_pass::set_sky(std::optional<sky_map> const& sky) {
+		auto& current = *state_;
+		current.sky_pending = true;
+		current.next_sky = sky;
+		current.next_sky_texels.clear();
+		if (!sky) return;
+		current.next_sky_texels.assign(sky->texels.begin(), sky->texels.end());
+		current.next_sky->texels = current.next_sky_texels;
+	}
+
 	void scene_pass::prepare(SDL_GPUCommandBuffer* commands) {
+		if (state_->sky_pending) state_->upload_sky(commands);
 		if (!state_->pending) return;
 		auto const model = std::move(*state_->pending);
 		state_->pending.reset();
 		state_->upload(commands, model);
+	}
+
+	void scene_pass::state::upload_sky(SDL_GPUCommandBuffer* commands) {
+		auto const map = next_sky ? *next_sky : white_sky();
+		// the old texture is released once the GPU is done with it
+		sky = gpu::upload_sky(device, commands, map);
+		if (!sky_sampler) sky_sampler = create_sky_sampler(device);
+		for (unsigned index = 0; index < sky_map::harmonics; ++index)
+			sky_light.irradiance[index] = glm::vec4{map.irradiance[index], 0.0f};
+		sky_light.max_level = static_cast<float>(map.levels - 1);
+		sky_median = map.median;
+		sky_background = next_sky.has_value();
+
+		sky_pending = false;
+		next_sky.reset();
+		next_sky_texels = {};
+	}
+
+	void scene_pass::state::draw_sky(SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* target) const {
+		scene::background_uniforms const uniforms{
+		    .world_from_clip = glm::inverse(clip_from_world),
+		    .eye = eye,
+		    .yaw_cos = std::cos(light.sky_yaw),
+		    // the median as bright as a grey card of 18% facing the sun
+		    .scale = light.sun_illuminance * (0.18f / std::numbers::pi_v<float> / sky_median *
+		                                      std::exp2(light.background_stops) * light.exposure),
+		    .yaw_sin = std::sin(light.sky_yaw),
+		};
+		SDL_PushGPUFragmentUniformData(commands, 0, &uniforms, sizeof(uniforms));
+		SDL_BindGPUGraphicsPipeline(target, pipeline.sky.get());
+		SDL_GPUTextureSamplerBinding const binding{.texture = sky.get(), .sampler = sky_sampler.get()};
+		SDL_BindGPUFragmentSamplers(target, 0, &binding, 1);
+		SDL_DrawGPUPrimitives(target, 3, 1, 0, 0);
 	}
 
 	void scene_pass::state::upload(SDL_GPUCommandBuffer* commands, packed_model const& model) {
@@ -589,6 +807,7 @@ namespace pyxel::sdl3::gpu {
 
 	void scene_pass::record(SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* target) {
 		auto const& current = *state_;
+		if (current.sky_background && current.sky) current.draw_sky(commands, target);
 		if (!current.vertices || !current.indices || current.draws.empty()) return;
 
 		auto const order = order_draws(current.draws, current.meshes, current.clip_from_world);
@@ -603,6 +822,10 @@ namespace pyxel::sdl3::gpu {
 		};
 		SDL_PushGPUFragmentUniformData(commands, scene::light_slot, &light, sizeof(light));
 		SDL_PushGPUFragmentUniformData(commands, scene::lights_slot, &current.lights, sizeof(current.lights));
+		auto sky_light = current.sky_light;
+		sky_light.yaw_cos = std::cos(current.light.sky_yaw);
+		sky_light.yaw_sin = std::sin(current.light.sky_yaw);
+		SDL_PushGPUFragmentUniformData(commands, scene::sky_slot, &sky_light, sizeof(sky_light));
 
 		// the opaque meshes first, filling the depth buffer, then the
 		// semi-transparent ones over them
@@ -618,10 +841,11 @@ namespace pyxel::sdl3::gpu {
 
 		SDL_BindGPUGraphicsPipeline(target, with);
 
-		// the tables of the area lights, the same for every draw
+		// the tables of the area lights and the sky, the same for every draw
 		std::array<SDL_GPUTextureSamplerBinding, scene::fragment_samplers - scene::material_samplers> const tables{{
 		    {.texture = ltc_tables[0].get(), .sampler = table_sampler.get()},
 		    {.texture = ltc_tables[1].get(), .sampler = table_sampler.get()},
+		    {.texture = sky.get(), .sampler = sky_sampler.get()},
 		}};
 		SDL_BindGPUFragmentSamplers(target, scene::material_samplers, tables.data(),
 		                            static_cast<Uint32>(tables.size()));
