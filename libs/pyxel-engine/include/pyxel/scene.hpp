@@ -28,6 +28,8 @@ namespace pyxel {
 		// multiplies the emissive of the mesh (see
 		// loaded_model::glow_factors)
 		float glow{1.0f};
+		// the node placing the mesh, into loaded_model::nodes
+		size_t node{};
 
 		bool operator==(draw_item const&) const = default;
 	};

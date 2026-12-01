@@ -49,6 +49,9 @@ namespace pyxel::testing {
 			EXPECT_EQ(draws[0].mesh, 0u);
 			EXPECT_EQ(draws[1].mesh, 2u);
 			EXPECT_EQ(draws[2].mesh, 1u);
+			EXPECT_EQ(draws[0].node, 0u);
+			EXPECT_EQ(draws[1].node, 1u);
+			EXPECT_EQ(draws[2].node, 1u);
 			EXPECT_EQ(draws[0].world_from_model, glm::mat4{1.0f});
 			expect_near(glm::vec3{draws[1].world_from_model[3]}, {1, 2, 3});
 			EXPECT_EQ(draws[1].world_from_model, draws[2].world_from_model);
