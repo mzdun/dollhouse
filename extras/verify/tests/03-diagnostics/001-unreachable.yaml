@@ -46,5 +46,5 @@ expected:
             channels:
               - rotate.y: 200ms ease-in 0s
   stderr: |
-    $DATA/unreachable.gltf: warning: active object `door`: state `jammed` cannot be reached from `closed`
-    $DATA/unreachable.gltf: warning: active object `door`: action "Unjam" is never offered
+    $DATA/unreachable.gltf: warning: Active object `door`: state `jammed` cannot be reached from `closed`
+    $DATA/unreachable.gltf: warning: Active object `door`: action "Unjam" is never offered

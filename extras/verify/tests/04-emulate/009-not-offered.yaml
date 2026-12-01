@@ -3,4 +3,4 @@ expected:
   return-code: 1
   stdout: ''
   stderr: |
-    $DATA/door.gltf: error: emulate 'Open door': active object `door`: "Open" does nothing in state `opened`
+    $DATA/door.gltf: error: Emulate 'Open door': active object `door`: "Open" does nothing in state `opened`

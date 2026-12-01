@@ -103,7 +103,7 @@ namespace {
 			try {
 				steps.push_back(runner.take(verify::parse_emulated(value)));
 			} catch (verify::emulation_error const& error) {
-				failure = std::format("{}: error: emulate '{}': {}", path, value, error.what());
+				failure = std::format("{}: error: Emulate '{}': {}", path, value, error.what());
 				break;
 			}
 		}
@@ -139,15 +139,17 @@ namespace {
 		return level_to_severity[verbose_level];
 	}
 
-	// path: severity: active object `name`: message
+	// path: severity: Active object `name`: action: message
 	void report(std::string_view path, std::span<verify::diagnostic const> diagnostics, unsigned verbose_level) {
 		auto const threshold = least_shown(verbose_level);
 
-		for (auto const& [level, object, message] : diagnostics) {
+		for (auto const& [level, object, action, message] : diagnostics) {
 			if (level < threshold) continue;
 
-			auto const where = object.empty() ? std::string{} : std::format("active object `{}`: ", object);
-			std::print(std::cerr, "{}: {}: {}{}\n", path, verify::name_of(level), where, message);
+			auto const where = object.empty() ? std::string{} : std::format("Active object `{}`: ", object);
+			auto const action_label = verify::label_of(action, object.empty());
+			auto const action_prefix = action_label.empty() ? std::string{} : std::format("{}: ", action_label);
+			std::print(std::cerr, "{}: {}: {}{}{}\n", path, verify::name_of(level), where, action_prefix, message);
 		}
 	}
 }  // namespace

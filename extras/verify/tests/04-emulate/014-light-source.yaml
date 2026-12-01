@@ -3,4 +3,4 @@ expected:
   return-code: 1
   stdout: ''
   stderr: |
-    $DATA/light-source.gltf: error: emulate '<click> bulb': active object `bulb` has no states
+    $DATA/light-source.gltf: error: Emulate '<click> bulb': active object `bulb` has no states
