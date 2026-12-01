@@ -13,6 +13,7 @@ set(SRCS
     include/pyxel/math/rotation.hpp
     include/pyxel/math/value.hpp
     include/pyxel/gfx.hpp
+    include/pyxel/gfx/animation.hpp
     include/pyxel/gfx/csg.hpp
     include/pyxel/gfx/format.hpp
     include/pyxel/gfx/group.hpp
@@ -39,6 +40,7 @@ set(SRCS
     src/base/str.cpp
     src/math/newell_normal.cpp
     src/math/value.cpp
+    src/gfx/animation.cpp
     src/gfx/basic_solids.cpp
     src/gfx/cleanup.cpp
     src/gfx/csg.cpp
@@ -100,6 +102,7 @@ set_target_properties(pyxel-models PROPERTIES
 if(DOLLHOUSE_TESTING)
     set(TEST_SRCS
         tests/base/str.test.cpp
+        tests/gfx/animation.test.cpp
         tests/gfx/basic_solids.test.cpp
         tests/gfx/csg.test.cpp
         tests/gfx/finite.test.cpp
