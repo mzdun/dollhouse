@@ -27,11 +27,11 @@ from shapes import (
 )
 
 _white_rgb = rgb(255, 255, 255)
-_dark_glass_rgb = rgb(22, 22, 22)
+_ball_glass_rgb = rgb(255, 255, 255, 0.99)
 _wood = library.register_paint(rgb(226, 196, 152), roughness=0.55)
 _black_plastic = library.register_paint(rgb(22, 22, 22), roughness=0.4)
 _bulb_glass = library.register_paint(
-    rgb(255, 242, 244), roughness=0.05, metallic=0.8, emissive=rgb(255, 255, 255)
+    rgb(255, 255, 255, 0.7), roughness=0, metallic=0.4, emissive=rgb(255, 255, 255)
 )
 
 _red_plastic = library.register_paint(rgb(180, 22, 22), roughness=0.4)
@@ -72,7 +72,7 @@ def simple_lamp(root: group):
     bulb.material = _bulb_glass
     bulb.add(cleanup(bulb_sphere | bulb_neck))
     bulb.add(light(name="bulb-light", color=rgb(255, 255, 255)))
-    bulb.set_light_transition("bulb-light", "150ms")
+    bulb.set_light_transition("bulb-light", "2s")
     bulb.set_light_glows("bulb-light", groups=[bulb.name])
 
 
@@ -128,7 +128,7 @@ def _add_lamp(
     name: str,
     pos: offset,
     emissive_color=_white_rgb,
-    glass_color=_dark_glass_rgb,
+    glass_color=_ball_glass_rgb,
     intensity=6,
     target: offset | None = None,
     outer_cone: angle | None = None,
@@ -158,7 +158,7 @@ def _add_lamp(
     )
     glass_cover.add(glass)
 
-    lamp.set_light_transition(source.name, "150ms")
+    lamp.set_light_transition(source.name, "1.5s")
     lamp.set_light_glows(source.name, groups=[glass_cover.name])
 
     return lamp
