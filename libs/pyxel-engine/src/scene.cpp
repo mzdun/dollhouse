@@ -54,8 +54,11 @@ namespace pyxel {
 			auto const glow = index < glows.size() ? glows[index] : 1.0f;
 			for (auto const mesh : meshes) {
 				if (mesh >= model.meshes.size()) continue;
-				result.push_back(
-				    {.mesh = mesh, .world_from_model = world[index], .normal_from_model = normal, .glow = glow});
+				result.push_back({.mesh = mesh,
+				                  .world_from_model = world[index],
+				                  .normal_from_model = normal,
+				                  .glow = glow,
+				                  .node = index});
 			}
 		}
 		return result;
