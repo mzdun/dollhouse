@@ -243,6 +243,10 @@ namespace pyxel::gfx {
 		// The box around the vertices of every mesh, in the space of the
 		// model, with the nodes placed by `world_matrices(moves)`.
 		AABB bounds(std::span<glm::mat4 const> moves = {}) const;
+		// The same, around the meshes of the nodes in `only` alone, in any
+		// order, such as the ones of `highlighted_nodes()`; the indices out
+		// of range are skipped.
+		AABB bounds(std::span<glm::mat4 const> moves, std::span<size_t const> only) const;
 
 		// The move of every node, with each active object settled in its
 		// state from `states`, one per object, as indices into its states:
@@ -280,6 +284,12 @@ namespace pyxel::gfx {
 		// group, to the first object declared. Light sources have no
 		// highlights, so they are never aimed at.
 		std::optional<aimed> aim(math::ray const& ray, std::span<interactions::storage const> storage) const;
+
+		// The nodes in or below the groups in the highlights of the current
+		// state of the object (see Actions in the specification), in the
+		// order of `nodes`; none for an object with no current state, or
+		// past the end of `objects`, and for a light source.
+		std::vector<size_t> highlighted_nodes(size_t object, interactions::storage const& storage) const;
 
 		// The states every object starts in, for moves().
 		std::vector<std::optional<size_t>> start_states() const;

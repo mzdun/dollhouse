@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <optional>
 #include <pyxel/gfx/loaded_model.hpp>
 #include <pyxel/gfx/transform.hpp>
@@ -81,17 +82,31 @@ namespace pyxel::gfx {
 		return result;
 	}
 
+	namespace {
+		void add_node(AABB& box, loaded_model const& model, size_t index, glm::mat4 const& world) {
+			for (auto const mesh_index : model.nodes[index].meshes) {
+				if (mesh_index >= model.meshes.size()) continue;
+				for (auto const& position : model.meshes[mesh_index].positions) {
+					auto const point = world * glm::vec4{position, 1.0f};
+					box.add(point.x, point.y, point.z);
+				}
+			}
+		}
+	}  // namespace
+
 	AABB loaded_model::bounds(std::span<glm::mat4 const> moves) const {
 		auto const world = world_matrices(moves);
 		AABB result{};
-		for (size_t index = 0; index < nodes.size(); ++index) {
-			for (auto const mesh_index : nodes[index].meshes) {
-				if (mesh_index >= meshes.size()) continue;
-				for (auto const& position : meshes[mesh_index].positions) {
-					auto const point = world[index] * glm::vec4{position, 1.0f};
-					result.add(point.x, point.y, point.z);
-				}
-			}
+		for (size_t index = 0; index < nodes.size(); ++index)
+			add_node(result, *this, index, world[index]);
+		return result;
+	}
+
+	AABB loaded_model::bounds(std::span<glm::mat4 const> moves, std::span<size_t const> only) const {
+		auto const world = world_matrices(moves);
+		AABB result{};
+		for (auto const index : only) {
+			if (index < nodes.size()) add_node(result, *this, index, world[index]);
 		}
 		return result;
 	}
@@ -192,6 +207,27 @@ namespace pyxel::gfx {
 		if (!nearest || !owner[nearest->node]) return std::nullopt;
 		nearest->object = *owner[nearest->node];
 		return nearest;
+	}
+
+	std::vector<size_t> loaded_model::highlighted_nodes(size_t object, interactions::storage const& storage) const {
+		if (object >= objects.size() || !storage.state) return {};
+		auto const& active = objects[object];
+		if (*storage.state >= active.object.states.size()) return {};
+
+		std::vector<std::uint8_t> lit(nodes.size());
+		for (auto const group : active.object.states[*storage.state].highlights) {
+			if (group >= active.nodes.size() || !active.nodes[group]) continue;
+			if (auto const node = *active.nodes[group]; node < lit.size()) lit[node] = 1;
+		}
+
+		// a parent comes before its children
+		std::vector<size_t> result{};
+		for (size_t index = 0; index < nodes.size(); ++index) {
+			auto const parent = nodes[index].parent;
+			if (!lit[index] && parent && *parent < index) lit[index] = lit[*parent];
+			if (lit[index]) result.push_back(index);
+		}
+		return result;
 	}
 
 	std::vector<std::optional<size_t>> loaded_model::start_states() const {

@@ -143,6 +143,29 @@ namespace pyxel::gfx::testing {
 		EXPECT_TRUE(loaded_model{}.bounds().empty());
 	}
 
+	TEST(gfx_loaded_model, bounds_of_some_nodes) {
+		auto const model = wall_and_door();
+		std::vector<glm::mat4> moves(model.nodes.size(), glm::mat4{1.0f});
+
+		// the leaf and the handle in front of it, without the wall
+		std::vector<size_t> const door{1, 2};
+		auto const closed = model.bounds(moves, door);
+		expect_vec3(closed.min, {0.0f, 0.0f, 0.0f});
+		expect_vec3(closed.max, {1.0f, 1.0f, 0.1f});
+
+		// the handle goes with the leaf it is on
+		moves[1] = translate(10, 0, 0);
+		std::vector<size_t> const handle{2};
+		auto const opened = model.bounds(moves, handle);
+		expect_vec3(opened.min, {10.4f, 0.4f, 0.1f});
+		expect_vec3(opened.max, {10.6f, 0.6f, 0.1f});
+
+		// nothing, or nothing but the root and a node out of range
+		EXPECT_TRUE(model.bounds(moves, {}).empty());
+		std::vector<size_t> const meshless{0, 9};
+		EXPECT_TRUE(model.bounds(moves, meshless).empty());
+	}
+
 	TEST(gfx_loaded_model, move_of_composes_in_the_given_order) {
 		namespace ia = interactions;
 		auto const point = [](glm::dmat4 const& m, glm::dvec3 const& v) {
@@ -370,5 +393,21 @@ namespace pyxel::gfx::testing {
 		auto const moved = model.aim(towards(5.8, 0.8), storage);
 		ASSERT_TRUE(moved);
 		EXPECT_EQ(moved->object, 0u);
+	}
+
+	TEST(gfx_loaded_model, highlighted_nodes) {
+		auto const model = wall_and_door();
+		auto storage = storage_of(model);
+
+		// the leaf, with the handle below it
+		EXPECT_EQ(model.highlighted_nodes(0, storage[0]), (std::vector<size_t>{1, 2}));
+		EXPECT_EQ(model.highlighted_nodes(1, storage[1]), (std::vector<size_t>{2}));
+
+		// no actions in the opened state, no current state, no object
+		storage[0].state = 1;
+		EXPECT_TRUE(model.highlighted_nodes(0, storage[0]).empty());
+		storage[0].state = std::nullopt;
+		EXPECT_TRUE(model.highlighted_nodes(0, storage[0]).empty());
+		EXPECT_TRUE(model.highlighted_nodes(5, storage[1]).empty());
 	}
 }  // namespace pyxel::gfx::testing
