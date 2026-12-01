@@ -137,6 +137,18 @@ namespace pyxel::input {
 			(add_mapping(mappings), ...);
 		}
 
+		template <typename... Sources>
+		    requires(std::constructible_from<axis_source, Sources> && ...)
+		void add_cmd_mappings(axis_command command, Sources const&... sources) {
+			(add_mapping(sources >> command), ...);
+		}
+
+		template <typename... Sources>
+		    requires(std::constructible_from<action_source, Sources> && ...)
+		void add_cmd_mappings(action_command command, Sources const&... sources) {
+			(add_mapping(sources >> command), ...);
+		}
+
 		void add_listener(action_command const& command, action_listener listener);
 		void add_listener(axis_command const& command, axis_listener listener);
 
