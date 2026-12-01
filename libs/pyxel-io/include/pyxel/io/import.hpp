@@ -44,9 +44,9 @@ namespace pyxel::io {
 	// A message Assimp logged while it read the model, with the problems of
 	// the model the importer of ours finds, which leave no active object to
 	// drop (a light with a `.` in its name, a PYXEL_interactions extra that
-	// is not a list); the verbose debug messages are left out
+	// is not a list), down to the verbose debug messages
 	struct log_line {
-		enum kind { debug, info, warning, error };
+		enum kind { verbose, debug, info, warning, error };
 
 		kind level;
 		std::string text;

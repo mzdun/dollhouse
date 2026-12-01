@@ -71,7 +71,7 @@ namespace inspector {
 		void save_settings(pyxel::app::settings& file) const override;
 
 		// for the panels
-		bool verbose() const noexcept { return options_.verbose; }
+		unsigned verbose_level() const noexcept { return options_.verbose; }
 		bool loading() const noexcept { return loader_.loading(); }
 		// see pyxel::app::renderer; set_vsync() keeps the choice in the
 		// settings, for the next run
@@ -161,7 +161,8 @@ namespace inspector {
 		// keep nothing of it
 		void read_kept(pyxel::app::settings const& file);
 		// the model loaded and what its import had to say: the warnings and
-		// the errors Assimp logged, then the notes on the active objects,
+		// the errors Assimp logged (with the infos, the debug and the
+		// verbose messages as notes, for each -v), then the notes on the active objects,
 		// worded and ranked as `verify` reports them
 		void log_loaded(std::vector<pyxel::io::log_line> const& log,
 		                std::vector<pyxel::io::interactions::note> const& notes);

@@ -47,7 +47,12 @@ namespace inspector {
 		        "version")
 		    .help("show the version and exit")
 		    .opt();
-		parser.set<std::true_type>(result.verbose, "v").help("show more information").opt();
+		parser.custom([&] { ++result.verbose; }, "v", "verbose")
+		    .help(
+		        "show more information: the backend and the camera, with the infos of the import in the log; -vv adds "
+		        "the debug messages of Assimp, -vvv its verbose ones")
+		    .multi()
+		    .opt();
 		parser.arg(result.driver.preferred_api, "driver")
 		    .meta("vulkan|native")
 		    .help("selects GPU driver preference")

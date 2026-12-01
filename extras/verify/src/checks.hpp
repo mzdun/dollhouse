@@ -9,7 +9,7 @@
 #include <vector>
 
 namespace verify {
-	enum class severity { info, warning, error };
+	enum class severity { verbose, debug, info, warning, error };
 
 	struct diagnostic {
 		verify::severity severity;
@@ -17,11 +17,9 @@ namespace verify {
 		std::string message;
 	};
 
-	// What Assimp logged while it read the model (its debug messages and
-	// infos as infos), what the importer said about the active objects,
-	// followed by what it
-	// leaves to the viewer: states the object can never reach, actions it
-	// can never offer, and groups or lights the model does not have.
+	// What Assimp logged while it read the model, what the importer said
+	// about the active objects, followed by what it leaves to the viewer:
+	// states the object can never reach, actions it can never offer, and groups or lights the model does not have.
 	std::vector<diagnostic> check(pyxel::io::imported_model const& imported);
 
 	std::string_view name_of(severity level) noexcept;
