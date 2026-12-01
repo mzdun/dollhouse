@@ -153,16 +153,39 @@ namespace inspector {
 		if (!aim_changed_ && pointer == aimed_from_) return;
 		aim_changed_ = false;
 		aimed_from_ = pointer;
+
+		auto const previous = aimed_;
 		aimed_.reset();
-
 		auto const window = window_size();
-		if (!pointer || window.width == 0 || window.height == 0 || frame_size_.height == 0) return;
+		if (pointer && window.width > 0 && window.height > 0 && frame_size_.height > 0) {
+			// the scene fills the window, so its NDC are the ones of the window
+			glm::vec2 const ndc{2.0f * pointer->x / static_cast<float>(window.width) - 1.0f,
+			                    1.0f - 2.0f * pointer->y / static_cast<float>(window.height)};
+			auto const aspect = static_cast<float>(frame_size_.width) / static_cast<float>(frame_size_.height);
+			if (auto const aimed = model_.aim(camera_.ray_through(ndc, aspect), storage_)) aimed_ = aimed->object;
+		}
+		if (aimed_ != previous) update_highlight();
+	}
 
-		// the scene fills the window, so its NDC are the ones of the window
-		glm::vec2 const ndc{2.0f * pointer->x / static_cast<float>(window.width) - 1.0f,
-		                    1.0f - 2.0f * pointer->y / static_cast<float>(window.height)};
-		auto const aspect = static_cast<float>(frame_size_.width) / static_cast<float>(frame_size_.height);
-		if (auto const aimed = model_.aim(camera_.ray_through(ndc, aspect), storage_)) aimed_ = aimed->object;
+	void application::update_highlight() {
+		if (!scene_) return;
+
+		// the object of the open menu, while the pointer is on the menu
+		auto const target = options_for_ ? options_for_ : aimed_;
+		std::vector<pyxel::draw_item> highlighted{};
+		if (target && *target < storage_.size()) {
+			auto const nodes = model_.highlighted_nodes(*target, storage_[*target]);
+			for (auto const& draw : draws_) {
+				if (std::ranges::binary_search(nodes, draw.node)) highlighted.push_back(draw);
+			}
+		}
+
+		// the accent of the UI, as the grab of a slider has it, and a line
+		// as wide as the UI is scaled
+		auto const& style = ImGui::GetStyle();
+		auto const accent = style.Colors[ImGuiCol_SliderGrab];
+		scene_->set_highlight_style({accent.x, accent.y, accent.z, accent.w}, 2.0f * style.FontScaleDpi);
+		scene_->set_highlight(std::move(highlighted));
 	}
 
 	namespace {
@@ -216,6 +239,7 @@ namespace inspector {
 		sun_panel_.draw(*this);
 		camera_panel_.draw(*this);
 		controls_panel_.draw(*this);
+		draw_options_menu();
 
 		// closed with its own button
 		auto const demo = show_demo_;
@@ -314,7 +338,10 @@ namespace inspector {
 		auto const glows = model_.glow_factors(light_factors);
 		auto const precise = model_.moves(storage_);
 		std::vector<glm::mat4> const moves(precise.begin(), precise.end());
-		scene_->set_draws(pyxel::draw_list(model_, moves, glows));
+		draws_ = pyxel::draw_list(model_, moves, glows);
+		scene_->set_draws(draws_);
+		// the outline moves with the meshes
+		update_highlight();
 		scene_->set_lights(pyxel::punctual_lights(model_, moves, light_factors));
 		scene_->set_area_lights(pyxel::area_lights(model_, moves, light_factors));
 	}
@@ -393,11 +420,72 @@ namespace inspector {
 		}
 		if (ImGui::BeginMenu("View")) {
 			if (ImGui::MenuItem("Center camera", "C")) center_camera();
+			if (ImGui::MenuItem("Show options", "Q")) show_options();
 			ImGui::Separator();
 			if (ImGui::MenuItem("ImGui demo", nullptr, &show_demo_)) settings_changed();
 			ImGui::EndMenu();
 		}
 		ImGui::EndMainMenuBar();
+	}
+
+	void application::draw_options_menu() {
+		static constexpr auto popup_id = "##object-options";
+		auto const open = options_for_ && *options_for_ < model_.objects.size() && *options_for_ < storage_.size();
+		if (!open) {
+			options_for_.reset();
+			// closed by Q, or the model got reloaded under it
+			if (ImGui::BeginPopup(popup_id)) {
+				ImGui::CloseCurrentPopup();
+				ImGui::EndPopup();
+			}
+			return;
+		}
+		if (!ImGui::IsPopupOpen(popup_id)) ImGui::OpenPopup(popup_id);
+
+		// centered on the middle of the highlight, as the camera sees it
+		// now; the middle of the window, if it is behind the camera
+		auto const* viewport = ImGui::GetMainViewport();
+		auto at = viewport->GetCenter();
+		if (frame_size_.height > 0) {
+			auto const aspect = static_cast<float>(frame_size_.width) / static_cast<float>(frame_size_.height);
+			auto const clip = camera_.projection(aspect) * camera_.view() * glm::vec4{options_at_, 1.0f};
+			if (clip.w > 0.0f) {
+				at = {viewport->Pos.x + (clip.x / clip.w + 1.0f) * 0.5f * viewport->Size.x,
+				      viewport->Pos.y + (1.0f - clip.y / clip.w) * 0.5f * viewport->Size.y};
+			}
+		}
+		ImGui::SetNextWindowPos(at, ImGuiCond_Always, {0.5f, 0.5f});
+
+		if (!ImGui::BeginPopup(popup_id, ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings)) {
+			// closed by a click outside of it, or by Escape
+			options_for_.reset();
+			update_highlight();
+			return;
+		}
+
+		auto const object_index = *options_for_;
+		auto const& object = model_.objects[object_index].object;
+		auto const& state = storage_[object_index].state;
+		ImGui::SeparatorText(object.name.c_str());
+
+		// the labelled actions of the current state; the default
+		// interaction has no label of its own
+		auto any = false;
+		if (state && *state < object.states.size()) {
+			for (auto const& [action, target] : object.states[*state].machine) {
+				if (action < 0 || static_cast<size_t>(action) >= object.actions.size()) continue;
+				any = true;
+				ImGui::PushID(static_cast<int>(action));
+				if (ImGui::MenuItem(object.actions[static_cast<size_t>(action)].c_str()) &&
+				    apply(object_index, action)) {
+					options_for_.reset();
+					update_highlight();
+				}
+				ImGui::PopID();
+			}
+		}
+		if (!any) ImGui::TextDisabled("No actions");
+		ImGui::EndPopup();
 	}
 
 	void application::apply(load_result result) {
@@ -508,6 +596,8 @@ namespace inspector {
 		keys.add_listener(cmd::truck_left, [this, truck](auto value) { orbit_.truck(-truck(value), 0.0f); });
 		keys.add_listener(cmd::truck_right, [this, truck](auto value) { orbit_.truck(truck(value), 0.0f); });
 		keys.add_listener(cmd::center_camera, [this] { center_camera(); });
+		keys.add_listener(cmd::activate_object, [this] { activate_object(); });
+		keys.add_listener(cmd::show_options, [this] { show_options(); });
 	}
 
 	void application::center_camera() {
@@ -515,6 +605,47 @@ namespace inspector {
 		auto const aspect = size.height > 0 ? static_cast<float>(size.width) / static_cast<float>(size.height) : 1.0f;
 		orbit_.frame(model_.bounds(), aspect);
 		camera_moved_ = true;
+	}
+
+	void application::activate_object() {
+		// the pointer may have moved since the last frame
+		update_aim();
+		if (aimed_) apply(*aimed_, gfx_ia::default_interaction);
+	}
+
+	bool application::apply(size_t object_index, std::ptrdiff_t action) {
+		if (object_index >= model_.objects.size() || object_index >= storage_.size()) return false;
+
+		auto const& object = model_.objects[object_index].object;
+		auto const& state = storage_[object_index].state;
+		if (!state || *state >= object.states.size()) return false;
+
+		// a state with no actions has no edges; during a transition, the
+		// state is already the target, so the edge from it turns back
+		auto const& machine = object.states[*state].machine;
+		auto const edge = machine.find(action);
+		if (edge == machine.end()) return false;
+		next_object_state(object_index, edge->second);
+		return true;
+	}
+
+	void application::show_options() {
+		if (options_for_) {
+			options_for_.reset();
+			return;
+		}
+
+		// the pointer may have moved since the last frame
+		update_aim();
+		if (!aimed_ || *aimed_ >= model_.objects.size() || *aimed_ >= storage_.size()) return;
+		options_for_ = aimed_;
+
+		// the highlight, as it is placed now
+		auto const precise = model_.moves(storage_);
+		std::vector<glm::mat4> const moves(precise.begin(), precise.end());
+		auto const nodes = model_.highlighted_nodes(*options_for_, storage_[*options_for_]);
+		auto const box = model_.bounds(moves, nodes);
+		options_at_ = box.empty() ? camera_.target : (box.min + box.max) * 0.5f;
 	}
 
 	void application::frame_camera() {

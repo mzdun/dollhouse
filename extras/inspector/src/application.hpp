@@ -159,12 +159,25 @@ namespace inspector {
 		// the slots of the model, as they were left in the last run
 		void restore_slots(std::vector<kept_slot> const& slots);
 		void apply(load_result result);
+		// takes the action of the object, an index into its actions or
+		// gfx::interactions::default_interaction, if its current state has
+		// that edge; false for no such edge or an object out of range
+		bool apply(size_t object, std::ptrdiff_t action);
 		// the commands of controls.hpp
 		void bind_controls();
 		// the orbit looks at the whole model again; after every reset
 		void frame_camera();
 		// the orbit looks at the whole model again, from where it looks now
 		void center_camera();
+		// the default interaction on the aimed object: the first action
+		// available in its current state
+		void activate_object();
+		// opens the menu of the actions of the aimed object, or closes the
+		// open one
+		void show_options();
+		// the menu show_options() opened, around the middle of the
+		// highlight of options_for_
+		void draw_options_menu();
 		// hands the camera over to the scene, after it moves or the window
 		// gets a new size
 		void update_camera();
@@ -175,6 +188,8 @@ namespace inspector {
 		// finds the active object under the pointer again, if the pointer,
 		// the camera or the model moved since the last time
 		void update_aim();
+		// outlines the meshes the aimed object highlights, from draws_
+		void update_highlight();
 
 		options options_{};
 		pyxel::gfx::loaded_model model_{};
@@ -194,6 +209,12 @@ namespace inspector {
 		std::optional<glm::vec2> aimed_from_{};
 		bool aim_changed_{true};
 		std::optional<size_t> aimed_{};
+		// the object whose actions the menu shows, and the middle of its
+		// highlight when the menu opened, in the space of the model
+		std::optional<size_t> options_for_{};
+		glm::vec3 options_at_{};
+		// what the scene draws now, for update_highlight() to pick from
+		std::vector<pyxel::draw_item> draws_{};
 		// fixed in the world, so it lights the model the same way after
 		// every framing of the camera
 		pyxel::sun sun_{};

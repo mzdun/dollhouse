@@ -19,7 +19,7 @@ namespace inspector {
 	void add_menu_mappings(pyxel::input::bindings& input) {
 		using namespace pyxel::input;
 
-		input.add_mappings(key::f5 >> cmd::reload);
+		input.add_cmd_mappings(cmd::reload, key::f5);
 	}
 
 	void add_camera_mappings(pyxel::input::bindings& input) {
@@ -28,29 +28,22 @@ namespace inspector {
 		// the table in docs/cameras.md, row by row: keyboard, mouse, gamepad;
 		// the mouse drags the model, so it moves the camera the other way
 		// than the keys and the sticks
-		input.add_mappings(key::right >> cmd::turn_clockwise,
-		                   mouse_button::left + mouse_move::left >> cmd::turn_clockwise,
-		                   +gamepad_axis::left_x >> cmd::turn_clockwise);
-		input.add_mappings(key::left >> cmd::turn_counter_clockwise,
-		                   mouse_button::left + mouse_move::right >> cmd::turn_counter_clockwise,
-		                   -gamepad_axis::left_x >> cmd::turn_counter_clockwise);
-		input.add_mappings(key::up >> cmd::turn_up, mouse_button::left + mouse_move::down >> cmd::turn_up,
-		                   +gamepad_axis::left_y >> cmd::turn_up);
-		input.add_mappings(key::down >> cmd::turn_down, mouse_button::left + mouse_move::up >> cmd::turn_down,
-		                   -gamepad_axis::left_y >> cmd::turn_down);
-		input.add_mappings(key::home >> cmd::zoom_in, mouse_wheel::up >> cmd::zoom_in,
-		                   +gamepad_axis::left_trigger >> cmd::zoom_in);
-		input.add_mappings(key::end >> cmd::zoom_out, mouse_wheel::down >> cmd::zoom_out,
-		                   +gamepad_axis::right_trigger >> cmd::zoom_out);
-		input.add_mappings(key::w >> cmd::truck_up, mouse_button::right + mouse_move::down >> cmd::truck_up,
-		                   +gamepad_axis::right_y >> cmd::truck_up);
-		input.add_mappings(key::a >> cmd::truck_left, mouse_button::right + mouse_move::right >> cmd::truck_left,
-		                   -gamepad_axis::right_x >> cmd::truck_left);
-		input.add_mappings(key::s >> cmd::truck_down, mouse_button::right + mouse_move::up >> cmd::truck_down,
-		                   -gamepad_axis::right_y >> cmd::truck_down);
-		input.add_mappings(key::d >> cmd::truck_right, mouse_button::right + mouse_move::left >> cmd::truck_right,
-		                   +gamepad_axis::right_x >> cmd::truck_right);
-		input.add_mappings(key::c >> cmd::center_camera, mouse_button::middle >> cmd::center_camera,
-		                   gamepad_button::left_stick >> cmd::center_camera);
+		input.add_cmd_mappings(cmd::turn_clockwise, key::right, mouse_button::left + mouse_move::left,
+		                       +gamepad_axis::left_x);
+		input.add_cmd_mappings(cmd::turn_counter_clockwise, key::left, mouse_button::left + mouse_move::right,
+		                       -gamepad_axis::left_x);
+		input.add_cmd_mappings(cmd::turn_up, key::up, mouse_button::left + mouse_move::down, +gamepad_axis::left_y);
+		input.add_cmd_mappings(cmd::turn_down, key::down, mouse_button::left + mouse_move::up, -gamepad_axis::left_y);
+		input.add_cmd_mappings(cmd::zoom_in, key::home, mouse_wheel::up, +gamepad_axis::left_trigger);
+		input.add_cmd_mappings(cmd::zoom_out, key::end, mouse_wheel::down, +gamepad_axis::right_trigger);
+		input.add_cmd_mappings(cmd::truck_up, key::w, mouse_button::right + mouse_move::down, +gamepad_axis::right_y);
+		input.add_cmd_mappings(cmd::truck_left, key::a, mouse_button::right + mouse_move::right,
+		                       -gamepad_axis::right_x);
+		input.add_cmd_mappings(cmd::truck_down, key::s, mouse_button::right + mouse_move::up, -gamepad_axis::right_y);
+		input.add_cmd_mappings(cmd::truck_right, key::d, mouse_button::right + mouse_move::left,
+		                       +gamepad_axis::right_x);
+		input.add_cmd_mappings(cmd::center_camera, key::c, mouse_button::middle, gamepad_button::left_stick);
+		input.add_cmd_mappings(cmd::activate_object, key::e, key::enter, mouse_button::left, gamepad_button::west);
+		input.add_cmd_mappings(cmd::show_options, key::q, gamepad_button::start);
 	}
 }  // namespace inspector
