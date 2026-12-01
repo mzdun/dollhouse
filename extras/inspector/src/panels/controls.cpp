@@ -5,6 +5,7 @@
 
 #include <imgui.h>
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <format>
 #include <pyxel/gfx/loaded_model.hpp>
@@ -30,15 +31,44 @@ namespace inspector::panels {
 			void operator()(bool check) const {
 				if (ImGui::Checkbox(label, &check)) app.next_slot_value(object, slot, check);
 			}
-			void operator()(gfx_ia::floating_t) const { no_control(); }
+			void operator()(gfx_ia::floating_t floating) const {
+				auto value = static_cast<float>(floating.value);
+				if (ImGui::DragFloat(label, &value))
+					app.next_slot_value(object, slot, gfx_ia::floating_t{static_cast<double>(value)});
+			}
 			void operator()(gfx_ia::factor_t factor) const {
 				auto value = static_cast<float>(factor.value);
 				if (ImGui::SliderFloat(label, &value, 0.0f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp))
 					app.next_slot_value(object, slot, gfx_ia::factor_t{static_cast<double>(value)});
 			}
-			void operator()(pyxel::gfx::angle) const { no_control(); }
-			void operator()(pyxel::gfx::length) const { no_control(); }
-			void operator()(pyxel::gfx::offset const&) const { no_control(); }
+			void operator()(pyxel::gfx::angle angle) const {
+				auto value = static_cast<float>(pyxel::math::degrees{angle}.count());
+				while (value < 0)
+					value += 360.0f;
+				if (value > 180) value -= 360.0f;
+				if (ImGui::SliderFloat(label, &value, -180.0f, 180.0f, "%.3f\xC2\xB0"))
+					app.next_slot_value(object, slot, pyxel::gfx::deg(static_cast<double>(value)));
+			}
+			void operator()(pyxel::gfx::length length) const {
+				auto value = static_cast<float>(length.count());
+				if (ImGui::DragFloat(label, &value, 1.0f, 0.0f, 0.0f, "%f m"))
+					app.next_slot_value(object, slot, pyxel::gfx::length{static_cast<double>(value)});
+			}
+			void operator()(pyxel::gfx::offset const& offset) const {
+				auto value = std::array{
+				    static_cast<float>(offset.x.count()),
+				    static_cast<float>(offset.y.count()),
+				    static_cast<float>(offset.z.count()),
+				};
+				if (ImGui::DragFloat3(label, value.data(), 1.0f, 0.0f, 0.0f, "%f m")) {
+					auto const next = pyxel::gfx::offset{
+					    .x = pyxel::gfx::length{value[0]},
+					    .y = pyxel::gfx::length{value[1]},
+					    .z = pyxel::gfx::length{value[2]},
+					};
+					app.next_slot_value(object, slot, next);
+				}
+			}
 		};
 
 		// the slots of one direction, under a separator; nothing at all, if
@@ -69,7 +99,7 @@ namespace inspector::panels {
 
 			ImGui::SeparatorText(std::format("State: {}", stg_state.name).c_str());
 			bool first = true;
-			for (auto const [action_id, target_state] : stg_state.machine) {
+			for (auto const& [action_id, target_state] : stg_state.machine) {
 				bool is_default_action = action_id == gfx_ia::default_interaction;
 				if (!is_default_action && (action_id < 0 || static_cast<size_t>(action_id) >= object.actions.size())) {
 					continue;
@@ -83,15 +113,15 @@ namespace inspector::panels {
 				ImGui::BeginDisabled(target_state >= object.states.size());
 				if (action_id == gfx_ia::default_interaction) {
 					static constexpr auto hue = 6.0f / 7.0f;
-					ImGui::PushStyleColor(ImGuiCol_Button, (ImVec4)ImColor::HSV(hue, 0.6f, 0.6f));
-					ImGui::PushStyleColor(ImGuiCol_ButtonHovered, (ImVec4)ImColor::HSV(hue, 0.7f, 0.7f));
-					ImGui::PushStyleColor(ImGuiCol_ButtonActive, (ImVec4)ImColor::HSV(hue, 0.8f, 0.8f));
+					ImGui::PushStyleColor(ImGuiCol_Button, static_cast<ImVec4>(ImColor::HSV(hue, 0.6f, 0.6f)));
+					ImGui::PushStyleColor(ImGuiCol_ButtonHovered, static_cast<ImVec4>(ImColor::HSV(hue, 0.7f, 0.7f)));
+					ImGui::PushStyleColor(ImGuiCol_ButtonActive, static_cast<ImVec4>(ImColor::HSV(hue, 0.8f, 0.8f)));
 					if (ImGui::Button("[ Click ]")) {
 						app.next_object_state(object_index, target_state);
 					}
 					ImGui::PopStyleColor(3);
 				} else {
-					if (ImGui::Button(object.actions[action_id].c_str())) {
+					if (ImGui::Button(object.actions[static_cast<size_t>(action_id)].c_str())) {
 						app.next_object_state(object_index, target_state);
 					}
 				}
@@ -141,7 +171,7 @@ namespace inspector::panels {
 				}
 				ImGui::PopID();
 			}
-			if (!any) ImGui::TextDisabled(no_items);
+			if (!any) ImGui::TextDisabled("%s", no_items);
 		}
 	}  // namespace
 
