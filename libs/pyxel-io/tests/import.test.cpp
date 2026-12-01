@@ -112,7 +112,7 @@ namespace pyxel::io::testing {
 	TEST_P(import_model_test, nodes_come_in_depth_first_order) {
 		auto const path = file_for(GetParam(), "door");
 		export_scene("door", door_sink(), gfx::materials{}, GetParam(), path);
-		auto const [model, notes, sources] = import_model(path);
+		auto const [model, log, notes, sources] = import_model(path);
 
 		ASSERT_FALSE(model.nodes.empty());
 		EXPECT_EQ(model.nodes[0].parent, std::nullopt);

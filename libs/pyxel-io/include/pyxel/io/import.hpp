@@ -41,8 +41,23 @@ namespace pyxel::io {
 		bool operator==(source_file const&) const = default;
 	};
 
+	// A message Assimp logged while it read the model, with the problems of
+	// the model the importer of ours finds, which leave no active object to
+	// drop (a light with a `.` in its name, a PYXEL_interactions extra that
+	// is not a list); the verbose debug messages are left out
+	struct log_line {
+		enum kind { debug, info, warning, error };
+
+		kind level;
+		std::string text;
+
+		bool operator==(log_line const&) const = default;
+	};
+
 	struct imported_model {
 		gfx::loaded_model model;
+		// what Assimp logged, in the order it was logged
+		std::vector<log_line> log;
 		// what the importer did to the active objects, other than reading
 		// them as they are: the ones it dropped, by a rule or by their
 		// version, and the ones it upgraded or read in part, for the
