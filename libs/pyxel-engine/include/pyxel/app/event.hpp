@@ -59,10 +59,13 @@ namespace pyxel::app {
 
 	// x and y: where the pointer is, in screen coordinates (see
 	// window::size()), from the top left corner of the window
+	// clicks: 1 for a single click, 2 for a double click, and so on, as
+	// the system counts them
 	struct mouse_button_pressed {
 		input::mouse_button button{};
 		float x{};
 		float y{};
+		unsigned clicks{1};
 	};
 
 	struct mouse_button_released {

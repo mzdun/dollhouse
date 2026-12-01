@@ -130,6 +130,7 @@ namespace pyxel::sdl3::testing {
 		event.button.button = SDL_BUTTON_RIGHT;
 		event.button.x = 7.0f;
 		event.button.y = 8.0f;
+		event.button.clicks = 2;
 		auto const pressed = to_input_event(event);
 		ASSERT_TRUE(pressed);
 		ASSERT_TRUE(std::holds_alternative<app::mouse_button_pressed>(*pressed));
@@ -137,6 +138,7 @@ namespace pyxel::sdl3::testing {
 		EXPECT_EQ(button.button, input::mouse_button::right);
 		EXPECT_FLOAT_EQ(button.x, 7.0f);
 		EXPECT_FLOAT_EQ(button.y, 8.0f);
+		EXPECT_EQ(button.clicks, 2u);
 	}
 
 	TEST(translate, window_events) {

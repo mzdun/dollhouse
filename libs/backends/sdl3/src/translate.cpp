@@ -352,7 +352,8 @@ namespace pyxel::sdl3 {
 				return std::nullopt;
 			case SDL_EVENT_MOUSE_BUTTON_DOWN:
 				if (auto const button = to_mouse_button(event.button.button))
-					return app::mouse_button_pressed{.button = *button, .x = event.button.x, .y = event.button.y};
+					return app::mouse_button_pressed{
+					    .button = *button, .x = event.button.x, .y = event.button.y, .clicks = event.button.clicks};
 				return std::nullopt;
 			case SDL_EVENT_MOUSE_BUTTON_UP:
 				if (auto const button = to_mouse_button(event.button.button))

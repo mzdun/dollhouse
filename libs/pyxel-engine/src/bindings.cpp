@@ -91,6 +91,8 @@ namespace pyxel::input {
 			        if (index >= mouse_buttons) return;
 			        mouse_held_[index] = true;
 			        press(ev.button, modifier::none);
+			        // a fourth click in a row makes another double click
+			        if (ev.clicks > 1 && ev.clicks % 2 == 0) press(mouse_double_click{ev.button}, modifier::none);
 		        },
 		        [this](app::mouse_button_released const& ev) {
 			        auto const index = index_of(ev.button);

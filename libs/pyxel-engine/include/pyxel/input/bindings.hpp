@@ -85,7 +85,14 @@ namespace pyxel::input {
 
 	using axis_source = std::variant<key, gamepad_button, gamepad_direction, mouse_move, mouse_drag, mouse_wheel>;
 	// a key alone is a chord with no modifiers
-	using action_source = std::variant<key, chord, gamepad_button, mouse_button>;
+	// the second click of a double click: `mouse_double_click{mouse_button::left}`;
+	// the button alone runs on each of the clicks
+	struct mouse_double_click {
+		mouse_button button{};
+		bool operator==(mouse_double_click const&) const noexcept = default;
+	};
+
+	using action_source = std::variant<key, chord, gamepad_button, mouse_button, mouse_double_click>;
 
 	struct axis_mapping {
 		axis_source source;
