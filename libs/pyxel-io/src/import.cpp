@@ -26,6 +26,7 @@
 #include <vector>
 #include "gltf2.hpp"
 #include "images.hpp"
+#include "import_log.hpp"
 #include "shininess.hpp"
 #include "sources.hpp"
 #include "tangents.hpp"
@@ -433,6 +434,11 @@ namespace pyxel::io {
 		importer.SetPropertyBool(AI_CONFIG_FBX_CONVERT_TO_M, true);
 		// owned by the importer from now on
 		importer.SetIOHandler(new sources::recording_io_system{files});
+		// from here on: what the importer was set up with is ours, and so
+		// are the warnings of Assimp's debug build about the extensions
+		// both glTF importers read
+		std::vector<log_line> log{};
+		import_log::capture const logging{log};
 
 		// Assimp takes the path as UTF-8 (see export_scene)
 		auto const path_u8 = as_str(path.u8string());
@@ -485,6 +491,7 @@ namespace pyxel::io {
 			light_names.push_back(light.name);
 		model.resolve(gfx::interactions::load(declared, light_names));
 
+		result.log = std::move(log);
 		return result;
 	}
 }  // namespace pyxel::io

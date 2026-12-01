@@ -384,9 +384,9 @@ namespace pyxel::io::gltf2 {
 
 		// ---- importer ----
 
-		void warn(std::string const& message) {
-			Assimp::DefaultLogger::get()->warn(std::format("{}: {}", importer_name, message).c_str());
-		}
+		// the problems of the model, which leave no active object to drop;
+		// import_model() keeps them in the log of the import
+		void warn(std::string const& message) { Assimp::DefaultLogger::get()->warn(message.c_str()); }
 
 		struct stream_closer {
 			Assimp::IOSystem* io;
@@ -697,14 +697,8 @@ namespace pyxel::io::gltf2 {
 				interactions::parse_into(*extra, light_names, result);
 			}
 
+			// the notes go to the viewer next to the scene, not to the log
 			check_imported(result, doc, scene);
-
-			for (auto const& [object, what, reason] : result.notes) {
-				auto const* action = what == interactions::note::dropped   ? "left out"
-				                     : what == interactions::note::ignored ? "read in part"
-				                                                           : "upgraded";
-				warn(std::format("active object `{}` {}: {}", object, action, reason));
-			}
 			return result;
 		}
 

@@ -15,6 +15,8 @@ set(SRCS
     src/images.cpp
     src/images.hpp
     src/import.cpp
+    src/import_log.cpp
+    src/import_log.hpp
     src/interactions.cpp
     src/interactions_json.hpp
     src/interactions_parse.cpp
