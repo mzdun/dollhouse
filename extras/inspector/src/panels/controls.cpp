@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <format>
 #include <pyxel/gfx/loaded_model.hpp>
+#include <string>
 #include <variant>
 
 #include "application.hpp"
@@ -129,6 +130,74 @@ namespace inspector::panels {
 			}
 		}
 
+		// the value of a group channel, as it is now; the caller disables
+		// the widgets, as the channels follow the states alone
+		struct channel_widget {
+			std::string label;
+
+			void operator()(gfx_ia::translate_axis const& item) const {
+				auto value = static_cast<float>(item.by.count());
+				ImGui::DragFloat(label.c_str(), &value, 1.0f, 0.0f, 0.0f, "%.3f m");
+			}
+			void operator()(gfx_ia::translate_all const& item) const {
+				auto value = std::array{static_cast<float>(item.by.x.count()), static_cast<float>(item.by.y.count()),
+				                        static_cast<float>(item.by.z.count())};
+				ImGui::DragFloat3(label.c_str(), value.data(), 1.0f, 0.0f, 0.0f, "%.3f m");
+			}
+			void operator()(gfx_ia::rotate_axis const& item) const {
+				auto value = degrees_of(item.by);
+				ImGui::DragFloat(label.c_str(), &value, 1.0f, 0.0f, 0.0f, "%.1f\xC2\xB0");
+			}
+			void operator()(gfx_ia::rotate_all const& item) const {
+				auto value = std::array{degrees_of(item.x), degrees_of(item.y), degrees_of(item.z)};
+				ImGui::DragFloat3(label.c_str(), value.data(), 1.0f, 0.0f, 0.0f, "%.1f\xC2\xB0");
+			}
+			void operator()(gfx_ia::scale_axis const& item) const {
+				auto value = static_cast<float>(item.by);
+				ImGui::DragFloat(label.c_str(), &value, 1.0f, 0.0f, 0.0f, "%.3f");
+			}
+			void operator()(gfx_ia::scale_all const& item) const {
+				auto value =
+				    std::array{static_cast<float>(item.x), static_cast<float>(item.y), static_cast<float>(item.z)};
+				ImGui::DragFloat3(label.c_str(), value.data(), 1.0f, 0.0f, 0.0f, "%.3f");
+			}
+
+			static float degrees_of(pyxel::gfx::angle angle) {
+				return static_cast<float>(pyxel::math::degrees{angle}.count());
+			}
+		};
+
+		// the values the transition of the object has reached: the channels
+		// of every group, under its name, and the intensity factor of a
+		// light source; the slot channels are the slots above
+		void draw_channels(application& app, size_t object_index) {
+			auto const& object = app.model().objects[object_index].object;
+			auto const& storage = app.storage()[object_index];
+			auto const& groups = storage.channels.groups;
+			auto const any_group = std::ranges::any_of(groups, [](auto const& values) { return !values.empty(); });
+			if (!any_group && !storage.light) return;
+
+			ImGui::SeparatorText("Channels");
+			if (storage.light) {
+				auto value = static_cast<float>(*storage.light);
+				ImGui::SliderFloat("light", &value, 0.0f, 1.0f, "%.3f");
+			}
+			for (size_t group = 0; group < groups.size() && group < object.groups.size(); ++group) {
+				if (groups[group].empty()) continue;
+				ImGui::PushID(static_cast<int>(group));
+				ImGui::TextUnformatted(object.groups[group].group.c_str());
+				ImGui::Indent();
+				for (size_t index = 0; index < groups[group].size(); ++index) {
+					auto const& value = groups[group][index];
+					ImGui::PushID(static_cast<int>(index));
+					std::visit(channel_widget{.label = std::string{gfx_ia::name_of(gfx_ia::channel_of(value))}}, value);
+					ImGui::PopID();
+				}
+				ImGui::Unindent();
+				ImGui::PopID();
+			}
+		}
+
 		// the groups glowing with the light source, the ones the model does
 		// not have greyed out
 		void draw_glows(pyxel::gfx::loaded_model::active_object const& loaded) {
@@ -167,6 +236,9 @@ namespace inspector::panels {
 					draw_slots(app, index, direction::variable, "Variables");
 					draw_actions(app, index);
 					if (loaded.object.kind == gfx_ia::object_kind::light) draw_glows(loaded);
+					ImGui::BeginDisabled();
+					draw_channels(app, index);
+					ImGui::EndDisabled();
 					ImGui::TreePop();
 				}
 				ImGui::PopID();
