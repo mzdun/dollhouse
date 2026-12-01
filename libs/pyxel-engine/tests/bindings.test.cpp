@@ -55,6 +55,39 @@ namespace pyxel::input::testing {
 		EXPECT_EQ(saves, 1);
 	}
 
+	TEST(bindings, double_click_runs_on_the_second_click) {
+		bindings input{};
+		int selects = 0;
+		int reloads = 0;
+		input.add_cmd_mappings(save, mouse_button::left);
+		input.add_cmd_mappings(reload, mouse_double_click{mouse_button::left});
+		input.add_listener(save, [&] { ++selects; });
+		input.add_listener(reload, [&] { ++reloads; });
+
+		auto const click = [&](mouse_button button, unsigned clicks) {
+			input.handle(app::mouse_button_pressed{.button = button, .clicks = clicks});
+			input.handle(app::mouse_button_released{.button = button});
+		};
+
+		click(mouse_button::left, 1);
+		EXPECT_EQ(selects, 1);
+		EXPECT_EQ(reloads, 0);
+
+		click(mouse_button::left, 2);
+		EXPECT_EQ(selects, 2);
+		EXPECT_EQ(reloads, 1);
+
+		// a triple click is not another double one, a fourth click is
+		click(mouse_button::left, 3);
+		EXPECT_EQ(reloads, 1);
+		click(mouse_button::left, 4);
+		EXPECT_EQ(reloads, 2);
+
+		// only the button of the mapping
+		click(mouse_button::right, 2);
+		EXPECT_EQ(reloads, 2);
+	}
+
 	TEST(bindings, held_key_counts_the_time) {
 		bindings input{};
 		input.add_mappings(key::right >> turn_right, key::d >> turn_right);
