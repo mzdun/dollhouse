@@ -11,6 +11,7 @@ set(SRCS
     include/pyxel/math/format.hpp
     include/pyxel/math/glm.hpp
     include/pyxel/math/newell_normal.hpp
+    include/pyxel/math/ray.hpp
     include/pyxel/math/rotation.hpp
     include/pyxel/math/value.hpp
     include/pyxel/gfx.hpp
@@ -41,6 +42,7 @@ set(SRCS
     src/base/str.cpp
     src/math/cubic_bezier.cpp
     src/math/newell_normal.cpp
+    src/math/ray.cpp
     src/math/value.cpp
     src/gfx/animation.cpp
     src/gfx/basic_solids.cpp
@@ -126,6 +128,7 @@ if(DOLLHOUSE_TESTING)
         tests/math/cubic_bezier.test.cpp
         tests/math/format.test.cpp
         tests/math/geometry.test.cpp
+        tests/math/ray.test.cpp
         tests/math/value.test.cpp
         tests/rng/dice.test.cpp
         tests/rng/engine.test.cpp

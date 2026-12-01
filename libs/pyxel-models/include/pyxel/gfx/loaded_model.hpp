@@ -11,6 +11,7 @@
 #include <pyxel/gfx/loaded_object.hpp>
 #include <pyxel/math/aabb.hpp>
 #include <pyxel/math/glm.hpp>
+#include <pyxel/math/ray.hpp>
 #include <span>
 #include <string>
 #include <string_view>
@@ -258,6 +259,27 @@ namespace pyxel::gfx {
 		// one per object, wherever its transition got to. An object past
 		// the end of `storage` moves nothing; so do the light sources.
 		std::vector<glm::dmat4> moves(std::span<interactions::storage const> storage) const;
+
+		// What a ray hit: an active object, the node of the mesh and the t
+		// of the point along the ray.
+		struct aimed {
+			size_t object{};  // into `objects`
+			size_t node{};    // into `nodes`
+			double t{};
+
+			bool operator==(aimed const&) const = default;
+		};
+
+		// The active object the ray, in the space of the model, aims at:
+		// the nearest surface of any mesh along the ray, moved as in
+		// moves(storage), if it is in or below a group in the highlights of
+		// the current state of an object (see Actions in the specification).
+		// Every other surface hides what is behind it, so nothing is aimed
+		// at through a wall. A node in or below groups of several objects
+		// goes to the group nearest to it in the tree, and, for the same
+		// group, to the first object declared. Light sources have no
+		// highlights, so they are never aimed at.
+		std::optional<aimed> aim(math::ray const& ray, std::span<interactions::storage const> storage) const;
 
 		// The states every object starts in, for moves().
 		std::vector<std::optional<size_t>> start_states() const;
