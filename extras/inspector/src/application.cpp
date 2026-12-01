@@ -135,6 +135,10 @@ namespace inspector {
 	}
 
 	void application::update(pyxel::app::seconds elapsed) {
+		if (auto chosen = chosen_->take()) {
+			choosing_ = false;
+			if (*chosen) open_model(**chosen);
+		}
 		if (auto result = loader_.take()) apply(std::move(*result));
 
 		bool moved = false;
@@ -413,12 +417,47 @@ namespace inspector {
 		scene_->set_lighting(light);
 	}
 
+	void application::choose_model() {
+		if (choosing_) return;
+		choosing_ = true;
+
+		pyxel::app::open_file_options options{
+		    .filters = {{.name = "glTF models"s, .pattern = "glb;gltf"s}, {.name = "All files"s, .pattern = "*"s}},
+		};
+		// next to the model opened now
+		if (options_.model_path) options.location = *options_.model_path;
+		// the slot, not the application, as the answer may come after it
+		// is gone
+		open_file(options,
+		          [chosen = chosen_](std::optional<std::filesystem::path> path) { chosen->post(std::move(path)); });
+	}
+
+	void application::open_model(std::filesystem::path const& chosen) {
+		std::error_code ec{};
+		auto path = std::filesystem::weakly_canonical(chosen, ec);
+		if (ec) path = chosen;
+		if (options_.model_path == path) {
+			loader_.reload();
+			return;
+		}
+
+		// the model shown keeps its entry, as it is now, before another
+		// one takes its place in the settings
+		write_settings();
+		options_.model_path = std::move(path);
+		read_kept(current_settings());
+		point_sun();
+		loader_.open(*options_.model_path);
+		loader_.reload();
+	}
+
 	void application::report_error(std::string_view message) { pyxel::dialogs::report_issue(title(), message); }
 
 	void application::draw_menu() {
 		if (!ImGui::BeginMainMenuBar()) return;
 
 		if (ImGui::BeginMenu("File")) {
+			if (ImGui::MenuItem("Open...", "Ctrl+O", false, !choosing_)) choose_model();
 			if (ImGui::MenuItem("Reload", "F5", false, options_.model_path.has_value())) loader_.reload();
 			ImGui::Separator();
 			if (ImGui::MenuItem("Exit")) quit();
@@ -502,8 +541,13 @@ namespace inspector {
 	}
 
 	void application::apply(load_result result) {
+		// an import started before another model was opened
+		auto const path = std::visit([](auto const& item) { return item.path; }, result);
+		if (path != options_.model_path) return;
+
 		if (auto* next = std::get_if<loaded>(&result)) {
 			model_ = std::move(next->model);
+			shown_path_ = std::move(next->path);
 			aim_changed_ = true;
 			log_loaded(next->notes);
 
@@ -572,6 +616,7 @@ namespace inspector {
 		add_menu_mappings(keys);
 		add_camera_mappings(keys);
 
+		keys.add_listener(cmd::open_model, [this] { choose_model(); });
 		keys.add_listener(cmd::reload, [this] {
 			if (options_.model_path) loader_.reload();
 		});
@@ -764,6 +809,11 @@ namespace inspector {
 			levels_ = levels_of(options->get("hdr-levels"));
 		}
 
+		read_kept(file);
+	}
+
+	void application::read_kept(pyxel::app::settings const& file) {
+		kept_.reset();
 		auto const* models = file.find(models_section);
 		auto const* entry = models && options_.model_path ? models->find(key_of(*options_.model_path)) : nullptr;
 		if (!entry) return;
@@ -821,8 +871,8 @@ namespace inspector {
 
 		// before the first load, the entry stays as the last run left it
 		// (and kept_, read from it, is written back after the load)
-		if (options_.model_path && resets_applied_ != 0) {
-			auto const key = key_of(*options_.model_path);
+		if (shown_path_) {
+			auto const key = key_of(*shown_path_);
 			auto* entry = models.find(key);
 			if (!entry) entry = &models.entries.emplace_back(pyxel::app::setting{.key = key});
 			entry->value.clear();

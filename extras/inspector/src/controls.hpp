@@ -10,6 +10,7 @@ namespace inspector {
 		using pyxel::input::action_command;
 		using pyxel::input::axis_command;
 
+		inline constexpr action_command open_model{"open-model"};
 		inline constexpr action_command reload{"reload"};
 		inline constexpr action_command center_camera{"center-camera"};
 		inline constexpr action_command activate_object{"activate-object"};
@@ -46,7 +47,7 @@ namespace inspector {
 	// pointer, so it has no speed of its own
 	orbit_speeds default_orbit_speeds() noexcept;
 
-	// the mappings menu mapping; so far, only F5 for reload
+	// the shortcuts of the menu: Ctrl+O to open a model, F5 to reload it
 	void add_menu_mappings(pyxel::input::bindings& input);
 	// the mappings of Orbiting camera (Inspector) in docs/cameras.md
 	void add_camera_mappings(pyxel::input::bindings& input);

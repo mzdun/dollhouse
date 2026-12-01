@@ -34,16 +34,16 @@ namespace inspector {
 			// a result coming in during shutdown is dropped
 			if (!token.stop_requested()) {
 				watcher_.watch(std::move(imported.sources), pyxel::watch_list::mode::replace);
-				results_.post(loaded{std::move(imported.model), std::move(imported.notes), resets});
+				results_.post(loaded{*path, std::move(imported.model), std::move(imported.notes), resets});
 			}
 		} catch (pyxel::io::import_error const& error) {
 			// the files of the last good import stay on the list
 			watcher_.watch(error.sources(), pyxel::watch_list::mode::append);
-			results_.post(failed{error.what()});
+			results_.post(failed{*path, error.what()});
 		} catch (std::exception const& error) {
-			results_.post(failed{error.what()});
+			results_.post(failed{*path, error.what()});
 		} catch (...) {
-			results_.post(failed{"unknown error while loading the model"s});
+			results_.post(failed{*path, "unknown error while loading the model"s});
 		}
 		loading_.store(false, std::memory_order_relaxed);
 	}

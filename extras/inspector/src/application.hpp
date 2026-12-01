@@ -10,6 +10,7 @@
 #include <pyxel/camera.hpp>
 #include <pyxel/gfx/animation.hpp>
 #include <pyxel/gfx/loaded_model.hpp>
+#include <pyxel/handoff.hpp>
 #include <pyxel/io/interactions.hpp>
 #include <pyxel/orbit.hpp>
 #include <pyxel/scene.hpp>
@@ -149,6 +150,16 @@ namespace inspector {
 
 	private:
 		void draw_menu();
+		// shows the dialog for opening a model, unless it is open already;
+		// the answer comes in update()
+		void choose_model();
+		// keeps the settings of the model shown, then loads the one at
+		// `path`, starting it over, with what the settings kept of it; only
+		// loads it again, if it is the one opened already
+		void open_model(std::filesystem::path const& path);
+		// what the settings keep of the model opened now; nothing, if they
+		// keep nothing of it
+		void read_kept(pyxel::app::settings const& file);
 		// the model loaded and what its import had to say
 		void log_loaded(std::vector<pyxel::io::interactions::note> const& notes);
 		// points the sun at sun_angles_ and lights the scene with it
@@ -249,6 +260,15 @@ namespace inspector {
 		std::optional<pyxel::app::hdr_levels> levels_{};
 		// the last stamp of loaded::resets, which started the model over
 		unsigned resets_applied_{0};
+		// the path of model_, once one is loaded: the settings keep the
+		// model under it, even while another one is on its way
+		std::optional<std::filesystem::path> shown_path_{};
+		// the answer of the dialog of choose_model(), which may come on
+		// another thread, even after the application is gone
+		std::shared_ptr<pyxel::handoff<std::optional<std::filesystem::path>>> chosen_{
+		    std::make_shared<pyxel::handoff<std::optional<std::filesystem::path>>>()};
+		// the dialog is open
+		bool choosing_{false};
 		bool show_demo_{false};
 		// the first frame looked for a saved layout, and built one without
 		// it (see draw_ui())

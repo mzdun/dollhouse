@@ -11,7 +11,8 @@ The proposal:
 3. Is ready to receive a new model. For now, it only moves the camera, updates the title and shows the import notes in the log. Later, it will thaw the state and keep, drop or rebuild each part of it (slots and states, but also the sun and the camera's yaw, pitch and pivot point), then render the model with the current setup (camera, sun, the model's own lights, and the configuration: a grid plane, some artificial walls).
 4. If the loader reports a failed load, shows the diagnostics and keeps the previous model.
 5. May wake the loader up at any time, not only at start-up, from the "Reload" menu item. Unlike a reload from the watcher, it starts the model over: once the new model arrives, its states go back to their defaults and the camera frames it again. A failed reload keeps the old model and its state. The first load, from `init(argv)`, starts over the same way. See [Starting over](#starting-over).
-6. On shutdown, stops the loader, which stops its watcher first, then its own thread (`watcher::shutdown()`, then `task_thread::shutdown()`), as the watcher wakes the loader up.
+6. May give the loader another path at any time, from the "Open..." menu item (Ctrl+O), then wakes it up as for "Reload": the new model starts over, with what the settings kept of it from the last time it was open. The dialog of the OS answers on a thread of its own, so its answer goes through a `pyxel::handoff` of its own, taken at the start of a frame. The settings keep the model shown under its own path until the new one arrives, and a failed load keeps the old model on the screen. Every result carries the path it was loaded from, so a result of an import started before the change, arriving after it, is dropped.
+7. On shutdown, stops the loader, which stops its watcher first, then its own thread (`watcher::shutdown()`, then `task_thread::shutdown()`), as the watcher wakes the loader up.
 
 ### Handing the model over
 
