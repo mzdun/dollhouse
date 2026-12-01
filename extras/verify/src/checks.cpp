@@ -25,7 +25,17 @@ namespace verify {
 				out_.push_back({
 				    .severity = level,
 				    .object = object_,
+				    .step = action::ok,
 				    .message = std::format(fmt, std::forward<Args>(args)...),
+				});
+			}
+
+			void report(severity level, action step, std::string const& reason) {
+				out_.push_back({
+				    .severity = level,
+				    .object = object_,
+				    .step = step,
+				    .message = reason,
 				});
 			}
 
@@ -49,11 +59,11 @@ namespace verify {
 
 		void check_notes(std::vector<diagnostic>& out, std::vector<io_ia::note> const& notes) {
 			for (auto const& [object, what, reason] : notes) {
-				auto const [level, action] = what == io_ia::note::dropped ? std::pair{severity::error, "left out"sv}
+				auto const [level, action] = what == io_ia::note::dropped ? std::pair{severity::error, action::left_out}
 				                             : what == io_ia::note::ignored
-				                                 ? std::pair{severity::warning, "read in part"sv}
-				                                 : std::pair{severity::info, "upgraded"sv};
-				collector{out, object}.report(level, "{}: {}", action, reason);
+				                                 ? std::pair{severity::warning, action::partial}
+				                                 : std::pair{severity::info, action::upgraded};
+				collector{out, object}.report(level, action, reason);
 			}
 		}
 
@@ -126,6 +136,20 @@ namespace verify {
 		}
 
 		return result;
+	}
+
+	std::string_view label_of(action step, bool capitalize) noexcept {
+		switch (step) {
+			case action::ok:
+				break;
+			case action::upgraded:
+				return capitalize ? "Upgraded"sv : "upgraded"sv;
+			case action::partial:
+				return capitalize ? "Read in part"sv : "read in part"sv;
+			case action::left_out:
+				return capitalize ? "Left out"sv : "left out"sv;
+		}
+		return ""sv;
 	}
 
 	std::string_view name_of(severity level) noexcept {

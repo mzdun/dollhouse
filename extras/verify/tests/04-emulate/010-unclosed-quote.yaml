@@ -3,4 +3,4 @@ expected:
   return-code: 1
   stdout: ''
   stderr: |
-    $DATA/door.gltf: error: emulate 'Open "door': a quote is not closed
+    $DATA/door.gltf: error: Emulate 'Open "door': a quote is not closed

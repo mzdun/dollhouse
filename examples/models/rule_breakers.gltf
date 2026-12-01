@@ -242,7 +242,7 @@
       "mesh": 1,
       "extras": {
         "object": "ok-newer",
-        "expect": "read in part: version 1.7 is newer; left out: type `color` of slot `tint`, key `colour`"
+        "expect": "Read in part: version 1.7 is newer; left out: type `color` of slot `tint`, key `colour`"
       }
     },
     {
@@ -260,31 +260,31 @@
       "name": "no-version",
       "translation": [0.0, 0.1, -0.4],
       "mesh": 2,
-      "extras": { "object": "no-version", "expect": "left out: it has no version" }
+      "extras": { "object": "no-version", "expect": "Left out: it has no version" }
     },
     {
       "name": "bad-version",
       "translation": [0.4, 0.1, -0.4],
       "mesh": 2,
-      "extras": { "object": "bad-version", "expect": "left out: \"one\" is not a version" }
+      "extras": { "object": "bad-version", "expect": "Left out: \"one\" is not a version" }
     },
     {
       "name": "future",
       "translation": [0.8, 0.1, -0.4],
       "mesh": 2,
-      "extras": { "object": "future", "expect": "left out: version 2.0 is not supported" }
+      "extras": { "object": "future", "expect": "Left out: version 2.0 is not supported" }
     },
     {
       "name": "unknown-key",
       "translation": [1.2, 0.1, -0.4],
       "mesh": 2,
-      "extras": { "object": "unknown-key", "expect": "left out: has an unknown key `colour`" }
+      "extras": { "object": "unknown-key", "expect": "Left out: has an unknown key `colour`" }
     },
     {
       "name": "int-slot",
       "translation": [1.6, 0.1, -0.4],
       "mesh": 2,
-      "extras": { "object": "int-slot", "expect": "left out: has an unknown type `int` of slot `count`" }
+      "extras": { "object": "int-slot", "expect": "Left out: has an unknown type `int` of slot `count`" }
     },
     {
       "name": "wrong-default",
@@ -292,14 +292,14 @@
       "mesh": 2,
       "extras": {
         "object": "wrong-default",
-        "expect": "left out: has slot `level` with a default, which is not a factor"
+        "expect": "Left out: has slot `level` with a default, which is not a factor"
       }
     },
     {
       "name": "geo-glows",
       "translation": [2.4, 0.1, -0.4],
       "mesh": 2,
-      "extras": { "object": "geo-glows", "expect": "left out: has `glows`, but describes no light" }
+      "extras": { "object": "geo-glows", "expect": "Left out: has `glows`, but describes no light" }
     },
     {
       "name": "bad-value",
@@ -307,14 +307,14 @@
       "mesh": 2,
       "extras": {
         "object": "bad-value",
-        "expect": "left out: sets `rotate.y` of `bad-value` in state `opened` to a value of a wrong type"
+        "expect": "Left out: sets `rotate.y` of `bad-value` in state `opened` to a value of a wrong type"
       }
     },
     {
       "name": "busy-light-housing",
       "translation": [3.2, 0.1, -0.4],
       "mesh": 2,
-      "extras": { "object": "busy-light", "expect": "left out: describes a light, but has `states`" }
+      "extras": { "object": "busy-light", "expect": "Left out: describes a light, but has `states`" }
     },
     {
       "name": "busy-light",
@@ -325,7 +325,7 @@
       "name": "dot.name",
       "translation": [0.0, 0.1, -0.8],
       "mesh": 2,
-      "extras": { "object": "dot.name", "expect": "left out: has a name with a `.` or a `/` in it" }
+      "extras": { "object": "dot.name", "expect": "Left out: has a name with a `.` or a `/` in it" }
     },
     {
       "name": "slot-mess",
@@ -333,7 +333,7 @@
       "mesh": 2,
       "extras": {
         "object": "slot-mess",
-        "expect": "left out: has slot `level` declared twice; has slot `visible`, which is reserved; has slot `a/b`, with a `.` or a `/` in its name"
+        "expect": "Left out: has slot `level` declared twice; has slot `visible`, which is reserved; has slot `a/b`, with a `.` or a `/` in its name"
       }
     },
     {
@@ -342,7 +342,7 @@
       "mesh": 2,
       "extras": {
         "object": "range-default",
-        "expect": "left out: has slot `level` with a default, which its type does not accept"
+        "expect": "Left out: has slot `level` with a default, which its type does not accept"
       }
     },
     {
@@ -351,7 +351,7 @@
       "mesh": 2,
       "extras": {
         "object": "ghost-group",
-        "expect": "left out: names group `nowhere` in state `b`, which is not a node of the model"
+        "expect": "Left out: names group `nowhere` in state `b`, which is not a node of the model"
       }
     },
     {
@@ -360,7 +360,7 @@
       "mesh": 2,
       "extras": {
         "object": "light-group",
-        "expect": "left out: names group `lamp` in state `b`, which is the name of a light"
+        "expect": "Left out: names group `lamp` in state `b`, which is the name of a light"
       }
     },
     {
@@ -369,7 +369,7 @@
       "mesh": 2,
       "extras": {
         "object": "input-setter",
-        "expect": "left out: names slot `level` in state `b`, which is an input; names slot `undeclared` in state `b`, which it does not declare"
+        "expect": "Left out: names slot `level` in state `b`, which is an input; names slot `undeclared` in state `b`, which it does not declare"
       }
     },
     {
@@ -378,7 +378,7 @@
       "mesh": 2,
       "extras": {
         "object": "channel-twice",
-        "expect": "left out: sets `rotate.y` of group `channel-twice` in state `b` twice"
+        "expect": "Left out: sets `rotate.y` of group `channel-twice` in state `b` twice"
       }
     },
     {
@@ -387,7 +387,7 @@
       "mesh": 2,
       "extras": {
         "object": "visible-channel",
-        "expect": "left out: has an unknown channel `visible` of `visible-channel` in state `b`"
+        "expect": "Left out: has an unknown channel `visible` of `visible-channel` in state `b`"
       }
     },
     {
@@ -396,7 +396,7 @@
       "mesh": 2,
       "extras": {
         "object": "order-swap",
-        "expect": "left out: lists the channels of group `order-swap` in state `b` in another order than before"
+        "expect": "Left out: lists the channels of group `order-swap` in state `b` in another order than before"
       }
     },
     {
@@ -405,7 +405,7 @@
       "mesh": 2,
       "extras": {
         "object": "lost-actions",
-        "expect": "left out: has action 1 with an empty `label`; has action `Go` leaving state `nowhere`, which it does not declare; has action `Go` leading to state `elsewhere`, which it does not declare"
+        "expect": "Left out: has action 1 with an empty `label`; has action `Go` leaving state `nowhere`, which it does not declare; has action `Go` leading to state `elsewhere`, which it does not declare"
       }
     },
     {
@@ -414,7 +414,7 @@
       "mesh": 2,
       "extras": {
         "object": "bad-transitions",
-        "expect": "left out: has a default transition, which has `200`, which is not a channel, a timing function or a time; has a transition of group `bad-transitions`, which has `fast`, which is not a channel, a timing function or a time; names group `nowhere` in `transitions`, which is not a node of the model; names slot `level` in `transitions`, which is an input"
+        "expect": "Left out: has a default transition, which has `200`, which is not a channel, a timing function or a time; has a transition of group `bad-transitions`, which has `fast`, which is not a channel, a timing function or a time; names group `nowhere` in `transitions`, which is not a node of the model; names slot `level` in `transitions`, which is an input"
       }
     },
     {
@@ -423,7 +423,7 @@
       "mesh": 2,
       "extras": {
         "object": "twin-group",
-        "expect": "left out: names group `shared-name` in state `b`, which is the name of 2 nodes"
+        "expect": "Left out: names group `shared-name` in state `b`, which is the name of 2 nodes"
       }
     },
     {
@@ -432,7 +432,7 @@
       "mesh": 2,
       "extras": {
         "object": "twin-group",
-        "expect": "left out: names group `shared-name` in state `b`, which is the name of 2 nodes"
+        "expect": "Left out: names group `shared-name` in state `b`, which is the name of 2 nodes"
       }
     },
     {
@@ -441,7 +441,7 @@
       "mesh": 2,
       "extras": {
         "object": "twin-group",
-        "expect": "left out: names group `shared-name` in state `b`, which is the name of 2 nodes"
+        "expect": "Left out: names group `shared-name` in state `b`, which is the name of 2 nodes"
       }
     },
     {
@@ -450,7 +450,7 @@
       "mesh": 2,
       "extras": {
         "object": "described-twice",
-        "expect": "left out: describes a light, which another object describes"
+        "expect": "Left out: describes a light, which another object describes"
       }
     },
     {
@@ -464,7 +464,7 @@
       "mesh": 2,
       "extras": {
         "object": "glow-light",
-        "expect": "left out: names group `glow-light-housing` in `glows` twice; names group `nowhere` in `glows`, which is not a node of the model; names group `$dollar` in `glows`, which starts with a `$`"
+        "expect": "Left out: names group `glow-light-housing` in `glows` twice; names group `nowhere` in `glows`, which is not a node of the model; names group `$dollar` in `glows`, which starts with a `$`"
       }
     },
     {
@@ -492,7 +492,7 @@
       "mesh": 2,
       "extras": {
         "object": "ghost-light",
-        "expect": "left out: names group `light` in `transitions`, which is not a node of the model"
+        "expect": "Left out: names group `light` in `transitions`, which is not a node of the model"
       }
     }
   ],

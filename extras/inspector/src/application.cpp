@@ -625,7 +625,7 @@ namespace inspector {
 		}
 		for (auto const& note : notes) {
 			auto const [level, action] = describe(note.what);
-			log_.add(level, std::format("[Import] active object `{}`: {}: {}",
+			log_.add(level, std::format("[Import] Active object `{}`: {}: {}",
 			                            note.object.empty() ? "<unnamed>"sv : note.object, action, note.reason));
 		}
 	}

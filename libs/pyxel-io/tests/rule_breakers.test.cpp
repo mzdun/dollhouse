@@ -41,9 +41,9 @@ namespace pyxel::io::testing {
 
 		// as `verify` reports it: "<action>: <reason>"
 		std::string reported(note const& item) {
-			auto const action = item.what == note::dropped   ? "left out"sv
-			                    : item.what == note::ignored ? "read in part"sv
-			                                                 : "upgraded"sv;
+			auto const action = item.what == note::dropped   ? "Left out"sv
+			                    : item.what == note::ignored ? "Read in part"sv
+			                                                 : "Upgraded"sv;
 			return std::string{action} + ": "s + item.reason;
 		}
 
@@ -89,10 +89,10 @@ namespace pyxel::io::testing {
 			if (expect == "kept"sv) {
 				EXPECT_TRUE(kept.contains(object) || lights.contains(object));
 				EXPECT_FALSE(notes.contains(object));
-			} else if (expect.starts_with("left out: "sv)) {
+			} else if (expect.starts_with("Left out: "sv)) {
 				EXPECT_FALSE(kept.contains(object));
 				EXPECT_TRUE(notes[object].contains(expect));
-			} else if (expect.starts_with("read in part: "sv)) {
+			} else if (expect.starts_with("Read in part: "sv)) {
 				EXPECT_TRUE(kept.contains(object) || lights.contains(object));
 				EXPECT_TRUE(notes[object].contains(expect));
 			} else {

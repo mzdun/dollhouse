@@ -3,4 +3,4 @@ expected:
   return-code: 1
   stdout: ''
   stderr: |
-    $DATA/door.gltf: error: emulate 'Slam door': active object `door` has no action "Slam"
+    $DATA/door.gltf: error: Emulate 'Slam door': active object `door` has no action "Slam"

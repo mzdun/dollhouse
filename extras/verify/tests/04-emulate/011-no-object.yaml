@@ -3,4 +3,4 @@ expected:
   return-code: 1
   stdout: ''
   stderr: |
-    $DATA/door.gltf: error: emulate 'door': expected an action and an active object
+    $DATA/door.gltf: error: Emulate 'door': expected an action and an active object
