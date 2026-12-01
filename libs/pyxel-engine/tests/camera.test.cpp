@@ -84,6 +84,30 @@ namespace pyxel::testing {
 			EXPECT_NEAR(math::degrees{doom_fov_y()}.count(), 73.74, 0.01);
 		}
 
+		TEST(camera, ray_through_the_image) {
+			camera const cam{.eye = {1.0f, 2.0f, 5.0f}, .target = {1.0f, 2.0f, 0.0f}};
+			auto const aspect = 16.0f / 9.0f;
+
+			// the middle looks at the target
+			auto const middle = cam.ray_through({0.0f, 0.0f}, aspect);
+			auto const forward = glm::normalize(middle.direction);
+			EXPECT_NEAR(forward.x, 0.0, 1e-6);
+			EXPECT_NEAR(forward.y, 0.0, 1e-6);
+			EXPECT_NEAR(forward.z, -1.0, 1e-6);
+			EXPECT_NEAR(glm::length(middle.origin - glm::dvec3{cam.eye}), cam.near_plane, 1e-5);
+			EXPECT_NEAR(glm::length(middle.at(1.0) - glm::dvec3{cam.eye}), cam.far_plane, 1e-3);
+
+			// every point of the ray projects back to where it went through
+			for (auto const ndc : {glm::vec2{0.5f, -0.25f}, glm::vec2{-1.0f, 1.0f}, glm::vec2{1.0f, -1.0f}}) {
+				auto const ray = cam.ray_through(ndc, aspect);
+				for (auto const t : {0.0, 0.01, 0.5}) {
+					auto const back = project(cam, aspect, glm::vec3{ray.at(t)});
+					EXPECT_NEAR(back.x, ndc.x, 1e-4);
+					EXPECT_NEAR(back.y, ndc.y, 1e-4);
+				}
+			}
+		}
+
 		TEST(camera, wider_box_needs_more_distance_in_portrait) {
 			AABB const box{.min = {-1, -1, -1}, .max = {1, 1, 1}};
 			auto const landscape = camera::framing(box, 16.0f / 9.0f);
