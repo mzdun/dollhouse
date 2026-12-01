@@ -106,10 +106,10 @@ Needs stage 0.
   - [ ] Controls for states and actions
   - [ ] Controls for inputs
   - [ ] View of outputs
-- [ ] Interactions
-  - [ ] Pick the active object under the mouse pointer
-  - [ ] Highlight the mesh of the picked object
-  - [ ] Trigger the picked object's action (click, controller button or wheel; TBD)
+- [x] Interactions
+  - [x] Pick the active object under the mouse pointer
+  - [x] Highlight the mesh of the picked object
+  - [x] Trigger the picked object's action (click, controller button or wheel; TBD)
 
 ## Stage 3: Plans geometry
 
