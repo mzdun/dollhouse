@@ -49,6 +49,52 @@ namespace pyxel::gfx::testing {
 			};
 		}
 
+		// a square of 1 m facing +z, from (x, y) to (x + 1, y + 1), at z
+		loaded_model::mesh square(float x, float y, float z, float side = 1.0f) {
+			return {
+			    .positions = {{x, y, z}, {x + side, y, z}, {x + side, y + side, z}, {x, y + side, z}},
+			    .indices = {0, 1, 2, 0, 2, 3},
+			};
+		}
+
+		// root > leaf > handle, with the wall standing in front of the left
+		// edge of the leaf; the handle is in front of the leaf, in its
+		// middle; the leaf opens by moving 10 m along +x
+		loaded_model wall_and_door() {
+			namespace ia = interactions;
+			loaded_model model{
+			    .nodes = {{.name = ""},
+			              {.parent = 0, .name = "leaf", .meshes = {0}},
+			              {.parent = 1, .name = "handle", .meshes = {1}},
+			              {.parent = 0, .name = "wall", .meshes = {2}}},
+			    .meshes = {square(0, 0, 0), square(0.4f, 0.4f, 0.1f, 0.2f), square(-1, 0, 1, 1.2f)},
+			    .materials = {{.name = "Material"}},
+			};
+
+			ia::geo_active_object const door{
+			    .name = "door",
+			    .states = {ia::state("closed"), ia::state("opened").transform("leaf", ia::channel::translate_x(10_m))},
+			    .actions = {{"Open", "closed", "opened"}},
+			};
+			ia::geo_active_object const handle{
+			    .name = "handle",
+			    .states = {ia::state("up"), ia::state("down").transform("handle", ia::channel::rotate_z(-45_deg))},
+			    .actions = {{"Press", "up", "down"}, {"Release", "down", "up"}},
+			};
+			model.resolve(ia::load({door, handle}, {}));
+			return model;
+		}
+
+		std::vector<interactions::storage> storage_of(loaded_model const& model) {
+			std::vector<interactions::storage> result{};
+			for (auto const& active : model.objects)
+				result.push_back(active.object.storage);
+			return result;
+		}
+
+		// straight down -z, from 5 m away
+		math::ray towards(double x, double y) { return {.origin = {x, y, 5.0}, .direction = {0.0, 0.0, -1.0}}; }
+
 		void expect_vec3(glm::vec3 const& actual, glm::vec3 const& expected) {
 			EXPECT_NEAR(actual.x, expected.x, 1e-6);
 			EXPECT_NEAR(actual.y, expected.y, 1e-6);
@@ -195,7 +241,7 @@ namespace pyxel::gfx::testing {
 		// the stored values move the nodes, whatever the state says
 		for (auto& stored : storage) {
 			if (!stored.state) continue;
-			auto const& object = model.objects[&stored - storage.data()].object;
+			auto const& object = model.objects[static_cast<size_t>(&stored - storage.data())].object;
 			stored.channels.groups = object.states[1].values.groups;
 		}
 		auto const moves = model.moves(storage);
@@ -268,5 +314,61 @@ namespace pyxel::gfx::testing {
 		// a missing entry is fully on
 		std::vector<double> const only_lamp{0.0, 0.0};
 		EXPECT_EQ(model.glow_factors(only_lamp), (std::vector<float>{1, 1, 1, 1, 1}));
+	}
+
+	TEST(gfx_loaded_model, aim_at_highlighted_groups) {
+		auto const model = wall_and_door();
+		auto storage = storage_of(model);
+
+		auto const leaf = model.aim(towards(0.8, 0.8), storage);
+		ASSERT_TRUE(leaf);
+		EXPECT_EQ(leaf->object, 0u);
+		EXPECT_EQ(leaf->node, 1u);
+		EXPECT_DOUBLE_EQ(leaf->t, 5.0);
+
+		// the handle is the group nearest to its own node
+		auto const handle = model.aim(towards(0.5, 0.5), storage);
+		ASSERT_TRUE(handle);
+		EXPECT_EQ(handle->object, 1u);
+		EXPECT_EQ(handle->node, 2u);
+		EXPECT_NEAR(handle->t, 4.9, 1e-6);
+
+		// with no actions in the current state, the handle belongs to the
+		// leaf, as any other part of it
+		storage[1].state = std::nullopt;
+		auto const unhandled = model.aim(towards(0.5, 0.5), storage);
+		ASSERT_TRUE(unhandled);
+		EXPECT_EQ(unhandled->object, 0u);
+		EXPECT_EQ(unhandled->node, 2u);
+	}
+
+	TEST(gfx_loaded_model, aim_misses) {
+		auto const model = wall_and_door();
+		auto storage = storage_of(model);
+
+		// past the door
+		EXPECT_FALSE(model.aim(towards(1.5, 0.5), storage));
+		// the wall hides the door, and is not an object
+		EXPECT_FALSE(model.aim(towards(0.1, 0.5), storage));
+		// no storage, no highlights
+		EXPECT_FALSE(model.aim(towards(0.8, 0.8), {}));
+
+		// the opened door has no actions, so no highlights, and it is not
+		// there anymore
+		storage[0].state = 1;
+		storage[0].channels.groups = model.objects[0].object.states[1].values.groups;
+		EXPECT_FALSE(model.aim(towards(0.8, 0.8), storage));
+	}
+
+	TEST(gfx_loaded_model, aim_follows_the_moves) {
+		auto const model = wall_and_door();
+		auto storage = storage_of(model);
+
+		// halfway through opening, still in a state with highlights
+		storage[0].channels.groups = {{interactions::channel::translate_x(math::meters_f{5.0})}};
+		EXPECT_FALSE(model.aim(towards(0.8, 0.8), storage));
+		auto const moved = model.aim(towards(5.8, 0.8), storage);
+		ASSERT_TRUE(moved);
+		EXPECT_EQ(moved->object, 0u);
 	}
 }  // namespace pyxel::gfx::testing

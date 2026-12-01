@@ -2,6 +2,7 @@
 // This code is licensed under MIT license (see LICENSE for details)
 
 #include <algorithm>
+#include <cmath>
 #include <optional>
 #include <pyxel/gfx/loaded_model.hpp>
 #include <pyxel/gfx/transform.hpp>
@@ -133,6 +134,64 @@ namespace pyxel::gfx {
 		                [&](size_t index) -> std::vector<std::vector<ia::group_transformation>> const* {
 			                return &storage[index].channels.groups;
 		                });
+	}
+
+	std::optional<loaded_model::aimed> loaded_model::aim(math::ray const& ray,
+	                                                     std::span<interactions::storage const> storage) const {
+		// the object each node can be aimed at for: a highlighted group goes
+		// to the first object highlighting it, every other node to its
+		// parent's object
+		std::vector<std::optional<size_t>> owner(nodes.size());
+		for (size_t index = 0; index < objects.size() && index < storage.size(); ++index) {
+			auto const& active = objects[index];
+			auto const& state = storage[index].state;
+			if (!state || *state >= active.object.states.size()) continue;
+			for (auto const group : active.object.states[*state].highlights) {
+				if (group >= active.nodes.size() || !active.nodes[group]) continue;
+				auto const node = *active.nodes[group];
+				if (node < owner.size() && !owner[node]) owner[node] = index;
+			}
+		}
+		auto const owned = [](std::optional<size_t> const& object) { return object.has_value(); };
+		if (std::ranges::none_of(owner, owned)) return std::nullopt;
+
+		for (size_t index = 0; index < nodes.size(); ++index) {
+			auto const parent = nodes[index].parent;
+			if (!owner[index] && parent && *parent < index) owner[index] = owner[*parent];
+		}
+
+		auto const precise = moves(storage);
+		std::vector<glm::mat4> const node_moves(precise.begin(), precise.end());
+		auto const world = world_matrices(node_moves);
+
+		std::optional<aimed> nearest{};
+		for (size_t index = 0; index < nodes.size(); ++index) {
+			if (nodes[index].meshes.empty()) continue;
+
+			// the ray in the space of the node keeps the t of every point
+			glm::dmat4 const matrix{world[index]};
+			if (std::abs(glm::determinant(matrix)) < 1e-18) continue;  // flattened by a scale of zero
+			auto const local = ray.transformed(glm::inverse(matrix));
+
+			for (auto const mesh_index : nodes[index].meshes) {
+				if (mesh_index >= meshes.size()) continue;
+				auto const& mesh = meshes[mesh_index];
+				for (size_t corner = 0; corner + 2 < mesh.indices.size(); corner += 3) {
+					auto const a = mesh.indices[corner];
+					auto const b = mesh.indices[corner + 1];
+					auto const c = mesh.indices[corner + 2];
+					if (a >= mesh.positions.size() || b >= mesh.positions.size() || c >= mesh.positions.size())
+						continue;
+					auto const t = math::intersect(local, glm::dvec3{mesh.positions[a]}, glm::dvec3{mesh.positions[b]},
+					                               glm::dvec3{mesh.positions[c]});
+					if (t && (!nearest || *t < nearest->t)) nearest = aimed{.node = index, .t = *t};
+				}
+			}
+		}
+
+		if (!nearest || !owner[nearest->node]) return std::nullopt;
+		nearest->object = *owner[nearest->node];
+		return nearest;
 	}
 
 	std::vector<std::optional<size_t>> loaded_model::start_states() const {
