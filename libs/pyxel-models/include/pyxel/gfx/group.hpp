@@ -43,6 +43,15 @@ namespace pyxel::gfx {
 			return *this;
 		}
 
+		// the smoothing angle of the solids inside (see
+		// sink::glm_solid::face_shading): 0 shades them flat; empty keeps
+		// the one of the parent, default_smoothing at the top
+		std::optional<angle> const& smoothing() const noexcept { return smoothing_; }
+		group& set_smoothing(std::optional<angle> smoothing) noexcept {
+			smoothing_ = smoothing;
+			return *this;
+		}
+
 		group& transform(glm::dmat4 const& m) noexcept {
 			transform_ = m * transform_;
 			return *this;
@@ -132,6 +141,7 @@ namespace pyxel::gfx {
 
 		std::string name_{};
 		std::string material_{};
+		std::optional<angle> smoothing_{};
 		offset position_{};
 		glm::dmat4 transform_{1};
 		std::vector<std::unique_ptr<object>> children_{};

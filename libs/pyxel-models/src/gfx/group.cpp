@@ -42,6 +42,7 @@ namespace pyxel::gfx {
 			// no node of its own: the matrix keeps composing, to be baked
 			// into the vertices of the nearest named group
 			auto const guard = out.scope({}, material_);
+			auto const smoothing = out.smoothing_scope(smoothing_);
 			add_active_objects(out);
 			for (auto const& child : children_)
 				child->output(out, matrix);
@@ -51,6 +52,7 @@ namespace pyxel::gfx {
 		// a node of its own, with everything since the nearest named group;
 		// the children start over, relative to the new node
 		auto const guard = out.scope(name_, material_, matrix);
+		auto const smoothing = out.smoothing_scope(smoothing_);
 		add_active_objects(out);
 		for (auto const& child : children_)
 			child->output(out, identity_matrix);

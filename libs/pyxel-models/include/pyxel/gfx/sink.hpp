@@ -9,11 +9,18 @@
 #include <pyxel/gfx/interactions.hpp>
 #include <pyxel/gfx/light.hpp>
 #include <pyxel/gfx/solid.hpp>
+#include <pyxel/gfx/space.hpp>
 #include <pyxel/math/glm.hpp>
 #include <string>
 #include <vector>
 
 namespace pyxel::gfx {
+	// The smoothing angle of the solids no group sets one for: the sides of
+	// a prism with 10 sides or more, meeting at 36° or less, are shaded
+	// smooth, as are the faces of a sphere; the edges of a box, at 90°, stay
+	// sharp.
+	inline constexpr angle default_smoothing = deg(40);
+
 	// Collects the geometry of a model as a tree of nodes. Every node has
 	// a name, a local transformation (relative to its parent node), and the
 	// meshes (one per material), lights and active objects added while it
@@ -41,11 +48,24 @@ namespace pyxel::gfx {
 			using face_t = std::vector<size_t>;
 			using faces_t = std::vector<face_t>;
 
+			// How the exporter shades a face: at each vertex, its normal is
+			// averaged with the ones of the faces of the same solid meeting
+			// it there at `smoothing` or less (the smaller angle of the two
+			// faces); 0 keeps the face flat. The solids are told apart by
+			// the order they were added in, as their vertices are merged.
+			struct face_shading {
+				size_t solid{};
+				angle smoothing{};
+
+				bool operator==(face_shading const&) const = default;
+			};
+
 			std::vector<glm::dvec3> const& vertices() const noexcept { return vertices_; }
 			faces_t const& faces() const noexcept { return faces_; }
-			faces_t& faces() noexcept { return faces_; }
+			// one per face
+			std::vector<face_shading> const& shading() const noexcept { return shading_; }
 
-			void add_solid(solid const& obj, glm::dmat4 const& matrix);
+			void add_solid(solid const& obj, glm::dmat4 const& matrix, angle smoothing = default_smoothing);
 
 		private:
 			struct dvec3_less {
@@ -61,6 +81,8 @@ namespace pyxel::gfx {
 			std::vector<glm::dvec3> vertices_{};
 			std::map<glm::dvec3, size_t, dvec3_less> lookup_{};
 			faces_t faces_{};
+			std::vector<face_shading> shading_{};
+			size_t solids_{};
 		};
 
 		// a light, with the matrix placing it in its node; the light shines
@@ -90,7 +112,8 @@ namespace pyxel::gfx {
 		sink();
 
 		// bakes the solid with `matrix` (relative to the current node) into
-		// the mesh of the current material, in the current node; throws
+		// the mesh of the current material, in the current node, with the
+		// current smoothing angle; throws
 		// std::invalid_argument, leaving the sink as it was, if the matrix,
 		// or a baked vertex, is not finite
 		void add_solid(solid const& solid, glm::dmat4 const& matrix);
@@ -116,6 +139,27 @@ namespace pyxel::gfx {
 
 		void push_material(std::string const& name);
 		void pop_material();
+
+		// the smoothing angle of the solids added next (see
+		// glm_solid::face_shading); default_smoothing, if none is pushed
+		angle smoothing() const noexcept { return smoothings_.empty() ? default_smoothing : smoothings_.back(); }
+		void push_smoothing(angle smoothing);
+		void pop_smoothing();
+
+		// Pushes the smoothing angle, if there is one, for the lifetime of
+		// the guard.
+		class smoothing_context {
+		public:
+			smoothing_context(sink& out, std::optional<angle> const& smoothing);
+			~smoothing_context();
+
+			smoothing_context(smoothing_context const&) = delete;
+			smoothing_context& operator=(smoothing_context const&) = delete;
+
+		private:
+			sink& out_;
+			bool has_smoothing_;
+		};
 
 		// Opens a node for a non-empty name, with `matrix` (identity, if
 		// missing), and pushes a non-empty material, for the lifetime of
@@ -144,6 +188,9 @@ namespace pyxel::gfx {
 		                                  std::optional<glm::dmat4> const& matrix = std::nullopt) {
 			return {*this, name, material, matrix};
 		}
+		[[nodiscard]] smoothing_context smoothing_scope(std::optional<angle> const& smoothing) {
+			return {*this, smoothing};
+		}
 
 		std::vector<node> const& nodes() const noexcept { return nodes_; }
 		node const& at(node_id id) const { return nodes_.at(id); }
@@ -157,5 +204,6 @@ namespace pyxel::gfx {
 		std::vector<node> nodes_{};
 		node_id current_{root};
 		std::vector<std::string> materials_{};
+		std::vector<angle> smoothings_{};
 	};
 }  // namespace pyxel::gfx

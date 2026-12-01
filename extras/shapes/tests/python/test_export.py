@@ -1,15 +1,16 @@
 # Copyright (c) 2026 Marcin Zdun
 # This code is licensed under MIT license (see LICENSE for details)
 
-"""Normals of the exported meshes: flat, one per face, agreeing with the
-winding of the face and pointing out of the solid."""
+"""Normals of the exported meshes: agreeing with the winding of the face and
+pointing out of the solid, flat across the sharp edges and smooth across the
+ones within the smoothing angle of the group."""
 
 import math
 from pathlib import Path
 
 import pytest
 import shapes
-from shapes import I, cm, solid
+from shapes import I, cm, deg, solid
 
 Vec = tuple[float, float, float]
 
@@ -100,6 +101,113 @@ def test_box_normals_are_flat_and_outwards(tmp_path: Path, matrix):
         assert dot(winding, sub(face_center, center)) > 0, "face wound inwards"
         for _, normal in face:
             assert dot(winding, unit(normal)) == pytest.approx(1.0, abs=1e-5)
+
+
+def prism_corners(tmp_path: Path, smoothing, sides: int = 20) -> list[tuple[Vec, Vec]]:
+    """Corners of a prism, standing on the XZ plane around the Y axis, as
+    (position, unit normal); `smoothing` of None keeps the default."""
+
+    def fill(root: shapes.group):
+        if smoothing is not None:
+            root.smoothing = smoothing
+        root.add(solid.prism(cm(10), cm(5), sides))
+
+    faces = read_obj(export_obj(tmp_path, fill))
+    return [(p, unit(n)) for face in faces for p, n in face]
+
+
+def radial(position: Vec) -> Vec:
+    return unit((position[0], 0.0, position[2]))
+
+
+@pytest.mark.parametrize("smoothing", [None, deg(40)], ids=["default", "40deg"])
+def test_prism_sides_are_smooth_and_caps_sharp(tmp_path: Path, smoothing):
+    sides = 0
+    for position, normal in prism_corners(tmp_path, smoothing):
+        if abs(normal[1]) > 0.5:
+            # a cap, flat along the axis
+            assert abs(normal[1]) == pytest.approx(1.0, abs=1e-5)
+            continue
+        # a side, radial: from the axis through the corner
+        sides += 1
+        assert dot(radial(position), normal) == pytest.approx(1.0, abs=1e-5)
+    assert sides > 0
+
+
+def test_prism_with_smoothing_of_zero_is_flat(tmp_path: Path):
+    for position, normal in prism_corners(tmp_path, deg(0)):
+        if abs(normal[1]) > 0.5:
+            continue
+        # the normal of the side, which is not radial at any corner
+        assert dot(radial(position), normal) < 1.0 - 1e-4
+
+
+def test_coarse_prism_stays_faceted(tmp_path: Path):
+    # six sides meet at 60 degrees, above the default of 40
+    corners = prism_corners(tmp_path, None, sides=6)
+    normals = {tuple(round(x, 4) for x in normal) for _, normal in corners}
+    assert len(normals) == 6 + 2
+
+
+def test_rounded_box_keeps_flat_front(tmp_path: Path):
+    # a door: the strips rounding its edges, 22.5 degrees off the front,
+    # are smoothed with it, but are too narrow to bend it
+    def fill(root: shapes.group):
+        root.add(solid.rounded_cube(cm(60), cm(70), cm(2), cm(0.15), 2))
+
+    corners = [
+        (p, unit(n)) for face in read_obj(export_obj(tmp_path, fill)) for p, n in face
+    ]
+    front = max(p[2] for p, _ in corners)
+    on_front = [n for p, n in corners if p[2] == pytest.approx(front, abs=1e-6)]
+    assert on_front
+    for normal in on_front:
+        assert dot(normal, (0.0, 0.0, 1.0)) > math.cos(math.radians(0.5))
+
+
+@pytest.mark.parametrize("value", [deg(-1), deg(181)], ids=["negative", "over-180"])
+def test_smoothing_out_of_range_raises(tmp_path: Path, value):
+    raised: list[BaseException] = []
+
+    def fill(root: shapes.group):
+        try:
+            root.smoothing = value
+        except ValueError as error:
+            raised.append(error)
+        root.add(solid.cube(cm(1), cm(1), cm(1)))
+
+    export_obj(tmp_path, fill)
+    assert len(raised) == 1
+
+
+def test_smoothing_property_round_trips(tmp_path: Path):
+    seen: list = []
+
+    def fill(root: shapes.group):
+        child = root.add_group()
+        seen.append(child.smoothing)
+        root.set_smoothing(deg(10))
+        seen.append(root.smoothing)
+        root.smoothing = None
+        seen.append(root.smoothing)
+        root.add(solid.cube(cm(1), cm(1), cm(1)))
+
+    export_obj(tmp_path, fill)
+    assert seen == [None, deg(10), None]
+
+
+def test_child_group_inherits_smoothing(tmp_path: Path):
+    def fill(root: shapes.group):
+        root.smoothing = deg(0)
+        root.add_group().add(solid.prism(cm(10), cm(5)))
+
+    faces = read_obj(export_obj(tmp_path, fill))
+    for face in faces:
+        for position, normal in face:
+            normal = unit(normal)
+            if abs(normal[1]) > 0.5:
+                continue
+            assert dot(radial(position), normal) < 1.0 - 1e-4
 
 
 def _named_model(name: str):
