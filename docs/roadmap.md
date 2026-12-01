@@ -99,17 +99,17 @@ Each stage ends with something that runs. Stage 3 (Plans) does not depend on the
 Needs stage 0.
 
 - [x] Load active objects, states, actions, slots and variables from the glb
-- [x] Log view (warnings, errors)
+- [ ] Log view (info, warnings, errors)
 - [ ] Model checks (active objects, slots, slot types), reported in the log view
-- [ ] Runtime for states, actions and slots
+- [x] Runtime for states, actions and slots of a single model, without wires
 - [ ] UI
-  - [ ] Controls for states and actions
-  - [ ] Controls for inputs
-  - [ ] View of outputs
+  - [x] Controls for states and actions
+  - [ ] Controls for inputs (needs storage for edited value ≠ next value)
+  - [x] View of outputs
 - [x] Interactions
   - [x] Pick the active object under the mouse pointer
   - [x] Highlight the mesh of the picked object
-  - [x] Trigger the picked object's action (click, controller button or wheel; TBD)
+  - [x] Trigger the picked object's action (E, Enter, double-click, controller button)
 
 ## Stage 3: Plans geometry
 
@@ -145,6 +145,7 @@ Independent of stages 1 and 2; a library, tested without UI.
 - [ ] Spectator camera
   - [ ] Jump between the project cameras
 - [ ] Pick the active object under the crosshair
+- [ ] Move the runtime into the libraries and run the full tick: wires, changed outputs, queued actions, lights per tick and the startup burst
 - [ ] Wire nodes together
 - [ ] Project verifier, hard warnings: read the external models and check model files, active objects, slots and slot types
 - [ ] Show errors and warnings in the log view
