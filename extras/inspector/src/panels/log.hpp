@@ -13,15 +13,19 @@ namespace inspector::panels {
 	// the lines need them. While the pane is scrolled to its end, it
 	// follows the new lines.
 	struct log {
-		enum class severity { info, error };
+		// a note in the color of the text, a warning in amber, an error
+		// in red
+		enum class severity { note, warning, error };
 
 		struct line {
-			severity level{severity::info};
+			severity level{severity::note};
 			std::string text{};
 		};
 
-		void write(std::string text) { lines_.push_back({.level = severity::info, .text = std::move(text)}); }
-		void error(std::string text) { lines_.push_back({.level = severity::error, .text = std::move(text)}); }
+		void add(severity level, std::string text) { lines_.push_back({.level = level, .text = std::move(text)}); }
+		void note(std::string text) { add(severity::note, std::move(text)); }
+		void warning(std::string text) { add(severity::warning, std::move(text)); }
+		void error(std::string text) { add(severity::error, std::move(text)); }
 		std::vector<line> const& lines() const noexcept { return lines_; }
 
 		void draw();

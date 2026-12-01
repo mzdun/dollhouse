@@ -160,8 +160,11 @@ namespace inspector {
 		// what the settings keep of the model opened now; nothing, if they
 		// keep nothing of it
 		void read_kept(pyxel::app::settings const& file);
-		// the model loaded and what its import had to say
-		void log_loaded(std::vector<pyxel::io::interactions::note> const& notes);
+		// the model loaded and what its import had to say: the warnings and
+		// the errors Assimp logged, then the notes on the active objects,
+		// worded and ranked as `verify` reports them
+		void log_loaded(std::vector<pyxel::io::log_line> const& log,
+		                std::vector<pyxel::io::interactions::note> const& notes);
 		// points the sun at sun_angles_ and lights the scene with it
 		void point_sun();
 		// hands the sun and the exposure over to the scene
