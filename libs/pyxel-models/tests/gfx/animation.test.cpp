@@ -24,7 +24,7 @@ namespace pyxel::gfx::interactions::testing {
 			    .transitions = transitions{}
 			                       .for_group("hinge", "rotate.y 200ms linear")
 			                       .for_slot("open", "0s 100ms")
-			                       .for_slot("amount", "100ms 100ms"),
+			                       .for_slot("amount", "100ms linear 100ms"),
 			});
 		}
 
@@ -45,10 +45,14 @@ namespace pyxel::gfx::interactions::testing {
 		EXPECT_EQ(timing_input(jump, 1.0), 1.0);
 	}
 
-	TEST(gfx_animation, every_easing_is_linear_for_now) {
-		for (auto const function :
-		     {easing::ease, easing::ease_in, easing::ease_out, easing::ease_in_out, easing::linear})
-			EXPECT_EQ(eased(function, 0.25), 0.25);
+	TEST(gfx_animation, easings_follow_their_curves) {
+		EXPECT_EQ(eased(easing::linear, 0.25), 0.25);
+		EXPECT_NEAR(eased(easing::ease, 0.5), 0.8024033877399112, 1e-6);
+		EXPECT_NEAR(eased(easing::ease_in_out, 0.5), 0.5, 1e-6);
+		EXPECT_LT(eased(easing::ease_in, 0.5), 0.5);
+		EXPECT_GT(eased(easing::ease_out, 0.5), 0.5);
+		EXPECT_EQ(eased(easing::ease, -1.0), 0.0);
+		EXPECT_EQ(eased(easing::ease, 2.0), 1.0);
 	}
 
 	TEST(gfx_animation, interpolates_channels) {
@@ -127,7 +131,7 @@ namespace pyxel::gfx::interactions::testing {
 	}
 
 	TEST(gfx_animation, fades_a_light) {
-		auto const object = load(light_active_object{.name = "lamp", .light = "100ms"});
+		auto const object = load(light_active_object{.name = "lamp", .light = "100ms linear"});
 		auto storage = object.storage;
 		animation anim{};
 

@@ -19,8 +19,9 @@ namespace pyxel::gfx::interactions {
 	// channels take their future values at once.
 	inline constexpr double zero_duration = 1e-6;
 
-	// The output of the timing function for the input `x` in [0, 1].
-	// TODO: every timing function is linear for now.
+	// The output of the timing function for the input `x`, clamped to
+	// [0, 1], from the cubic-bezier() each function stands for (see
+	// Transitions in docs/model-interactions.md).
 	double eased(easing function, double x) noexcept;
 
 	// The input of the timing function of a channel, `elapsed` seconds into
