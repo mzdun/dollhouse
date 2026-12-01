@@ -2,8 +2,12 @@
 // This code is licensed under MIT license (see LICENSE for details)
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <pyxel/gfx/animation.hpp>
+#include <pyxel/math/cubic_bezier.hpp>
 #include <type_traits>
+#include <utility>
 #include <variant>
 
 namespace pyxel::gfx::interactions {
@@ -66,12 +70,25 @@ namespace pyxel::gfx::interactions {
 			    from);
 		}
 
+		// in the order of interactions::easing
+		constexpr std::array<math::cubic_bezier, 5> timing_functions{
+		    math::cubic_bezier{0.25, 0.1, 0.25, 1.0},  // ease
+		    math::cubic_bezier{0.42, 0.0, 1.0, 1.0},   // ease-in
+		    math::cubic_bezier{0.0, 0.0, 0.58, 1.0},   // ease-out
+		    math::cubic_bezier{0.42, 0.0, 0.58, 1.0},  // ease-in-out
+		    math::cubic_bezier{0.0, 0.0, 1.0, 1.0},    // linear
+		};
+
 		double end_of(timing const& transition) noexcept {
 			return std::max(transition.delay, 0.0) + std::max(transition.duration, 0.0);
 		}
 	}  // namespace
 
-	double eased(easing, double x) noexcept { return std::clamp(x, 0.0, 1.0); }
+	double eased(easing function, double x) noexcept {
+		auto const index = static_cast<size_t>(std::to_underlying(function));
+		if (index >= timing_functions.size()) return std::clamp(x, 0.0, 1.0);
+		return timing_functions[index](x);
+	}
 
 	double timing_input(timing const& transition, double elapsed) noexcept {
 		auto const since = elapsed - std::max(transition.delay, 0.0);

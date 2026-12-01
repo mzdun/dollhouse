@@ -7,6 +7,7 @@ set(SRCS
     include/pyxel/base/str.hpp
     include/pyxel/math.hpp
     include/pyxel/math/aabb.hpp
+    include/pyxel/math/cubic_bezier.hpp
     include/pyxel/math/format.hpp
     include/pyxel/math/glm.hpp
     include/pyxel/math/newell_normal.hpp
@@ -38,6 +39,7 @@ set(SRCS
     include/pyxel/rng/xoshiro.hpp
 
     src/base/str.cpp
+    src/math/cubic_bezier.cpp
     src/math/newell_normal.cpp
     src/math/value.cpp
     src/gfx/animation.cpp
@@ -121,6 +123,7 @@ if(DOLLHOUSE_TESTING)
         tests/gfx/space.test.cpp
         tests/gfx/transform.test.cpp
         tests/gfx/transition.test.cpp
+        tests/math/cubic_bezier.test.cpp
         tests/math/format.test.cpp
         tests/math/geometry.test.cpp
         tests/math/value.test.cpp
