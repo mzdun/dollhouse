@@ -114,9 +114,10 @@ namespace inspector {
 		pyxel::gfx::loaded_model const& model() const noexcept { return model_; }
 		// one per model().objects: the values of its slots and channels
 		std::vector<pyxel::gfx::interactions::storage> const& storage() const noexcept { return storage_; }
-		// sets a slot of a light source and starts the transition of its
-		// intensity factor, which update() plays back; ignores other
-		// objects, a value of another type and the indices out of range
+		// sets an input slot or a variable of the object; for a light
+		// source, also starts the transition of its intensity factor, which
+		// update() plays back; ignores the output slots, a value of another
+		// type and the indices out of range
 		void next_slot_value(size_t object, size_t slot, pyxel::gfx::interactions::slot_value const& next);
 		// starts the transition of the object to the state, which update()
 		// plays back, interrupting the one running; ignores the objects with

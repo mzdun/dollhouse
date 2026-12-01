@@ -11,6 +11,7 @@
 #include <optional>
 #include <pyxel/gfx/loaded_model.hpp>
 #include <string>
+#include <utility>
 #include <variant>
 
 #include "application.hpp"
@@ -20,62 +21,69 @@ namespace inspector::panels {
 		namespace gfx_ia = pyxel::gfx::interactions;
 		using gfx_ia::direction;
 
-		// the control of a slot, for each type of its value; a change goes
-		// to the application at once
+		using edit = std::optional<gfx_ia::slot_value>;
+
+		// the control of a slot, for each type of its value; returns the
+		// value as the user changed it in this frame
 		struct slot_widget {
-			application& app;
-			size_t object;
-			size_t slot;
 			char const* label;
 
-			void no_control() const { ImGui::TextDisabled("%s", label); }
-
-			void operator()(bool check) const {
-				if (ImGui::Checkbox(label, &check)) app.next_slot_value(object, slot, check);
+			edit operator()(bool check) const {
+				if (ImGui::Checkbox(label, &check)) return check;
+				return std::nullopt;
 			}
-			void operator()(gfx_ia::floating_t floating) const {
+			edit operator()(gfx_ia::floating_t floating) const {
 				auto value = static_cast<float>(floating.value);
-				if (ImGui::DragFloat(label, &value))
-					app.next_slot_value(object, slot, gfx_ia::floating_t{static_cast<double>(value)});
+				if (ImGui::DragFloat(label, &value)) return gfx_ia::floating_t{static_cast<double>(value)};
+				return std::nullopt;
 			}
-			void operator()(gfx_ia::factor_t factor) const {
+			edit operator()(gfx_ia::factor_t factor) const {
 				auto value = static_cast<float>(factor.value);
 				if (ImGui::SliderFloat(label, &value, 0.0f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp))
-					app.next_slot_value(object, slot, gfx_ia::factor_t{static_cast<double>(value)});
+					return gfx_ia::factor_t{static_cast<double>(value)};
+				return std::nullopt;
 			}
-			void operator()(pyxel::gfx::angle angle) const {
+			edit operator()(pyxel::gfx::angle angle) const {
 				auto value = static_cast<float>(pyxel::math::degrees{angle}.count());
 				while (value < 0)
 					value += 360.0f;
 				if (value > 180) value -= 360.0f;
 				if (ImGui::SliderFloat(label, &value, -180.0f, 180.0f, "%.3f\xC2\xB0"))
-					app.next_slot_value(object, slot, pyxel::gfx::deg(static_cast<double>(value)));
+					return pyxel::gfx::deg(static_cast<double>(value));
+				return std::nullopt;
 			}
-			void operator()(pyxel::gfx::length length) const {
+			edit operator()(pyxel::gfx::length length) const {
 				auto value = static_cast<float>(length.count());
 				if (ImGui::DragFloat(label, &value, 1.0f, 0.0f, 0.0f, "%f m"))
-					app.next_slot_value(object, slot, pyxel::gfx::length{static_cast<double>(value)});
+					return pyxel::gfx::length{static_cast<double>(value)};
+				return std::nullopt;
 			}
-			void operator()(pyxel::gfx::offset const& offset) const {
+			edit operator()(pyxel::gfx::offset const& offset) const {
 				auto value = std::array{
 				    static_cast<float>(offset.x.count()),
 				    static_cast<float>(offset.y.count()),
 				    static_cast<float>(offset.z.count()),
 				};
 				if (ImGui::DragFloat3(label, value.data(), 1.0f, 0.0f, 0.0f, "%f m")) {
-					auto const next = pyxel::gfx::offset{
+					return pyxel::gfx::offset{
 					    .x = pyxel::gfx::length{value[0]},
 					    .y = pyxel::gfx::length{value[1]},
 					    .z = pyxel::gfx::length{value[2]},
 					};
-					app.next_slot_value(object, slot, next);
 				}
+				return std::nullopt;
 			}
 		};
 
 		// the slots of one direction, under a separator; nothing at all, if
-		// the object has none
-		void draw_slots(application& app, size_t object_index, direction which, char const* title) {
+		// the object has none. The widget being edited shows the edited
+		// value, which becomes the next value of the slot once the edit ends;
+		// a checkbox has nothing in between, so its click goes at once
+		void draw_slots(application& app,
+		                size_t object_index,
+		                direction which,
+		                char const* title,
+		                std::optional<edited_slot>& edited) {
 			auto const& object = app.model().objects[object_index].object;
 			auto const& storage = app.storage()[object_index];
 			if (std::ranges::find(object.slots, which, &gfx_ia::slot::direction) == object.slots.end()) return;
@@ -84,8 +92,29 @@ namespace inspector::panels {
 			for (size_t index = 0; index < object.slots.size() && index < storage.slots.size(); ++index) {
 				auto const& slot = object.slots[index];
 				if (slot.direction != which) continue;
-				std::visit(slot_widget{.app = app, .object = object_index, .slot = index, .label = slot.name.c_str()},
-				           storage.slots[index]);
+
+				auto const& current = storage.slots[index];
+				auto const is_edited = edited && edited->object == object_index && edited->slot == index &&
+				                       edited->value.index() == current.index();
+				auto const shown = is_edited ? edited->value : current;
+
+				if (auto next = std::visit(slot_widget{.label = slot.name.c_str()}, shown)) {
+					if (std::holds_alternative<bool>(*next)) {
+						app.next_slot_value(object_index, index, *next);
+						continue;
+					}
+					edited = edited_slot{.object = object_index, .slot = index, .value = std::move(*next)};
+				}
+
+				if (!edited || edited->object != object_index || edited->slot != index) continue;
+				if (ImGui::IsItemDeactivated()) {
+					if (ImGui::IsItemDeactivatedAfterEdit()) app.next_slot_value(object_index, index, edited->value);
+					edited.reset();
+				} else if (!ImGui::IsItemActive()) {
+					// the edit ended while the widget was hidden, as with
+					// its tree node closed
+					edited.reset();
+				}
 			}
 		}
 
@@ -223,7 +252,8 @@ namespace inspector::panels {
 		void draw_objects(application& app,
 		                  gfx_ia::object_kind kind,
 		                  const char* no_items,
-		                  std::optional<size_t>& go_to) {
+		                  std::optional<size_t>& go_to,
+		                  std::optional<edited_slot>& edited) {
 			auto const& model = app.model();
 			bool any = false;
 			for (size_t index = 0; index < model.objects.size() && index < app.storage().size(); ++index) {
@@ -242,11 +272,11 @@ namespace inspector::panels {
 					go_to.reset();
 				}
 				if (open) {
-					draw_slots(app, index, direction::input, "Inputs");
+					draw_slots(app, index, direction::input, "Inputs", edited);
 					ImGui::BeginDisabled();
-					draw_slots(app, index, direction::output, "Outputs");
+					draw_slots(app, index, direction::output, "Outputs", edited);
 					ImGui::EndDisabled();
-					draw_slots(app, index, direction::variable, "Variables");
+					draw_slots(app, index, direction::variable, "Variables", edited);
 					draw_actions(app, index);
 					if (loaded.object.kind == gfx_ia::object_kind::light) draw_glows(loaded);
 					ImGui::BeginDisabled();
@@ -268,13 +298,13 @@ namespace inspector::panels {
 
 		if (going_to(gfx_ia::object_kind::light)) ImGui::SetNextWindowFocus();
 		if (ImGui::Begin("Lights")) {
-			draw_objects(app, gfx_ia::object_kind::light, "no lights", go_to_);
+			draw_objects(app, gfx_ia::object_kind::light, "no lights", go_to_, edited_);
 		}
 		ImGui::End();
 
 		if (going_to(gfx_ia::object_kind::geometry)) ImGui::SetNextWindowFocus();
 		if (ImGui::Begin("Objects")) {
-			draw_objects(app, gfx_ia::object_kind::geometry, "no objects", go_to_);
+			draw_objects(app, gfx_ia::object_kind::geometry, "no objects", go_to_, edited_);
 		}
 		ImGui::End();
 	}

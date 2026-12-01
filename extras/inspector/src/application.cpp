@@ -279,18 +279,24 @@ namespace inspector {
 			return;
 		auto const& loaded = model_.objects[object_index];
 		auto& storage = storage_[object_index];
-		if (loaded.object.kind != gfx_ia::object_kind::light || slot_index >= storage.slots.size()) return;
+		if (slot_index >= storage.slots.size() || slot_index >= loaded.object.slots.size()) return;
+		// only the states set an output slot
+		if (loaded.object.slots[slot_index].direction == gfx_ia::direction::output) return;
 
 		auto& slot = storage.slots[slot_index];
 		if (slot == next || slot.index() != next.index()) return;
 		slot = next;
+		settings_changed();
+
+		// until the input slots can trigger actions, an input of a geometry
+		// object only keeps its value
+		if (loaded.object.kind != gfx_ia::object_kind::light) return;
 
 		// the intensity factor moves from where it is now; update() redraws
 		// the glowing groups and the light as it goes
 		auto& animation = animations_[object_index];
 		animation.to_light(loaded.object, storage, light_intensity(loaded.object, storage));
 		if (!animation.running() && (!loaded.glowing.empty() || loaded.light)) redraw();
-		settings_changed();
 	}
 
 	void application::next_object_state(size_t object_index, size_t state_index) {
