@@ -70,7 +70,7 @@ namespace inspector {
 	}
 
 	void application::setup() {
-		log_.write(std::format("{} {}", title(), PYXEL_VERSION_STR));
+		log_.note(std::format("{} {}", title(), PYXEL_VERSION_STR));
 		point_sun();
 		bind_controls();
 		frame_camera();
@@ -549,7 +549,7 @@ namespace inspector {
 			model_ = std::move(next->model);
 			shown_path_ = std::move(next->path);
 			aim_changed_ = true;
-			log_loaded(next->notes);
+			log_loaded(next->log, next->notes);
 
 			// every reload starts the objects over, from their defaults;
 			// the first one, from where the last run left them
@@ -590,24 +590,36 @@ namespace inspector {
 	}
 
 	namespace {
-		std::string_view describe(pyxel::io::interactions::note::kind what) noexcept {
+		using severity = panels::log::severity;
+
+		// as `verify` reports the notes
+		std::pair<severity, std::string_view> describe(pyxel::io::interactions::note::kind what) noexcept {
 			switch (what) {
 				case pyxel::io::interactions::note::upgraded:
-					return "upgraded"sv;
+					break;
 				case pyxel::io::interactions::note::ignored:
-					return "ignored"sv;
+					return {severity::warning, "read in part"sv};
 				case pyxel::io::interactions::note::dropped:
-					return "dropped"sv;
+					return {severity::error, "left out"sv};
 			}
-			return "note"sv;
+			return {severity::note, "upgraded"sv};
 		}
 	}  // namespace
 
-	void application::log_loaded(std::vector<pyxel::io::interactions::note> const& notes) {
-		if (options_.model_path) log_.write(std::format("[Load] {}", pyxel::as_str(options_.model_path->u8string())));
+	void application::log_loaded(std::vector<pyxel::io::log_line> const& log,
+	                             std::vector<pyxel::io::interactions::note> const& notes) {
+		if (options_.model_path) log_.note(std::format("[Load] {}", pyxel::as_str(options_.model_path->u8string())));
+		// the debug messages and the infos of Assimp would bury the rest
+		for (auto const& [level, text] : log) {
+			if (level == pyxel::io::log_line::warning)
+				log_.warning(std::format("[Import] {}", text));
+			else if (level == pyxel::io::log_line::error)
+				log_.error(std::format("[Import] {}", text));
+		}
 		for (auto const& note : notes) {
-			log_.write(std::format("[Import] {}: {}: {}", note.object.empty() ? "<unnamed>"sv : note.object,
-			                       describe(note.what), note.reason));
+			auto const [level, action] = describe(note.what);
+			log_.add(level, std::format("[Import] active object `{}`: {}: {}",
+			                            note.object.empty() ? "<unnamed>"sv : note.object, action, note.reason));
 		}
 	}
 

@@ -7,8 +7,21 @@
 
 namespace inspector::panels {
 	namespace {
-		// #800; the theme of ImGui has no color for errors
-		constexpr ImVec4 error_color{0x88 / 255.0f, 0.0f, 0.0f, 1.0f};
+		// the theme of ImGui has no colors for warnings and errors
+		constexpr ImVec4 warning_color{0xD9 / 255.0f, 0x9A / 255.0f, 0x1E / 255.0f, 1.0f};  // #D99A1E
+		constexpr ImVec4 error_color{0xFF / 255.0f, 0x33 / 255.0f, 0x33 / 255.0f, 1.0f};    // #FF3333
+
+		ImVec4 const* color_of(log::severity level) noexcept {
+			switch (level) {
+				case log::severity::warning:
+					return &warning_color;
+				case log::severity::error:
+					return &error_color;
+				case log::severity::note:
+					break;
+			}
+			return nullptr;
+		}
 	}  // namespace
 
 	void log::draw() {
@@ -19,9 +32,10 @@ namespace inspector::panels {
 				// at the end before the new lines came: stays at the end
 				auto const follow = ImGui::GetScrollY() >= ImGui::GetScrollMaxY();
 				for (auto const& [level, text] : lines_) {
-					if (level == severity::error) ImGui::PushStyleColor(ImGuiCol_Text, error_color);
+					auto const* color = color_of(level);
+					if (color) ImGui::PushStyleColor(ImGuiCol_Text, *color);
 					ImGui::TextUnformatted(text.data(), text.data() + text.size());
-					if (level == severity::error) ImGui::PopStyleColor();
+					if (color) ImGui::PopStyleColor();
 				}
 				if (follow && lines_.size() != drawn_) ImGui::SetScrollHereY(1.0f);
 				drawn_ = lines_.size();

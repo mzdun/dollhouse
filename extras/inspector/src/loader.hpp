@@ -28,6 +28,8 @@ namespace inspector {
 		std::filesystem::path path;
 		pyxel::gfx::loaded_model model;
 		std::vector<pyxel::io::interactions::note> notes;
+		// what Assimp logged while it read the model
+		std::vector<pyxel::io::log_line> log;
 		// the resets asked for when the import started; a number other than
 		// the one applied last starts the model over (see Starting over in
 		// docs/threads.md)

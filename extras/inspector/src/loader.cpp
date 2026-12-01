@@ -34,7 +34,8 @@ namespace inspector {
 			// a result coming in during shutdown is dropped
 			if (!token.stop_requested()) {
 				watcher_.watch(std::move(imported.sources), pyxel::watch_list::mode::replace);
-				results_.post(loaded{*path, std::move(imported.model), std::move(imported.notes), resets});
+				results_.post(loaded{*path, std::move(imported.model), std::move(imported.notes),
+				                     std::move(imported.log), resets});
 			}
 		} catch (pyxel::io::import_error const& error) {
 			// the files of the last good import stay on the list
