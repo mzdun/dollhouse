@@ -12,6 +12,8 @@ namespace inspector {
 
 		inline constexpr action_command reload{"reload"};
 		inline constexpr action_command center_camera{"center-camera"};
+		inline constexpr action_command activate_object{"activate-object"};
+		inline constexpr action_command show_options{"show-options"};
 
 		inline constexpr axis_command turn_clockwise{"turn-clockwise"};
 		inline constexpr axis_command turn_counter_clockwise{"turn-counter-clockwise"};
