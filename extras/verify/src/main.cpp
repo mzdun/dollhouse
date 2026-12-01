@@ -35,7 +35,7 @@ namespace {
 		std::filesystem::path path{};
 		std::vector<std::string> emulate{};
 		std::optional<std::filesystem::path> write{};
-		bool verbose{false};
+		int verbose{0};
 		bool quiet{false};
 	};
 

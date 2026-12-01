@@ -34,6 +34,17 @@ namespace verify {
 			std::string object_;
 		};
 
+		// what Assimp logged, and the problems of the model, which leave
+		// no active object to drop; its debug messages are infos
+		void check_log(std::vector<diagnostic>& out, std::vector<pyxel::io::log_line> const& log) {
+			for (auto const& [level, text] : log) {
+				auto const kind = level == pyxel::io::log_line::error     ? severity::error
+				                  : level == pyxel::io::log_line::warning ? severity::warning
+				                                                          : severity::info;
+				out.push_back({.severity = kind, .object = {}, .message = text});
+			}
+		}
+
 		void check_notes(std::vector<diagnostic>& out, std::vector<io_ia::note> const& notes) {
 			for (auto const& [object, what, reason] : notes) {
 				auto const [level, action] = what == io_ia::note::dropped ? std::pair{severity::error, "left out"sv}
@@ -103,6 +114,7 @@ namespace verify {
 
 	std::vector<diagnostic> check(pyxel::io::imported_model const& imported) {
 		std::vector<diagnostic> result{};
+		check_log(result, imported.log);
 		check_notes(result, imported.notes);
 
 		for (auto const& active : imported.model.objects) {
