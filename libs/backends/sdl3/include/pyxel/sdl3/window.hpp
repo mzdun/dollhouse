@@ -32,6 +32,8 @@ namespace pyxel::sdl3 {
 		void set_cursor(app::cursor shape) override;
 		void text_input(std::optional<app::text_area> const& area) override;
 		std::optional<app::window_state> state() const override { return state_; }
+		// SDL_ShowOpenFileDialog(), modal to this window
+		void open_file(app::open_file_options const& options, app::open_file_callback done) override;
 
 		SDL_Window* native() const noexcept { return ptr_.get(); }
 

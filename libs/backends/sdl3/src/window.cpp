@@ -1,8 +1,13 @@
 // Copyright (c) 2026 Marcin Zdun
 // This code is licensed under MIT license (see LICENSE for details)
 
+#include <filesystem>
+#include <memory>
+#include <optional>
 #include <pyxel/sdl3/window.hpp>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "translate.hpp"
@@ -181,5 +186,61 @@ namespace pyxel::sdl3 {
 			text_area_ = area;
 		}
 		if (!SDL_TextInputActive(native)) static_cast<void>(SDL_StartTextInput(native));
+	}
+
+	namespace {
+		// What SDL needs until it calls back: the filters and the location
+		// are read by the dialog, which may still be open after
+		// SDL_ShowOpenFileDialog() returns. The callback owns it.
+		struct open_file_request {
+			std::vector<std::string> names{};
+			std::vector<std::string> patterns{};
+			std::vector<SDL_DialogFileFilter> filters{};
+			std::string location{};
+			app::open_file_callback done{};
+
+			// SDL calls it from any thread, once, with the chosen files,
+			// an empty list for a cancelled dialog, or none for an error
+			static void SDLCALL answer(void* userdata, char const* const* files, int filter) {
+				static_cast<void>(filter);
+				std::unique_ptr<open_file_request> const self{static_cast<open_file_request*>(userdata)};
+				std::optional<std::filesystem::path> chosen{};
+				if (files && *files) {
+					std::string_view const utf8{*files};
+					chosen = std::filesystem::path{std::u8string{utf8.begin(), utf8.end()}};
+				}
+				// nothing may go back through the C code of SDL
+				try {
+					self->done(std::move(chosen));
+				} catch (...) {
+				}
+			}
+		};
+	}  // namespace
+
+	void window::open_file(app::open_file_options const& options, app::open_file_callback done) {
+		auto request = std::make_unique<open_file_request>();
+		request->done = std::move(done);
+		request->names.reserve(options.filters.size());
+		request->patterns.reserve(options.filters.size());
+		for (auto const& filter : options.filters) {
+			request->names.push_back(filter.name);
+			request->patterns.push_back(filter.pattern);
+		}
+		// the strings above stay where they are from now on
+		for (size_t index = 0; index < request->names.size(); ++index) {
+			request->filters.push_back(
+			    {.name = request->names[index].c_str(), .pattern = request->patterns[index].c_str()});
+		}
+		auto const location = options.location.u8string();
+		request->location.assign(location.begin(), location.end());
+
+		auto* const filters = request->filters.empty() ? nullptr : request->filters.data();
+		auto const count = static_cast<int>(request->filters.size());
+		auto const* const where = request->location.empty() ? nullptr : request->location.c_str();
+		// the callback owns the request from now on, even if it is called
+		// before SDL_ShowOpenFileDialog() returns
+		auto* const userdata = request.release();
+		SDL_ShowOpenFileDialog(&open_file_request::answer, userdata, ptr_.get(), filters, count, where, false);
 	}
 }  // namespace pyxel::sdl3
