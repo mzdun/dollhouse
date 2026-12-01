@@ -164,12 +164,20 @@ namespace pyxel::gfx::testing {
 		EXPECT_EQ(out.faces(), (faces_t{{3, 2, 1, 0}}));
 	}
 
-	TEST(gfx_glm_solid, mutable_faces_accessor) {
+	TEST(gfx_glm_solid, shading_follows_the_faces) {
+		sink::glm_solid out{};
+		out.add_solid(square(), identity, deg(10));
+		out.add_solid(square(), translation(2, 0, 0), deg(0));
+		using shading = sink::glm_solid::face_shading;
+		EXPECT_EQ(out.shading(),
+		          (std::vector<shading>{{.solid = 0, .smoothing = deg(10)}, {.solid = 1, .smoothing = deg(0)}}));
+	}
+
+	TEST(gfx_glm_solid, default_smoothing_is_used) {
 		sink::glm_solid out{};
 		out.add_solid(square(), identity);
-		out.faces().clear();
-		EXPECT_TRUE(out.faces().empty());
-		EXPECT_EQ(out.vertices().size(), 4u);
+		ASSERT_EQ(out.shading().size(), 1u);
+		EXPECT_EQ(out.shading()[0].smoothing, default_smoothing);
 	}
 
 	// ---- sink ------------------------------------------------------------

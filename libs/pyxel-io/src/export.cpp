@@ -11,6 +11,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <numbers>
 #include <optional>
 #include <pyxel/base/str.hpp>
 #include <pyxel/io/export.hpp>
@@ -19,6 +20,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -264,9 +266,15 @@ namespace pyxel::io {
 			std::optional<unsigned> missing_{};
 		};
 
+		struct face_plane {
+			glm::dvec3 normal;
+			double area;
+		};
+
 		// Newell's method, on the doubles the sink keeps; counter-clockwise
-		// faces point towards the viewer; empty for faces with no area
-		std::optional<glm::dvec3> face_normal(std::vector<glm::dvec3> const& vertices,
+		// faces point towards the viewer; empty for faces with no area. The
+		// sum is twice the area of the face, along its normal
+		std::optional<face_plane> face_normal(std::vector<glm::dvec3> const& vertices,
 		                                      sink::glm_solid::face_t const& face) {
 			glm::dvec3 normal{};
 			for (size_t corner = 0; corner < face.size(); ++corner) {
@@ -278,67 +286,140 @@ namespace pyxel::io {
 			}
 			auto const length = glm::length(normal);
 			if (!(length > 0.0)) return std::nullopt;
-			return normal / length;
+			return face_plane{.normal = normal / length, .area = length / 2};
 		}
 
-		// The solids share vertices between faces, but a flat-shaded export
-		// needs a normal per face: every face gets its own copies of its
-		// vertices, all with the normal of the face. (Assimp's GenNormals
-		// would not do it; with shared vertices, the last face touching
-		// a vertex wins, leaving most normals lying in the faces.)
+		// the angle of the face at the vertex: between the edges to the
+		// previous and to the next corner; 0 next to an edge of no length
+		double angle_at(std::vector<glm::dvec3> const& vertices, sink::glm_solid::face_t const& face, size_t vertex) {
+			double result = 0.0;
+			// a vertex may be a corner more than once
+			for (size_t corner = 0; corner < face.size(); ++corner) {
+				if (face[corner] != vertex) continue;
+				auto const& here = vertices[vertex];
+				auto const to_previous = vertices[face[(corner + face.size() - 1) % face.size()]] - here;
+				auto const to_next = vertices[face[(corner + 1) % face.size()]] - here;
+				auto const lengths = glm::length(to_previous) * glm::length(to_next);
+				if (!(lengths > 0.0)) continue;
+				result += std::acos(std::clamp(glm::dot(to_previous, to_next) / lengths, -1.0, 1.0));
+			}
+			return result;
+		}
+
+		// The normal of every corner (see sink::glm_solid::face_shading):
+		// the normals of the faces of the same solid meeting the face at the
+		// vertex at the smoothing angle or less, the face itself included,
+		// each weighted by its angle at the vertex, so splitting a face into
+		// triangles does not tilt the result, and by its area, so a narrow
+		// strip rounding the edge of a large flat face does not bend it: the
+		// front of a rounded box stays flat, while the strip turns towards
+		// it, as the true normal does where the rounding meets the front
+		// (as Blender's Weighted Normal, by face area and corner angle).
+		// A face with nothing to smooth
+		// with keeps its own normal, so a smoothing angle of 0 shades it
+		// flat. (Assimp's GenNormals would not do it: it is all or nothing.)
+		//
+		// The corners with the same position and the same normal share
+		// a vertex of the mesh, so a smooth surface keeps its vertices
+		// together, and a sharp edge gets one copy for each side.
 		aiMesh* make_mesh(std::string const& name, sink::glm_solid const& solid, unsigned material) {
 			auto* mesh = new aiMesh{};
 			mesh->mName = name;
 			mesh->mMaterialIndex = material;
 
 			auto const& vertices = solid.vertices();
+			auto const& shading = solid.shading();
 			auto const vertex_count = vertices.size();
 
-			struct flat_face {
+			struct shaded_face {
 				sink::glm_solid::face_t const* corners;
 				glm::dvec3 normal;
+				double area;
+				size_t solid;
+				// of the smoothing angle: the larger, the sharper
+				double smoothing_cos;
 			};
-			std::vector<flat_face> faces{};
+			std::vector<shaded_face> faces{};
 			faces.reserve(solid.faces().size());
 			auto const past_the_end = [=](size_t index) { return index >= vertex_count; };
 
-			size_t corner_count = 0;
-			for (auto const& face : solid.faces()) {
+			for (size_t index = 0; index < solid.faces().size(); ++index) {
+				auto const& face = solid.faces()[index];
 				if (face.size() < 3) continue;
 				// faces with an index past the last vertex are dropped, as the
 				// sink promises
 				if (std::ranges::any_of(face, past_the_end)) continue;
-				auto const normal = face_normal(vertices, face);
-				if (!normal) continue;
-				faces.push_back({&face, *normal});
-				corner_count += face.size();
+				auto const plane = face_normal(vertices, face);
+				if (!plane) continue;
+				auto const shade = index < shading.size() ? shading[index] : sink::glm_solid::face_shading{};
+				faces.push_back(
+				    {.corners = &face,
+				     .normal = plane->normal,
+				     .area = plane->area,
+				     .solid = shade.solid,
+				     .smoothing_cos = std::cos(std::clamp(shade.smoothing.count(), 0.0, std::numbers::pi))});
 			}
 
-			mesh->mNumVertices = static_cast<unsigned>(corner_count);
-			mesh->mVertices = new aiVector3D[corner_count];
-			mesh->mNormals = new aiVector3D[corner_count];
+			// the faces meeting at each vertex, as indices into `faces`
+			std::vector<std::vector<size_t>> around(vertex_count);
+			for (size_t index = 0; index < faces.size(); ++index) {
+				for (auto const vertex : *faces[index].corners) {
+					auto& list = around[vertex];
+					if (list.empty() || list.back() != index) list.push_back(index);
+				}
+			}
+
+			using corner_key = std::tuple<size_t, ai_real, ai_real, ai_real>;
+			std::map<corner_key, unsigned> shared{};
+			std::vector<aiVector3D> positions{};
+			std::vector<aiVector3D> normals{};
+
 			mesh->mNumFaces = static_cast<unsigned>(faces.size());
 			mesh->mFaces = new aiFace[faces.size()];
 
-			unsigned next_vertex = 0;
 			for (size_t index = 0; index < faces.size(); ++index) {
-				auto const& [corners, normal] = faces[index];
+				auto const& face = faces[index];
+				auto const& corners = *face.corners;
 				auto& dst = mesh->mFaces[index];
-				dst.mNumIndices = static_cast<unsigned>(corners->size());
-				dst.mIndices = new unsigned[corners->size()];
-				aiVector3D const ai_normal{static_cast<ai_real>(normal.x), static_cast<ai_real>(normal.y),
-				                           static_cast<ai_real>(normal.z)};
-				for (size_t corner = 0; corner < corners->size(); ++corner) {
-					auto const& v = vertices[(*corners)[corner]];
-					mesh->mVertices[next_vertex] = {static_cast<ai_real>(v.x), static_cast<ai_real>(v.y),
-					                                static_cast<ai_real>(v.z)};
-					mesh->mNormals[next_vertex] = ai_normal;
-					dst.mIndices[corner] = next_vertex++;
+				dst.mNumIndices = static_cast<unsigned>(corners.size());
+				dst.mIndices = new unsigned[corners.size()];
+
+				for (size_t corner = 0; corner < corners.size(); ++corner) {
+					auto const vertex = corners[corner];
+
+					glm::dvec3 sum{};
+					for (auto const other_index : around[vertex]) {
+						auto const& other = faces[other_index];
+						if (other.solid != face.solid) continue;
+						// the smaller of the two angles; the face itself is in
+						// even at 0, with some room for the rounding
+						auto const limit = std::max(face.smoothing_cos, other.smoothing_cos) - 1e-9;
+						if (other_index != index && glm::dot(face.normal, other.normal) < limit) continue;
+						sum += other.area * angle_at(vertices, *other.corners, vertex) * other.normal;
+					}
+					auto const length = glm::length(sum);
+					auto const normal = length > 0.0 ? sum / length : face.normal;
+
+					auto const r = [](double value) { return static_cast<ai_real>(value); };
+					auto const key = corner_key{vertex, r(normal.x), r(normal.y), r(normal.z)};
+					auto [it, inserted] = shared.try_emplace(key, static_cast<unsigned>(positions.size()));
+					if (inserted) {
+						auto const& v = vertices[vertex];
+						positions.push_back({r(v.x), r(v.y), r(v.z)});
+						normals.push_back({r(normal.x), r(normal.y), r(normal.z)});
+					}
+					dst.mIndices[corner] = it->second;
 				}
 				// aiPrimitiveType is a plain enum, which would be promoted to int
 				mesh->mPrimitiveTypes |=
-				    std::to_underlying(corners->size() == 3 ? aiPrimitiveType_TRIANGLE : aiPrimitiveType_POLYGON);
+				    std::to_underlying(corners.size() == 3 ? aiPrimitiveType_TRIANGLE : aiPrimitiveType_POLYGON);
 			}
+
+			mesh->mNumVertices = static_cast<unsigned>(positions.size());
+			mesh->mVertices = new aiVector3D[positions.size()];
+			mesh->mNormals = new aiVector3D[normals.size()];
+			std::ranges::copy(positions, mesh->mVertices);
+			std::ranges::copy(normals, mesh->mNormals);
 			return mesh;
 		}
 
@@ -720,7 +801,7 @@ namespace pyxel::io {
 			properties.SetPropertyString(gltf2::interactions_property, interactions::serialize(objects));
 		}
 
-		// the meshes come with flat normals already (see make_mesh); the
+		// the meshes come with their normals already (see make_mesh); the
 		// n-gons are split into triangles, which keep the normals
 		// Assimp takes the path as UTF-8 (on Windows, it converts it to
 		// UTF-16); path::string() would use the ANSI code page there

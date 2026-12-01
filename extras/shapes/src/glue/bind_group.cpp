@@ -5,6 +5,8 @@
 #include <format>
 #include <functional>
 #include <memory>
+#include <numbers>
+#include <optional>
 #include <pyxel/gfx/group.hpp>
 #include <pyxel/gfx/interactions.hpp>
 #include <pyxel/gfx/light.hpp>
@@ -18,6 +20,7 @@
 #include "locked.hpp"
 
 namespace shapes::glue {
+	using pyxel::gfx::angle;
 	using pyxel::gfx::group;
 	using pyxel::gfx::light;
 	using pyxel::gfx::object;
@@ -26,6 +29,16 @@ namespace shapes::glue {
 	using pyxel::gfx::solid_object;
 	using matrix = glm::dmat4;
 	namespace ia = pyxel::gfx::interactions;
+
+	namespace {
+		std::optional<angle> checked_smoothing(std::optional<angle> const& smoothing) {
+			if (smoothing && !(smoothing->count() >= 0.0 && smoothing->count() <= std::numbers::pi)) {
+				throw py::value_error(std::format("group.smoothing: {} rad is not between 0\xC2\xB0 and 180\xC2\xB0",
+				                                  smoothing->count()));
+			}
+			return smoothing;
+		}
+	}  // namespace
 
 	void bind_group(py::module_& m) {
 		// every group is owned by its C++ parent (or by the host, for the
@@ -61,6 +74,22 @@ namespace shapes::glue {
 		        [](group& self, std::string material) { self.set_material(std::move(material)); },
 		        "Material of the group contents; empty keeps the material of the parent.")
 		    .def("set_material", &group::set_material, "material"_a, ref, "Sets the `material`; returns the group.")
+
+		    // shading
+		    .def_property(
+		        "smoothing", [](group const& self) { return self.smoothing(); },
+		        [](group& self, std::optional<angle> smoothing) { self.set_smoothing(checked_smoothing(smoothing)); },
+		        "Smoothing angle of the solids inside, for their normals: where two faces of one solid meet at this "
+		        "angle or less, the edge between them is shaded smooth, as on a pipe or a sphere; sharper edges, "
+		        "as on a box, stay sharp. `deg(0)` shades the faces flat. None keeps the angle of the parent, "
+		        "40\xC2\xB0 at the top. The angle must lie between 0\xC2\xB0 and 180\xC2\xB0, or ValueError is "
+		        "raised.")
+		    .def(
+		        "set_smoothing",
+		        [](group& self, std::optional<angle> smoothing) -> group& {
+			        return self.set_smoothing(checked_smoothing(smoothing));
+		        },
+		        "smoothing"_a, ref, "Sets the `smoothing` angle; returns the group.")
 
 		    // transformation
 		    .def(
