@@ -5,6 +5,7 @@
 
 #include <pyxel/math/aabb.hpp>
 #include <pyxel/math/glm.hpp>
+#include <pyxel/math/ray.hpp>
 #include <pyxel/math/value.hpp>
 
 namespace pyxel {
@@ -26,6 +27,13 @@ namespace pyxel {
 		glm::mat4 view() const noexcept;
 		// aspect is the width over the height of the image
 		glm::mat4 projection(float aspect) const noexcept;
+
+		// The ray from the eye through a point of the image, in normalized
+		// device coordinates: -1 on the left and bottom edges, 1 on the
+		// right and top ones, so {0, 0} is the middle of the image, where a
+		// cross-hair is. It starts on the near plane, and reaches the far
+		// plane at t = 1.
+		math::ray ray_through(glm::vec2 ndc, float aspect) const noexcept;
 
 		// Looks from the (+X, +Y, +Z) side down the diagonal of a cube, at the
 		// middle of the box, from just far enough to keep the whole box inside

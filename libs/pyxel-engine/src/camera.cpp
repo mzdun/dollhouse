@@ -23,6 +23,16 @@ namespace pyxel {
 		return glm::perspectiveRH_ZO(static_cast<float>(fov_y.count()), aspect, near_plane, far_plane);
 	}
 
+	math::ray camera::ray_through(glm::vec2 ndc, float aspect) const noexcept {
+		auto const inverse = glm::inverse(glm::dmat4{projection(aspect) * view()});
+		auto const unproject = [&](double depth) {
+			auto const point = inverse * glm::dvec4{ndc.x, ndc.y, depth, 1.0};
+			return glm::dvec3{point} / point.w;
+		};
+		auto const front = unproject(0.0);
+		return {.origin = front, .direction = unproject(1.0) - front};
+	}
+
 	camera camera::framing(AABB const& box, float aspect, math::radians fov_y) noexcept {
 		// The bounding sphere of the box is inside the frustum, if it is inside
 		// the narrower of the two cones the frustum holds: the vertical one,
