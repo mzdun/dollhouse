@@ -68,7 +68,6 @@ namespace inspector::panels {
 			auto const& stg_state = object.states[*storage.state];
 
 			ImGui::SeparatorText(std::format("State: {}", stg_state.name).c_str());
-			ImGui::BeginDisabled(storage.progress < 1.0);
 			bool first = true;
 			for (auto const [action_id, target_state] : stg_state.machine) {
 				bool is_default_action = action_id == gfx_ia::default_interaction;
@@ -98,7 +97,6 @@ namespace inspector::panels {
 				}
 				ImGui::EndDisabled();
 			}
-			ImGui::EndDisabled();
 		}
 
 		// the groups glowing with the light source, the ones the model does

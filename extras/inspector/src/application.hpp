@@ -8,6 +8,7 @@
 #include <optional>
 #include <pyxel/app/application.hpp>
 #include <pyxel/camera.hpp>
+#include <pyxel/gfx/animation.hpp>
 #include <pyxel/gfx/loaded_model.hpp>
 #include <pyxel/io/interactions.hpp>
 #include <pyxel/orbit.hpp>
@@ -112,14 +113,13 @@ namespace inspector {
 		pyxel::gfx::loaded_model const& model() const noexcept { return model_; }
 		// one per model().objects: the values of its slots and channels
 		std::vector<pyxel::gfx::interactions::storage> const& storage() const noexcept { return storage_; }
-		// sets a slot of a light source at once, with no transition, and
-		// redraws its glowing groups; ignores other objects, a value of
-		// another type and the indices out of range
+		// sets a slot of a light source and starts the transition of its
+		// intensity factor, which update() plays back; ignores other
+		// objects, a value of another type and the indices out of range
 		void next_slot_value(size_t object, size_t slot, pyxel::gfx::interactions::slot_value const& next);
-		// moves the object to the state at once, with no transition, taking
-		// the values of its channels, and redraws the scene; ignores the
-		// objects with no current state or still in a transition, and the
-		// indices out of range
+		// starts the transition of the object to the state, which update()
+		// plays back, interrupting the one running; ignores the objects with
+		// no current state and the indices out of range
 		void next_object_state(size_t object, size_t state);
 		pyxel::camera const& camera() const noexcept { return camera_; }
 		pyxel::sun const& sun() const noexcept { return sun_; }
@@ -172,6 +172,8 @@ namespace inspector {
 		options options_{};
 		pyxel::gfx::loaded_model model_{};
 		std::vector<pyxel::gfx::interactions::storage> storage_{};
+		// one per storage_, the transition each object runs
+		std::vector<pyxel::gfx::interactions::animation> animations_{};
 		pyxel::orbit orbit_{};
 		orbit_speeds speeds_{default_orbit_speeds()};
 		// what the orbit looks like now
