@@ -56,6 +56,7 @@ namespace inspector {
 		                                                pyxel::app::driver_hints const& hints) override;
 
 		void setup() override;
+		void on_event(pyxel::app::event const& event) override;
 		void update(pyxel::app::seconds) override;
 		void draw_ui() override;
 		void shutdown() override;
@@ -121,6 +122,9 @@ namespace inspector {
 		// plays back, interrupting the one running; ignores the objects with
 		// no current state and the indices out of range
 		void next_object_state(size_t object, size_t state);
+		// the active object under the mouse pointer, into model().objects;
+		// empty while the pointer is over a panel or outside of the window
+		std::optional<size_t> aimed_object() const noexcept { return aimed_; }
 		pyxel::camera const& camera() const noexcept { return camera_; }
 		pyxel::sun const& sun() const noexcept { return sun_; }
 		inspector::aim const& sun_aim() const noexcept { return sun_angles_; }
@@ -168,6 +172,9 @@ namespace inspector {
 		// hands the draws over to the scene, with the groups glowing with
 		// the intensity of their light sources
 		void redraw();
+		// finds the active object under the pointer again, if the pointer,
+		// the camera or the model moved since the last time
+		void update_aim();
 
 		options options_{};
 		pyxel::gfx::loaded_model model_{};
@@ -179,6 +186,14 @@ namespace inspector {
 		// what the orbit looks like now
 		pyxel::camera camera_{};
 		bool camera_moved_{false};
+		// where the mouse pointer is, in screen coordinates (see
+		// pyxel::app::mouse_moved); empty outside of the window
+		std::optional<glm::vec2> pointer_{};
+		// the pointer aimed_ was found for, empty over a panel, and whether
+		// the scene changed since
+		std::optional<glm::vec2> aimed_from_{};
+		bool aim_changed_{true};
+		std::optional<size_t> aimed_{};
 		// fixed in the world, so it lights the model the same way after
 		// every framing of the camera
 		pyxel::sun sun_{};

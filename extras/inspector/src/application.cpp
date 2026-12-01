@@ -127,6 +127,13 @@ namespace inspector {
 		settings_changed();
 	}
 
+	void application::on_event(pyxel::app::event const& event) {
+		if (auto const* moved = std::get_if<pyxel::app::mouse_moved>(&event))
+			pointer_ = glm::vec2{moved->x, moved->y};
+		else if (std::holds_alternative<pyxel::app::mouse_left>(event))
+			pointer_.reset();
+	}
+
 	void application::update(pyxel::app::seconds elapsed) {
 		if (auto result = loader_.take()) apply(std::move(*result));
 
@@ -137,6 +144,25 @@ namespace inspector {
 
 		// the listeners of the axis commands ran before this
 		if (camera_moved_ || pixel_size() != frame_size_) update_camera();
+		update_aim();
+	}
+
+	void application::update_aim() {
+		// over a panel, the pointer aims at the panel, not the scene
+		auto const pointer = ImGui::GetIO().WantCaptureMouse ? std::nullopt : pointer_;
+		if (!aim_changed_ && pointer == aimed_from_) return;
+		aim_changed_ = false;
+		aimed_from_ = pointer;
+		aimed_.reset();
+
+		auto const window = window_size();
+		if (!pointer || window.width == 0 || window.height == 0 || frame_size_.height == 0) return;
+
+		// the scene fills the window, so its NDC are the ones of the window
+		glm::vec2 const ndc{2.0f * pointer->x / static_cast<float>(window.width) - 1.0f,
+		                    1.0f - 2.0f * pointer->y / static_cast<float>(window.height)};
+		auto const aspect = static_cast<float>(frame_size_.width) / static_cast<float>(frame_size_.height);
+		if (auto const aimed = model_.aim(camera_.ray_through(ndc, aspect), storage_)) aimed_ = aimed->object;
 	}
 
 	namespace {
@@ -276,6 +302,8 @@ namespace inspector {
 	}
 
 	void application::redraw() {
+		// the objects moved, or the model is new
+		aim_changed_ = true;
 		if (!scene_) return;
 
 		// one per object; glow_factors() skips the geometry-based ones
@@ -375,6 +403,7 @@ namespace inspector {
 	void application::apply(load_result result) {
 		if (auto* next = std::get_if<loaded>(&result)) {
 			model_ = std::move(next->model);
+			aim_changed_ = true;
 			log_loaded(next->notes);
 
 			// every reload starts the objects over, from their defaults;
@@ -503,6 +532,7 @@ namespace inspector {
 		                        ? static_cast<float>(frame_size_.width) / static_cast<float>(frame_size_.height)
 		                        : 1.0f;
 		camera_ = orbit_.camera();
+		aim_changed_ = true;
 		if (scene_) scene_->set_camera(camera_.projection(aspect) * camera_.view(), camera_.eye);
 	}
 
