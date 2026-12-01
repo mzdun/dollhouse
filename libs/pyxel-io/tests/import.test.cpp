@@ -796,6 +796,28 @@ namespace pyxel::io::testing {
 		}
 	}
 
+	// Assimp validates the scene, and refuses one with two lights of one
+	// name: the whole import fails, before the rules could drop anything
+	// (see Names in docs/model-interactions.md)
+	TEST(import_model, lights_sharing_a_name_fail_the_import) {
+		auto const path = temp_file("twin-lights.gltf");
+		std::ofstream{path} << R"({"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [0, 1]}],
+	"extensionsUsed": ["KHR_lights_punctual"],
+	"extensions": {"KHR_lights_punctual": {"lights": [{"type": "point"}, {"type": "point"}]}},
+	"nodes": [
+		{"name": "lamp", "extensions": {"KHR_lights_punctual": {"light": 0}}},
+		{"name": "lamp", "extensions": {"KHR_lights_punctual": {"light": 1}}}
+	]})";
+
+		try {
+			import_model(path);
+			FAIL() << "import_model() did not throw";
+		} catch (import_error const& error) {
+			// Assimp names the lights by their indices only
+			EXPECT_THAT(error.what(), ::testing::HasSubstr("has the same name as"));
+		}
+	}
+
 	TEST(import_model, missing_buffer_throws_with_the_buffer_as_source) {
 		auto const path = file_for("gltf2", "door");
 		export_scene("door", door_sink(), gfx::materials{}, "gltf2", path);

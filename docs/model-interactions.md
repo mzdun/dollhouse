@@ -56,7 +56,7 @@ A group's transformations apply on the local side of its node, in the node's own
 
 The name of a geometry-based object should be unique in its model. An active object named after a light of the model describes that light instead (see [Putting it together](#putting-it-together)), so a geometry-based object cannot take the name of a light. Names of active objects, lights and slots must not contain a dot (`.`) or a slash (`/`): a project placing the model may use these characters to separate the parts of a reference, such as `"<node>/<object>.<slot>"` in the [plans schema](plans-schema.md#wiring-objects-together).
 
-Two lights of a model must not share a name, and two active objects must not describe the same light. The exporter fails on such a model, and the importer drops the active objects of all the lights sharing the name, or all the objects describing the same light, telling the user (see [The reading side](#the-reading-side)). The lights themselves still shine, at the default values of their slots.
+Two lights of a model must not share a name, and two active objects must not describe the same light. The exporter fails on such a model. The importer fails on a model with two lights sharing a name: the model cannot be read at all, the same as a file in a format the viewer cannot read (see [Hard warnings](plans-schema.md#hard-warnings) in the plans schema). For the objects describing the same light, it drops all of them, telling the user (see [The reading side](#the-reading-side)); the light itself still shines, at the default values of its slots.
 
 A light is exported on a node of its own, named after the light, so the names of lights and the names of groups are all node names of the model: a group must not take the name of a light. On import, the name of a light is the name of the node it is attached to.
 
@@ -630,13 +630,13 @@ As the exporter writes the document itself, the interactions could also go into 
 
 #### Rules
 
-The exporter fails on a violation of any of these rules. The importer checks those marked for import, and drops the faulty active object: the one breaking the rule, or, for lights sharing a name or described more than once, the active objects of all of them.
+The exporter fails on a violation of any of these rules. The importer checks those marked for import, and drops the faulty active object: the one breaking the rule, or, for a light described more than once, all the active objects describing it. Those marked "fails" fail the whole import instead.
 
 | Rule | Import | See |
 | ---- | ------ | --- |
 | Every active object has a `version` the importer can read: its own major version, or an older one it can upgrade. | yes | [Versions](#versions) |
 | Names of active objects, lights and slots contain no `.` and no `/`. | yes | [Names](#names) |
-| No two lights of the model share a name, other than the empty one. | yes | [Names](#names) |
+| No two lights of the model share a name, other than the empty one. | fails | [Names](#names), [Keeping the named nodes](#keeping-the-named-nodes) |
 | No two active objects describe the same light. | yes | [Names](#names) |
 | No group named in a declaration shares its name with a light. | yes | [Names](#names) |
 | An entry describing a light has no `slots`, `states` or `actions`. | yes | [Putting it together](#putting-it-together) |
@@ -669,6 +669,7 @@ These break active objects, and an importer must not use them:
 These leave the named nodes as they are:
 
 - `aiProcess_Triangulate`, `aiProcess_JoinIdenticalVertices`, `aiProcess_GenNormals`, `aiProcess_GenSmoothNormals`, `aiProcess_CalcTangentSpace`, `aiProcess_SortByPType`, `aiProcess_SplitLargeMeshes`, `aiProcess_ImproveCacheLocality`, `aiProcess_RemoveRedundantMaterials`, `aiProcess_FindDegenerates`, `aiProcess_FindInvalidData`, `aiProcess_GenUVCoords`, `aiProcess_TransformUVCoords`, `aiProcess_FlipUVs`, `aiProcess_ValidateDataStructure`, `aiProcess_GenBoundingBoxes`, `aiProcess_LimitBoneWeights`, `aiProcess_EmbedTextures`.
+- `aiProcess_ValidateDataStructure` also refuses a scene with two lights of one name, and the import fails: the `pyxel-io` importer uses it, so for a model read through it, that [rule](#rules) fails the import rather than dropping the active objects.
 - `aiProcess_OptimizeMeshes` joins meshes only within one node, so every node keeps its place.
 - `aiProcess_FindInstances` replaces identical meshes with references to one of them; the nodes stay.
 - `aiProcess_GlobalScale` scales the root node; a translation in the axes of a node below scales with it, so the motion keeps its proportions.
