@@ -609,12 +609,19 @@ namespace inspector {
 	void application::log_loaded(std::vector<pyxel::io::log_line> const& log,
 	                             std::vector<pyxel::io::interactions::note> const& notes) {
 		if (options_.model_path) log_.note(std::format("[Load] {}", pyxel::as_str(options_.model_path->u8string())));
-		// the debug messages and the infos of Assimp would bury the rest
+		// the infos, the debug and the verbose messages of Assimp would
+		// bury the rest; each -v shows one more of them
 		for (auto const& [level, text] : log) {
-			if (level == pyxel::io::log_line::warning)
-				log_.warning(std::format("[Import] {}", text));
-			else if (level == pyxel::io::log_line::error)
-				log_.error(std::format("[Import] {}", text));
+			using line = pyxel::io::log_line;
+			auto const shown = level == line::verbose ? options_.verbose >= 3
+			                   : level == line::debug ? options_.verbose >= 2
+			                   : level == line::info  ? options_.verbose >= 1
+			                                          : true;
+			if (!shown) continue;
+			auto const severity = level == line::error     ? panels::log::severity::error
+			                      : level == line::warning ? panels::log::severity::warning
+			                                               : panels::log::severity::note;
+			log_.add(severity, std::format("[Import] {}", text));
 		}
 		for (auto const& note : notes) {
 			auto const [level, action] = describe(note.what);

@@ -35,12 +35,14 @@ namespace verify {
 		};
 
 		// what Assimp logged, and the problems of the model, which leave
-		// no active object to drop; its debug messages are infos
+		// no active object to drop, each at its own level
 		void check_log(std::vector<diagnostic>& out, std::vector<pyxel::io::log_line> const& log) {
 			for (auto const& [level, text] : log) {
 				auto const kind = level == pyxel::io::log_line::error     ? severity::error
 				                  : level == pyxel::io::log_line::warning ? severity::warning
-				                                                          : severity::info;
+				                  : level == pyxel::io::log_line::info    ? severity::info
+				                  : level == pyxel::io::log_line::debug   ? severity::debug
+				                                                          : severity::verbose;
 				out.push_back({.severity = kind, .object = {}, .message = text});
 			}
 		}
@@ -133,8 +135,12 @@ namespace verify {
 			case severity::warning:
 				return "warning"sv;
 			case severity::info:
+				return "info"sv;
+			case severity::debug:
+				return "debug"sv;
+			case severity::verbose:
 				break;
 		}
-		return "info"sv;
+		return "verbose"sv;
 	}
 }  // namespace verify

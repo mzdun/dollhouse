@@ -14,7 +14,7 @@ namespace inspector {
 		// absolute and normalized; an existing regular file
 		std::optional<std::filesystem::path> model_path{};
 		pyxel::app::driver_hints driver{};
-		bool verbose{false};
+		unsigned verbose{0};
 	};
 
 	// Reads the command line. Ends the process on --help, on --version and

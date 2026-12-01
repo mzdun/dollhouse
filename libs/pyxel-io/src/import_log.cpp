@@ -19,7 +19,7 @@ namespace pyxel::io::import_log {
 
 		private:
 			void OnDebug(char const* message) override { add(log_line::debug, message); }
-			void OnVerboseDebug(char const*) override {}
+			void OnVerboseDebug(char const* message) override { add(log_line::verbose, message); }
 			void OnInfo(char const* message) override { add(log_line::info, message); }
 			void OnWarn(char const* message) override { add(log_line::warning, message); }
 			void OnError(char const* message) override { add(log_line::error, message); }

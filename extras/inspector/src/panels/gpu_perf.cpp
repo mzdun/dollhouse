@@ -111,7 +111,7 @@ namespace inspector::panels {
 				ImGui::TextDisabled("%s", "(nothing)");
 			}
 
-			if (app.verbose()) {
+			if (app.verbose_level() > 0) {
 				for (auto const& [source, label, value] : app.backend_info())
 					ImGui::Text("[%s] %s: %s", source.c_str(), label.c_str(), value.c_str());
 				auto const& camera = app.camera();

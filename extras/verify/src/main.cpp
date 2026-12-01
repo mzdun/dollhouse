@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <args/parser.hpp>
+#include <array>
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
@@ -35,7 +36,7 @@ namespace {
 		std::filesystem::path path{};
 		std::vector<std::string> emulate{};
 		std::optional<std::filesystem::path> write{};
-		int verbose{0};
+		unsigned verbose{0};
 		bool quiet{false};
 	};
 
@@ -55,8 +56,11 @@ namespace {
 		args::parser parser{"Verifies a model file", args::from_main(argc, argv), &tr};
 
 		parser.custom(print_version, "version").help("show the version and exit").opt();
-		parser.set<std::true_type>(result.verbose, "v", "verbose")
-		    .help("report the active objects the importer upgraded, too")
+		parser.custom([&] { ++result.verbose; }, "v", "verbose")
+		    .help(
+		        "report more: the infos of the import, among them the active objects the importer upgraded; "
+		        "-vv adds the debug messages of Assimp, -vvv its verbose ones")
+		    .multi()
 		    .opt();
 		parser.set<std::true_type>(result.quiet, "q", "quiet")
 		    .help("report the problems only, without the model")
@@ -119,10 +123,28 @@ namespace {
 		return std::vector<std::optional<size_t>>{states.begin(), states.end()};
 	}
 
+	// the least severe level reported, one more for each -v
+	verify::severity least_shown(unsigned verbose_level) {
+		static constexpr auto level_to_severity = std::array{
+		    verify::severity::warning,
+		    verify::severity::info,
+		    verify::severity::debug,
+		    verify::severity::verbose,
+		};
+
+		if (verbose_level >= level_to_severity.size()) {
+			return verify::severity::verbose;
+		}
+
+		return level_to_severity[verbose_level];
+	}
+
 	// path: severity: active object `name`: message
-	void report(std::string_view path, std::span<verify::diagnostic const> diagnostics, bool verbose) {
+	void report(std::string_view path, std::span<verify::diagnostic const> diagnostics, unsigned verbose_level) {
+		auto const threshold = least_shown(verbose_level);
+
 		for (auto const& [level, object, message] : diagnostics) {
-			if (level == verify::severity::info && !verbose) continue;
+			if (level < threshold) continue;
 
 			auto const where = object.empty() ? std::string{} : std::format("active object `{}`: ", object);
 			std::print(std::cerr, "{}: {}: {}{}\n", path, verify::name_of(level), where, message);
