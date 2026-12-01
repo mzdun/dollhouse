@@ -50,6 +50,7 @@ Each stage ends with something that runs. Stage 3 (Plans) does not depend on the
 - [x] A CLI tool for quick checks of models: read a `.glb` or `.gltf` file and print its bounding box and active objects, with their states, actions, slots, variables and transitions
 - [x] Sample models: a door, a light switch, a lamp
 - [ ] **Soon:** visibility, the reserved `visible` group channel (as in `KHR_node_visibility`) and the predefined `visible` slot of geometry-based objects, to show and hide groups by state
+- [ ] Document new synthesized input slots for spot lights: the inner and the outer cone angles, to "move the aperture"
 - [x] Emissive groups that follow their light (`glows`): a light source names the groups whose emissive fades with it, by its current `enabled` and `intensity`; a group listed by several lights takes the largest factor
 
 ## Stage 1: Inspector as a viewer
