@@ -98,6 +98,17 @@ namespace pyxel::sdl3::gpu {
 		// smooths the edges of the tone-mapped scene on its way to the screen
 		pass& post_aa() noexcept { return antialias_; }
 
+		// The meshes outlined over the screen, as set_draws() takes them,
+		// usually some of the draws; none, for no outline. The outline goes
+		// around the whole of them, the parts other meshes hide included.
+		void set_highlight(std::vector<draw_item> draws);
+		// The color of the outline, in sRGB, with straight alpha, as the UI
+		// has its colors, and its width, in pixels, up to 8.
+		void set_highlight_style(glm::vec4 const& color, float width) noexcept;
+		// draws the outline on the screen; add it after post_aa(), before
+		// the UI
+		pass& highlight() noexcept;
+
 	private:
 		struct state;
 		renderer const* renderer_;

@@ -16,6 +16,7 @@ namespace pyxel::sdl3::gpu {
 		renderer_.add_pass(scene_.temporal_aa());
 		renderer_.add_pass(scene_.tone_map());
 		renderer_.add_pass(scene_.post_aa());
+		renderer_.add_pass(scene_.highlight());
 		renderer_.add_pass(widgets_);
 		// the UI layer of an HDR output, over the screen
 		renderer_.add_pass(overlay_);

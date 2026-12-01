@@ -22,6 +22,9 @@ set(SRCS
     src/device.cpp
     src/draw_order.cpp
     src/draw_order.hpp
+    src/highlight_pass.cpp
+    src/highlight_pass.hpp
+    src/highlight_uniforms.hpp
     src/imgui_pass.cpp
     src/imgui_stack.cpp
     src/ltc_tables.cpp
@@ -55,6 +58,9 @@ add_shaders(pyxel-sdl3-gpu
     SOURCES
         src/shaders/fullscreen.vert.hlsl
         src/shaders/fxaa.frag.hlsl
+        src/shaders/mask.frag.hlsl
+        src/shaders/mask.vert.hlsl
+        src/shaders/outline.frag.hlsl
         src/shaders/scene.frag.hlsl
         src/shaders/scene.vert.hlsl
         src/shaders/sky.frag.hlsl

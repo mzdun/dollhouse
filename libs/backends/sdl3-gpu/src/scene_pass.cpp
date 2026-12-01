@@ -9,6 +9,7 @@
 #include <cstring>
 #include <glm/gtc/matrix_transform.hpp>
 #include <iterator>
+#include <memory>
 #include <numbers>
 #include <optional>
 #include <pyxel/sdl3/gpu/resource.hpp>
@@ -20,6 +21,7 @@
 #include <vector>
 
 #include "draw_order.hpp"
+#include "highlight_pass.hpp"
 #include "ltc_tables.hpp"
 #include "packed_model.hpp"
 #include "scene_uniforms.hpp"
@@ -594,6 +596,9 @@ namespace pyxel::sdl3::gpu {
 		float sky_median{1.0f};
 		// a sky was set, so it is drawn behind the meshes
 		bool sky_background{false};
+		// the outline over the screen, which draws its mask with the
+		// buffers above; made with the scene pass
+		std::unique_ptr<highlight_pass> highlight{};
 
 		void upload_sky(SDL_GPUCommandBuffer* commands);
 		void draw_sky(SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* target) const;
@@ -625,6 +630,7 @@ namespace pyxel::sdl3::gpu {
 	    , antialias_{target}
 	    , modes_{supported_antialiasing(target)} {
 		tone_map_.set_source(&temporal_);
+		state_->highlight = std::make_unique<highlight_pass>(target);
 	}
 
 	scene_pass::~scene_pass() = default;
@@ -650,11 +656,20 @@ namespace pyxel::sdl3::gpu {
 	void scene_pass::set_model(gfx::loaded_model const& model) {
 		state_->pending = pack(model);
 		state_->draws.clear();
+		state_->highlight->set_draws({});
 		// the old model would linger in the history
 		temporal_.reset();
 	}
 
 	void scene_pass::set_draws(std::vector<draw_item> draws) { state_->draws = std::move(draws); }
+
+	void scene_pass::set_highlight(std::vector<draw_item> draws) { state_->highlight->set_draws(std::move(draws)); }
+
+	void scene_pass::set_highlight_style(glm::vec4 const& color, float width) noexcept {
+		state_->highlight->set_style(color, width);
+	}
+
+	pass& scene_pass::highlight() noexcept { return *state_->highlight; }
 
 	void scene_pass::set_camera(glm::mat4 const& clip_from_world, glm::vec3 const& eye) noexcept {
 		state_->clip_from_world = clip_from_world;
@@ -727,10 +742,15 @@ namespace pyxel::sdl3::gpu {
 		if (state_->sky_pending) state_->upload_sky(commands);
 		// before a model is uploaded, so its samplers are made once
 		state_->apply_anisotropy();
-		if (!state_->pending) return;
-		auto const model = std::move(*state_->pending);
-		state_->pending.reset();
-		state_->upload(commands, model);
+		if (state_->pending) {
+			auto const model = std::move(*state_->pending);
+			state_->pending.reset();
+			state_->upload(commands, model);
+		}
+
+		// with the camera with no jitter, so the outline stays still
+		current.highlight->draw_mask(commands, current.vertices.get(), current.indices.get(), current.meshes,
+		                             current.clip_from_world);
 	}
 
 	void scene_pass::state::upload_sky(SDL_GPUCommandBuffer* commands) {
