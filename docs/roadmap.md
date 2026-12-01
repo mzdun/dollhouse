@@ -102,9 +102,9 @@ Needs stage 0.
 - [ ] Log view (info, warnings, errors)
 - [ ] Model checks (active objects, slots, slot types), reported in the log view
 - [x] Runtime for states, actions and slots of a single model, without wires
-- [ ] UI
+- [x] UI
   - [x] Controls for states and actions
-  - [ ] Controls for inputs (needs storage for edited value ≠ next value)
+  - [x] Controls for inputs (needs storage for edited value ≠ next value)
   - [x] View of outputs
 - [x] Interactions
   - [x] Pick the active object under the mouse pointer
