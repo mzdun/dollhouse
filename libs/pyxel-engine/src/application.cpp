@@ -135,6 +135,14 @@ namespace pyxel::app {
 		if (window_) window_->set_title(title);
 	}
 
+	void application::open_file(open_file_options const& options, open_file_callback done) {
+		if (!window_) {
+			done(std::nullopt);
+			return;
+		}
+		window_->open_file(options, std::move(done));
+	}
+
 	void application::report_error(std::string_view message) { std::println(stderr, "{}: error: {}", name(), message); }
 
 	extent application::pixel_size() const noexcept { return window_ ? window_->pixel_size() : extent{}; }
@@ -155,6 +163,11 @@ namespace pyxel::app {
 		window_state_ = window_state_of(file.find(window_section));
 		if (auto const* layout = file.find(layout_section); layout && layout->raw) layout_ = *layout->raw;
 		load_settings(file);
+	}
+
+	settings application::current_settings() const {
+		if (settings_file_.empty()) return {};
+		return parse_settings(settings_file_);
 	}
 
 	void application::write_settings() {

@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <filesystem>
+#include <functional>
 #include <optional>
 #include <pyxel/app/event.hpp>
 #include <string>
@@ -114,6 +116,28 @@ namespace pyxel::app {
 		bool operator==(text_area const&) const noexcept = default;
 	};
 
+	// a kind of file the dialog offers, e.g. "glTF models" with "glb;gltf":
+	// the extensions without the dots, separated by semicolons, or "*" for
+	// any file
+	struct file_filter {
+		std::string name{};
+		std::string pattern{};
+
+		bool operator==(file_filter const&) const = default;
+	};
+
+	struct open_file_options {
+		// in the order the dialog lists them; the first one is chosen
+		std::vector<file_filter> filters{};
+		// the folder, or the file in its folder, the dialog starts at; empty
+		// leaves it to the OS
+		std::filesystem::path location{};
+	};
+
+	// the file chosen; empty, if the dialog was cancelled or could not be
+	// shown
+	using open_file_callback = std::function<void(std::optional<std::filesystem::path>)>;
+
 	// the window is only a window: no camera, HUD or font lives here
 	struct window {
 		virtual ~window();
@@ -137,5 +161,14 @@ namespace pyxel::app {
 		// where the window is now, to open it there in the next run (see
 		// window_state_changed); empty, if the backend does not know it
 		virtual std::optional<window_state> state() const { return std::nullopt; }
+		// Shows the dialog of the OS for opening one file, over the window,
+		// and returns at once. `done` gets the answer once the user gives
+		// it, on any thread, possibly before this call returns; it must not
+		// throw, and must not touch anything gone by then. Without
+		// a dialog, it gets nothing at once.
+		virtual void open_file(open_file_options const& options, open_file_callback done) {
+			static_cast<void>(options);
+			done(std::nullopt);
+		}
 	};
 }  // namespace pyxel::app

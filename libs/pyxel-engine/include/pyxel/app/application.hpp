@@ -78,6 +78,9 @@ namespace pyxel::app {
 		void write_settings();
 		// as read by read_settings(), or as last written
 		std::optional<window_state> const& kept_window_state() const noexcept { return window_state_; }
+		// the file of settings_path() as it is now, as other instances may
+		// have changed it; empty, if there is none
+		settings current_settings() const;
 
 		// what the backends of the running loop tell about themselves,
 		// collected again only when they change
@@ -86,6 +89,9 @@ namespace pyxel::app {
 		// window API; reaches the window only while run() is going (from
 		// setup() to shutdown()), does nothing otherwise
 		void set_title(std::string const& title);
+		// see window::open_file(); without a window, `done` gets nothing at
+		// once
+		void open_file(open_file_options const& options, open_file_callback done);
 		// in pixels; empty without a window
 		extent pixel_size() const noexcept;
 		// in screen coordinates, the unit of the mouse motion; empty
