@@ -101,11 +101,11 @@ Needs stage 0.
 
 - [x] Load active objects, states, actions, slots and variables from the glb
 - [x] Log view (notes, warnings, errors): the notes in the color of the text, the warnings in amber, the errors in red
-- [ ] Model checks (active objects, slots, slot types), reported in the log view
+- [x] Model checks (active objects, slots, slot types), reported in the log view
   - [x] A hand-written model breaking the rules, [rule_breakers.gltf](../examples/models/rule_breakers.gltf): each active object on a cube of its own, colored by what the import does with it, whose `extras` name the object and tell what the import reports (`expect`), checked by `pyxel-io-test`
   - [x] The notes of the import worded and ranked as `verify` reports them: left out is an error, read in part a warning, upgraded a note
   - [x] Report the problems of the model itself, which leave no object to drop (a light with a `.` or a `/` in its name): the importer captures the log of Assimp, which nothing set up before; the Log view shows its warnings and errors, `verify` all but the verbose debug messages (the debug messages and the infos with `-v`)
-  - [ ] Two lights sharing a name never reach the rules: `aiProcess_ValidateDataStructure` refuses the whole scene; decide between renaming them on import, dropping the flag, or failing the import, and update the spec, which promises to drop the objects describing them
+  - [x] Two lights sharing a name never reach the rules: `aiProcess_ValidateDataStructure` refuses the whole scene, so the import fails, as the spec now says
 - [x] Runtime for states, actions and slots of a single model, without wires
 - [x] UI
   - [x] Controls for states and actions
