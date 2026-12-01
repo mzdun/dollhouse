@@ -68,6 +68,7 @@ if(DOLLHOUSE_TESTING)
         tests/interactions_rules.test.cpp
         tests/memory_io.test.cpp
         tests/pose.test.cpp
+        tests/rule_breakers.test.cpp
         tests/sources.test.cpp
         tests/tangents.test.cpp
     )
@@ -76,6 +77,8 @@ if(DOLLHOUSE_TESTING)
     add_project_test(pyxel-io ${TEST_SRCS})
     # the importer is private to the library, as is Assimp
     target_include_directories(pyxel-io-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    # the hand-written models some tests read
+    target_compile_definitions(pyxel-io-test PRIVATE PYXEL_EXAMPLES_DIR="${PROJECT_SOURCE_DIR}/examples")
     target_link_libraries(pyxel-io-test PUBLIC pyxel-io assimp::assimp rapidjson stb::stb GTest::gmock_main)
 
     add_test(NAME pyxel-io COMMAND pyxel-io-test "--gtest_output=xml:${TEST_REPORT_DIR}/pyxel-io/${TEST_REPORT_FILE}")
