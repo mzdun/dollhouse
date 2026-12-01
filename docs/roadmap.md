@@ -215,6 +215,10 @@ Driven by measurements, not done up front.
   - [ ] `DynModulesInstall` skips a module whose option is off, and still fails when an enabled module is missing
   - [ ] `.*/extras/.*` in `FILTER_REGEX_INCLUDE` of `linter.yml`
   - [ ] Paths in `.flow/config.yml`, the docs and `AGENTS.md`
+- [ ] Exact normals from the solid generators, in place of the ones the exporter averages by area and corner angle within the smoothing angle of the group
+  - [ ] `prism`, `revolve`, `sphere` and `rounded_cube` know the true normal of each corner: the sides of a prism radial, a sphere from its center, the rounding of a box from the center of its arc
+  - [ ] Keep the normals through the solid operations (CSG), interpolated on the faces they split
+  - [ ] Mark the edges a generator knows to be sharp, such as the rim of a prism, instead of deciding by the angle
 - [ ] Evaluate corefinement libraries (Manifold, CGAL, mcut) to replace the quadratic BSP in solid operations
   - [ ] Speed on dense solids
   - [ ] License compatible with MIT
