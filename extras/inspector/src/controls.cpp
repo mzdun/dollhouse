@@ -43,7 +43,9 @@ namespace inspector {
 		input.add_cmd_mappings(cmd::truck_right, key::d, mouse_button::right + mouse_move::left,
 		                       +gamepad_axis::right_x);
 		input.add_cmd_mappings(cmd::center_camera, key::c, mouse_button::middle, gamepad_button::left_stick);
-		input.add_cmd_mappings(cmd::activate_object, key::e, key::enter, mouse_button::left, gamepad_button::west);
-		input.add_cmd_mappings(cmd::show_options, key::q, gamepad_button::start);
+		input.add_cmd_mappings(cmd::activate_object, key::e, key::enter, mouse_double_click{mouse_button::left},
+		                       gamepad_button::west);
+		input.add_cmd_mappings(cmd::show_options, key::q, mouse_double_click{mouse_button::right},
+		                       gamepad_button::start);
 	}
 }  // namespace inspector
