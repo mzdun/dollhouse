@@ -103,8 +103,14 @@ namespace inspector::panels {
 
 			draw_output(app);
 			if (app.loading()) ImGui::TextUnformatted("Loading...");
-			if (auto const aimed = app.aimed_object(); aimed && *aimed < app.model().objects.size())
-				ImGui::Text("Aiming at: %s", app.model().objects[*aimed].object.name.c_str());
+			ImGui::TextUnformatted("Aiming at:");
+			ImGui::SameLine();
+			if (auto const aimed = app.aimed_object(); aimed && *aimed < app.model().objects.size()) {
+				ImGui::TextUnformatted(app.model().objects[*aimed].object.name.c_str());
+			} else {
+				ImGui::TextDisabled("%s", "(nothing)");
+			}
+
 			if (app.verbose()) {
 				for (auto const& [source, label, value] : app.backend_info())
 					ImGui::Text("[%s] %s: %s", source.c_str(), label.c_str(), value.c_str());
