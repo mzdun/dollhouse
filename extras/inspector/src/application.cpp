@@ -485,6 +485,13 @@ namespace inspector {
 			}
 		}
 		if (!any) ImGui::TextDisabled("No actions");
+
+		ImGui::Separator();
+		if (ImGui::MenuItem("Go to object")) {
+			controls_panel_.go_to(object_index);
+			options_for_.reset();
+			update_highlight();
+		}
 		ImGui::EndPopup();
 	}
 

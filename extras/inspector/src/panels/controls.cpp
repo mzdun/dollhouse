@@ -8,6 +8,7 @@
 #include <array>
 #include <cstddef>
 #include <format>
+#include <optional>
 #include <pyxel/gfx/loaded_model.hpp>
 #include <string>
 #include <variant>
@@ -219,7 +220,10 @@ namespace inspector::panels {
 
 		// a tree node for every light source; the index keeps the IDs apart,
 		// as the names of two objects may be the same
-		void draw_objects(application& app, gfx_ia::object_kind kind, const char* no_items) {
+		void draw_objects(application& app,
+		                  gfx_ia::object_kind kind,
+		                  const char* no_items,
+		                  std::optional<size_t>& go_to) {
 			auto const& model = app.model();
 			bool any = false;
 			for (size_t index = 0; index < model.objects.size() && index < app.storage().size(); ++index) {
@@ -228,7 +232,16 @@ namespace inspector::panels {
 				any = true;
 
 				ImGui::PushID(static_cast<int>(index));
-				if (ImGui::TreeNodeEx("object", ImGuiTreeNodeFlags_DefaultOpen, "%s", loaded.object.name.c_str())) {
+				auto const going = go_to == index;
+				if (going) ImGui::SetNextItemOpen(true);
+				auto const open =
+				    ImGui::TreeNodeEx("object", ImGuiTreeNodeFlags_DefaultOpen, "%s", loaded.object.name.c_str());
+				if (going) {
+					// the header at the top of the window
+					ImGui::SetScrollHereY(0.0f);
+					go_to.reset();
+				}
+				if (open) {
 					draw_slots(app, index, direction::input, "Inputs");
 					ImGui::BeginDisabled();
 					draw_slots(app, index, direction::output, "Outputs");
@@ -248,13 +261,20 @@ namespace inspector::panels {
 	}  // namespace
 
 	void controls::draw(application& app) {
+		// the window of the object, in front of the other tabs of its dock
+		auto const& objects = app.model().objects;
+		if (go_to_ && *go_to_ >= objects.size()) go_to_.reset();
+		auto const going_to = [&](gfx_ia::object_kind kind) { return go_to_ && objects[*go_to_].object.kind == kind; };
+
+		if (going_to(gfx_ia::object_kind::light)) ImGui::SetNextWindowFocus();
 		if (ImGui::Begin("Lights")) {
-			draw_objects(app, gfx_ia::object_kind::light, "no lights");
+			draw_objects(app, gfx_ia::object_kind::light, "no lights", go_to_);
 		}
 		ImGui::End();
 
+		if (going_to(gfx_ia::object_kind::geometry)) ImGui::SetNextWindowFocus();
 		if (ImGui::Begin("Objects")) {
-			draw_objects(app, gfx_ia::object_kind::geometry, "no objects");
+			draw_objects(app, gfx_ia::object_kind::geometry, "no objects", go_to_);
 		}
 		ImGui::End();
 	}
