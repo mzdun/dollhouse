@@ -127,8 +127,14 @@ namespace inspector {
 		settings_changed();
 	}
 
-	void application::update(pyxel::app::seconds) {
+	void application::update(pyxel::app::seconds elapsed) {
 		if (auto result = loader_.take()) apply(std::move(*result));
+
+		bool moved = false;
+		for (size_t index = 0; index < animations_.size() && index < storage_.size(); ++index)
+			moved = animations_[index].advance(storage_[index], elapsed.count()) || moved;
+		if (moved) redraw();
+
 		// the listeners of the axis commands ran before this
 		if (camera_moved_ || pixel_size() != frame_size_) update_camera();
 	}
@@ -218,7 +224,9 @@ namespace inspector {
 	}  // namespace
 
 	void application::next_slot_value(size_t object_index, size_t slot_index, gfx_ia::slot_value const& next) {
-		if (object_index >= model_.objects.size() || object_index >= storage_.size()) return;
+		if (object_index >= model_.objects.size() || object_index >= storage_.size() ||
+		    object_index >= animations_.size())
+			return;
 		auto const& loaded = model_.objects[object_index];
 		auto& storage = storage_[object_index];
 		if (loaded.object.kind != gfx_ia::object_kind::light || slot_index >= storage.slots.size()) return;
@@ -227,9 +235,11 @@ namespace inspector {
 		if (slot == next || slot.index() != next.index()) return;
 		slot = next;
 
-		// TODO: a transition from the old intensity, once there is timing
-		storage.light = light_intensity(loaded.object, storage);
-		if (!loaded.glowing.empty() || loaded.light) redraw();
+		// the intensity factor moves from where it is now; update() redraws
+		// the glowing groups and the light as it goes
+		auto& animation = animations_[object_index];
+		animation.to_light(loaded.object, storage, light_intensity(loaded.object, storage));
+		if (!animation.running() && (!loaded.glowing.empty() || loaded.light)) redraw();
 		settings_changed();
 	}
 
@@ -237,21 +247,14 @@ namespace inspector {
 		if (object_index >= model_.objects.size() || object_index >= storage_.size()) return;
 		auto const& object = model_.objects[object_index].object;
 		auto& storage = storage_[object_index];
-		if (!storage.state || storage.progress < 1.0 || state_index >= object.states.size()) return;
-		if (*storage.state == state_index) return;
+		if (!storage.state || state_index >= object.states.size()) return;
+		if (*storage.state == state_index || object_index >= animations_.size()) return;
 
-		// TODO: start a transition from the current values, with progress at 0
-		auto const& values = object.states[state_index].values;
-		storage.state = state_index;
-		storage.progress = 1.0;
-		storage.channels.groups = values.groups;
-		for (size_t index = 0; index < object.slot_channels.size() && index < values.slots.size(); ++index) {
-			auto const slot = object.slot_channels[index].slot;
-			if (slot < storage.slots.size()) storage.slots[slot] = values.slots[index];
-		}
-
-		if (object.kind == gfx_ia::object_kind::light) storage.light = light_intensity(object, storage);
-		redraw();
+		// the channels move from where they are now; update() redraws the
+		// scene as they go, or here, if they got there at once
+		auto& animation = animations_[object_index];
+		animation.to_state(object, storage, state_index);
+		if (!animation.running()) redraw();
 	}
 
 	void application::restore_slots(std::vector<kept_slot> const& slots) {
@@ -380,6 +383,7 @@ namespace inspector {
 			storage_.reserve(model_.objects.size());
 			for (auto const& object : model_.objects)
 				storage_.push_back(object.object.storage);
+			animations_.assign(storage_.size(), {});
 			if (kept_) restore_slots(kept_->slots);
 
 			update_title();
