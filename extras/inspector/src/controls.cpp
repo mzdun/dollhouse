@@ -19,6 +19,7 @@ namespace inspector {
 	void add_menu_mappings(pyxel::input::bindings& input) {
 		using namespace pyxel::input;
 
+		input.add_cmd_mappings(cmd::open_model, modifier::ctrl + key::o);
 		input.add_cmd_mappings(cmd::reload, key::f5);
 	}
 

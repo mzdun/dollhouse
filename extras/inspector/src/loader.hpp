@@ -23,6 +23,9 @@ namespace inspector {
 	// what the loader hands over to the render thread (see Loader thread in
 	// docs/threads.md)
 	struct loaded {
+		// the path given to open(); a result for another path than the one
+		// opened last comes from an import started before the change
+		std::filesystem::path path;
 		pyxel::gfx::loaded_model model;
 		std::vector<pyxel::io::interactions::note> notes;
 		// the resets asked for when the import started; a number other than
@@ -32,6 +35,7 @@ namespace inspector {
 	};
 
 	struct failed {
+		std::filesystem::path path;
 		std::string message;
 	};
 
