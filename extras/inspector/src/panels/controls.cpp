@@ -6,6 +6,7 @@
 #include <imgui.h>
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <format>
 #include <optional>
@@ -23,6 +24,27 @@ namespace inspector::panels {
 
 		using edit = std::optional<gfx_ia::slot_value>;
 
+		// %g drops the trailing zeros, but it rounds to 6 significant
+		// digits, not to a number of decimals, so an edited length or angle
+		// is rounded by length_of() or angle_of()
+		constexpr auto number_format = "%g";
+		// the lengths are shown in centimeters, edited 1 mm per pixel
+		constexpr auto length_format = "%g cm";
+		constexpr auto angle_format = "%g\xC2\xB0";
+
+		float centimeters_of(pyxel::gfx::length length) noexcept { return static_cast<float>(length.count() * 100); }
+		// rounded to millimeters
+		pyxel::gfx::length length_of(float centimeters) noexcept {
+			return pyxel::gfx::length{std::round(static_cast<double>(centimeters) * 10) / 1000};
+		}
+		float degrees_of(pyxel::gfx::angle angle) noexcept {
+			return static_cast<float>(pyxel::math::degrees{angle}.count());
+		}
+		// rounded to thousandths of a degree
+		pyxel::gfx::angle angle_of(float degrees) noexcept {
+			return pyxel::gfx::deg(std::round(static_cast<double>(degrees) * 1000) / 1000);
+		}
+
 		// the control of a slot, for each type of its value; returns the
 		// value as the user changed it in this frame
 		struct slot_widget {
@@ -39,36 +61,30 @@ namespace inspector::panels {
 			}
 			edit operator()(gfx_ia::factor_t factor) const {
 				auto value = static_cast<float>(factor.value);
-				if (ImGui::SliderFloat(label, &value, 0.0f, 1.0f, "%.3f", ImGuiSliderFlags_AlwaysClamp))
+				if (ImGui::SliderFloat(label, &value, 0.0f, 1.0f, number_format, ImGuiSliderFlags_AlwaysClamp))
 					return gfx_ia::factor_t{static_cast<double>(value)};
 				return std::nullopt;
 			}
 			edit operator()(pyxel::gfx::angle angle) const {
-				auto value = static_cast<float>(pyxel::math::degrees{angle}.count());
+				auto value = degrees_of(angle);
 				while (value < 0)
 					value += 360.0f;
 				if (value > 180) value -= 360.0f;
-				if (ImGui::SliderFloat(label, &value, -180.0f, 180.0f, "%.3f\xC2\xB0"))
-					return pyxel::gfx::deg(static_cast<double>(value));
+				if (ImGui::SliderFloat(label, &value, -180.0f, 180.0f, angle_format)) return angle_of(value);
 				return std::nullopt;
 			}
 			edit operator()(pyxel::gfx::length length) const {
-				auto value = static_cast<float>(length.count());
-				if (ImGui::DragFloat(label, &value, 1.0f, 0.0f, 0.0f, "%f m"))
-					return pyxel::gfx::length{static_cast<double>(value)};
+				auto value = centimeters_of(length);
+				if (ImGui::DragFloat(label, &value, 0.1f, 0.0f, 0.0f, length_format)) return length_of(value);
 				return std::nullopt;
 			}
 			edit operator()(pyxel::gfx::offset const& offset) const {
-				auto value = std::array{
-				    static_cast<float>(offset.x.count()),
-				    static_cast<float>(offset.y.count()),
-				    static_cast<float>(offset.z.count()),
-				};
-				if (ImGui::DragFloat3(label, value.data(), 1.0f, 0.0f, 0.0f, "%f m")) {
+				auto value = std::array{centimeters_of(offset.x), centimeters_of(offset.y), centimeters_of(offset.z)};
+				if (ImGui::DragFloat3(label, value.data(), 0.1f, 0.0f, 0.0f, length_format)) {
 					return pyxel::gfx::offset{
-					    .x = pyxel::gfx::length{value[0]},
-					    .y = pyxel::gfx::length{value[1]},
-					    .z = pyxel::gfx::length{value[2]},
+					    .x = length_of(value[0]),
+					    .y = length_of(value[1]),
+					    .z = length_of(value[2]),
 					};
 				}
 				return std::nullopt;
@@ -160,40 +176,38 @@ namespace inspector::panels {
 			}
 		}
 
-		// the value of a group channel, as it is now; the caller disables
-		// the widgets, as the channels follow the states alone
+		// the value of a group channel, as it is now, in the units of the
+		// slots; the caller disables the widgets, as the channels follow the
+		// states alone. A rotation is not wrapped to (-180°, 180°], as its
+		// angle tells which way the group turns
 		struct channel_widget {
 			std::string label;
 
 			void operator()(gfx_ia::translate_axis const& item) const {
-				auto value = static_cast<float>(item.by.count());
-				ImGui::DragFloat(label.c_str(), &value, 1.0f, 0.0f, 0.0f, "%.3f m");
+				auto value = centimeters_of(item.by);
+				ImGui::DragFloat(label.c_str(), &value, 0.1f, 0.0f, 0.0f, length_format);
 			}
 			void operator()(gfx_ia::translate_all const& item) const {
-				auto value = std::array{static_cast<float>(item.by.x.count()), static_cast<float>(item.by.y.count()),
-				                        static_cast<float>(item.by.z.count())};
-				ImGui::DragFloat3(label.c_str(), value.data(), 1.0f, 0.0f, 0.0f, "%.3f m");
+				auto value =
+				    std::array{centimeters_of(item.by.x), centimeters_of(item.by.y), centimeters_of(item.by.z)};
+				ImGui::DragFloat3(label.c_str(), value.data(), 0.1f, 0.0f, 0.0f, length_format);
 			}
 			void operator()(gfx_ia::rotate_axis const& item) const {
 				auto value = degrees_of(item.by);
-				ImGui::DragFloat(label.c_str(), &value, 1.0f, 0.0f, 0.0f, "%.1f\xC2\xB0");
+				ImGui::DragFloat(label.c_str(), &value, 1.0f, 0.0f, 0.0f, angle_format);
 			}
 			void operator()(gfx_ia::rotate_all const& item) const {
 				auto value = std::array{degrees_of(item.x), degrees_of(item.y), degrees_of(item.z)};
-				ImGui::DragFloat3(label.c_str(), value.data(), 1.0f, 0.0f, 0.0f, "%.1f\xC2\xB0");
+				ImGui::DragFloat3(label.c_str(), value.data(), 1.0f, 0.0f, 0.0f, angle_format);
 			}
 			void operator()(gfx_ia::scale_axis const& item) const {
 				auto value = static_cast<float>(item.by);
-				ImGui::DragFloat(label.c_str(), &value, 1.0f, 0.0f, 0.0f, "%.3f");
+				ImGui::DragFloat(label.c_str(), &value, 1.0f, 0.0f, 0.0f, number_format);
 			}
 			void operator()(gfx_ia::scale_all const& item) const {
 				auto value =
 				    std::array{static_cast<float>(item.x), static_cast<float>(item.y), static_cast<float>(item.z)};
-				ImGui::DragFloat3(label.c_str(), value.data(), 1.0f, 0.0f, 0.0f, "%.3f");
-			}
-
-			static float degrees_of(pyxel::gfx::angle angle) {
-				return static_cast<float>(pyxel::math::degrees{angle}.count());
+				ImGui::DragFloat3(label.c_str(), value.data(), 1.0f, 0.0f, 0.0f, number_format);
 			}
 		};
 
@@ -210,7 +224,7 @@ namespace inspector::panels {
 			ImGui::SeparatorText("Channels");
 			if (storage.light) {
 				auto value = static_cast<float>(*storage.light);
-				ImGui::SliderFloat("light", &value, 0.0f, 1.0f, "%.3f");
+				ImGui::SliderFloat("light", &value, 0.0f, 1.0f, number_format);
 			}
 			for (size_t group = 0; group < groups.size() && group < object.groups.size(); ++group) {
 				if (groups[group].empty()) continue;
