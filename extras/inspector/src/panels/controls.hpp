@@ -3,6 +3,9 @@
 
 #pragma once
 
+#include <cstddef>
+#include <optional>
+
 namespace inspector {
 	class application;
 }  // namespace inspector
@@ -13,5 +16,11 @@ namespace inspector::panels {
 	// its slots and the groups glowing with it
 	struct controls {
 		void draw(application& app);
+		// on the next draw: brings the window of the object to the front,
+		// opens its tree node and scrolls to it
+		void go_to(size_t object) noexcept { go_to_ = object; }
+
+	private:
+		std::optional<size_t> go_to_{};
 	};
 }  // namespace inspector::panels
