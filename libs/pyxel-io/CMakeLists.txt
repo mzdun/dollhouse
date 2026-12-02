@@ -7,6 +7,7 @@ set(SRCS
     include/pyxel/io/interactions.hpp
     include/pyxel/io/pose.hpp
 
+    src/disk_io.hpp
     src/export.cpp
     src/glb.cpp
     src/glb.hpp

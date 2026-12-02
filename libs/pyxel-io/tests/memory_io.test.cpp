@@ -2,7 +2,6 @@
 // This code is licensed under MIT license (see LICENSE for details)
 
 #include "memory_io.hpp"
-#include <assimp/DefaultIOSystem.h>
 #include <gtest/gtest.h>
 #include <filesystem>
 #include <format>
@@ -10,6 +9,7 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include "disk_io.hpp"
 
 namespace pyxel::io::testing {
 	namespace {
@@ -78,7 +78,7 @@ namespace pyxel::io::testing {
 		auto const json_path = u8(dir / "model.gltf");
 		auto const bin_path = u8(dir / "model.bin");
 
-		Assimp::DefaultIOSystem disk{};
+		disk_io_system disk{};
 		std::string json{};
 		gltf2::json_capture io{disk, json_path.c_str(), json};
 
