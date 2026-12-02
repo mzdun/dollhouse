@@ -429,9 +429,12 @@ namespace pyxel::io::testing {
 			    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"};
 			std::string result{};
 			for (size_t index = 0; index < bytes.size(); index += 3) {
-				std::uint32_t chunk = static_cast<std::uint8_t>(bytes[index]) << 16;
-				if (index + 1 < bytes.size()) chunk |= static_cast<std::uint8_t>(bytes[index + 1]) << 8;
-				if (index + 2 < bytes.size()) chunk |= static_cast<std::uint8_t>(bytes[index + 2]);
+				auto const byte_at = [bytes](size_t at) -> std::uint32_t {
+					return static_cast<unsigned char>(bytes[at]);
+				};
+				std::uint32_t chunk = byte_at(index) << 16;
+				if (index + 1 < bytes.size()) chunk |= byte_at(index + 1) << 8;
+				if (index + 2 < bytes.size()) chunk |= byte_at(index + 2);
 				result.push_back(digits[chunk >> 18 & 63]);
 				result.push_back(digits[chunk >> 12 & 63]);
 				result.push_back(index + 1 < bytes.size() ? digits[chunk >> 6 & 63] : '=');

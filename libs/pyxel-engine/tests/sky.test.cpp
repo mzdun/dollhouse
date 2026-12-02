@@ -12,8 +12,11 @@
 namespace pyxel::testing {
 	namespace {
 		void append(std::vector<std::byte>& bytes, void const* data, size_t size) {
-			auto const* const begin = static_cast<std::byte const*>(data);
-			bytes.insert(bytes.end(), begin, begin + size);
+			// not through insert(): inlined at -O2 and up, its reallocation
+			// trips GCC's -Wstringop-overflow inside <bits/stl_algobase.h>
+			auto const offset = bytes.size();
+			bytes.resize(offset + size);
+			std::memcpy(bytes.data() + offset, data, size);
 		}
 
 		template <typename Value>

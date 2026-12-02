@@ -41,7 +41,7 @@ namespace pyxel::input::testing {
 		bindings input{};
 		int reloads = 0;
 		int saves = 0;
-		input.add_mappings(key::s >> reload, modifier::ctrl + key::s >> save);
+		input.add_mappings(key::s >> reload, (modifier::ctrl + key::s) >> save);
 		input.add_listener(reload, [&] { ++reloads; });
 		input.add_listener(save, [&] { ++saves; });
 
@@ -125,8 +125,8 @@ namespace pyxel::input::testing {
 
 	TEST(bindings, drag_needs_its_button) {
 		bindings input{};
-		input.add_mappings(mouse_button::left + mouse_move::right >> turn_right,
-		                   mouse_button::left + mouse_move::left >> turn_left);
+		input.add_mappings((mouse_button::left + mouse_move::right) >> turn_right,
+		                   (mouse_button::left + mouse_move::left) >> turn_left);
 
 		input.handle(app::mouse_moved{.dx = 10.0f});
 		EXPECT_EQ(input.value(turn_right, frame), axis_value{});
@@ -173,7 +173,7 @@ namespace pyxel::input::testing {
 	TEST(bindings, focus_lost_lets_go) {
 		bindings input{};
 		input.add_mappings(key::right >> turn_right, +gamepad_axis::right_trigger >> zoom_in,
-		                   mouse_button::left + mouse_move::left >> turn_left);
+		                   (mouse_button::left + mouse_move::left) >> turn_left);
 
 		input.handle(app::key_pressed{.key = key::right});
 		input.handle(app::gamepad_axis_moved{.gamepad = 1, .axis = gamepad_axis::right_trigger, .value = 1.0f});
