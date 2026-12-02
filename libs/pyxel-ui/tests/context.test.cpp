@@ -9,9 +9,9 @@
 #include <cstdio>
 #include <fstream>
 #include <initializer_list>
-#include <iterator>
 #include <optional>
 #include <pyxel/ui/context.hpp>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -50,7 +50,12 @@ namespace pyxel::ui::testing {
 
 		std::vector<std::uint8_t> read_file(char const* path) {
 			std::ifstream in{path, std::ios::binary};
-			return {std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{}};
+			// not through std::istreambuf_iterator: inlined at -O2 and up, it
+			// trips GCC's -Wnull-dereference inside <streambuf>
+			std::ostringstream buffer{};
+			buffer << in.rdbuf();
+			auto const bytes = std::move(buffer).str();
+			return {bytes.begin(), bytes.end()};
 		}
 
 		constexpr key operator+(key code, int offset) noexcept {

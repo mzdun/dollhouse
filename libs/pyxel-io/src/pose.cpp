@@ -13,13 +13,14 @@
 #include <cstddef>
 #include <format>
 #include <fstream>
-#include <iterator>
 #include <optional>
 #include <pyxel/base/str.hpp>
 #include <pyxel/io/pose.hpp>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 #include "glb.hpp"
 #include "gltf2.hpp"
@@ -46,8 +47,12 @@ namespace pyxel::io {
 		std::vector<std::byte> read_file(std::filesystem::path const& path) {
 			std::ifstream in{path, std::ios::binary};
 			if (!in) throw std::runtime_error(std::format("cannot read {}", text_of(path)));
-			std::vector<char> chars{std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{}};
+			// not through std::istreambuf_iterator: inlined at -O2 and up, it
+			// trips GCC's -Wnull-dereference inside <streambuf>
+			std::ostringstream buffer{};
+			buffer << in.rdbuf();
 			if (in.bad()) throw std::runtime_error(std::format("cannot read {}", text_of(path)));
+			auto const chars = std::move(buffer).str();
 			std::vector<std::byte> result(chars.size());
 			std::ranges::transform(chars, result.begin(), [](char c) { return static_cast<std::byte>(c); });
 			return result;

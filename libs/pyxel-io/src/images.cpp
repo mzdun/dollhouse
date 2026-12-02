@@ -8,8 +8,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <fstream>
-#include <iterator>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -52,7 +52,12 @@ namespace pyxel::io::images {
 	std::optional<image> read(std::filesystem::path const& path, std::string name) {
 		std::ifstream file{path, std::ios::binary};
 		if (!file) return std::nullopt;
-		std::vector<unsigned char> const bytes{std::istreambuf_iterator<char>{file}, std::istreambuf_iterator<char>{}};
+		// not through std::istreambuf_iterator: inlined at -O2 and up, it
+		// trips GCC's -Wnull-dereference inside <streambuf>
+		std::ostringstream buffer{};
+		buffer << file.rdbuf();
+		auto const text = std::move(buffer).str();
+		std::vector<unsigned char> const bytes{text.begin(), text.end()};
 		return decode(bytes, std::move(name));
 	}
 

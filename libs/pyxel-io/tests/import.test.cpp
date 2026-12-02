@@ -22,9 +22,11 @@
 #include <pyxel/gfx/solid_object.hpp>
 #include <pyxel/io/export.hpp>
 #include <pyxel/io/import.hpp>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 // PNGs for the texture tests; static, so it cannot clash with any other copy
@@ -202,7 +204,11 @@ namespace pyxel::io::testing {
 		};
 		auto const text_of = [](std::filesystem::path const& path) {
 			std::ifstream file{path, std::ios::binary};
-			return std::string{std::istreambuf_iterator<char>{file}, std::istreambuf_iterator<char>{}};
+			// not through std::istreambuf_iterator: inlined at -O2 and up, it
+			// trips GCC's -Wnull-dereference inside <streambuf>
+			std::ostringstream buffer{};
+			buffer << file.rdbuf();
+			return std::move(buffer).str();
 		};
 		static constexpr std::string_view extension{"KHR_materials_emissive_strength"};
 
