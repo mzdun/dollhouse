@@ -60,9 +60,29 @@
           "description": "The groups whose emissive follows the light, in an object describing a light.",
           "items": { "type": "string", "minLength": 1 },
           "uniqueItems": true
+        },
+        "wires": {
+          "type": "object",
+          "description": "Wires within the model: an output slot or a variable of this object, or the empty key for all of them, to a reference or a list of references to input slots or variables of the model.",
+          "propertyNames": { "pattern": "^[^./]*$" },
+          "additionalProperties": {
+            "oneOf": [
+              { "$ref": "#/$defs/wireReference" },
+              {
+                "type": "array",
+                "items": { "$ref": "#/$defs/wireReference" },
+                "minItems": 1
+              }
+            ]
+          }
         }
       },
       "additionalProperties": false
+    },
+    "wireReference": {
+      "type": "string",
+      "pattern": "^[^./]+(\\.[^./]+)?$",
+      "description": "\"<object>.<slot>\", or \"<object>\" for the slot of the same name."
     },
     "slot": {
       "type": "object",

@@ -353,9 +353,9 @@ The differences from CSS:
 
 Every active object has a `name` and a `version` (see [Versions](#versions)).
 
-If the name is the name of a light in the same model, the active object describes that light. Apart from these two, its only properties are `transitions`, whose only target is `light`, and `glows` (see [Glowing groups](#glowing-groups)). An entry describing a light that also has `slots`, `states` or `actions` is an error: the exporter fails on it, and the importer drops the entry, telling the user (see [The reading side](#the-reading-side)). No two active objects may describe the same light (see [Names](#names)).
+If the name is the name of a light in the same model, the active object describes that light. Apart from these two, its only properties are `transitions`, whose only target is `light`, and `glows` (see [Glowing groups](#glowing-groups)). An entry describing a light that also has `slots`, `states`, `actions` or `wires` is an error: the exporter fails on it, and the importer drops the entry, telling the user (see [The reading side](#the-reading-side)). No two active objects may describe the same light (see [Names](#names)).
 
-Otherwise, the active object is geometry-based, and no two such objects should share a name (see [Names](#names)). It can have `slots`, `states`, `actions` and `transitions`. None of them is required, but in this version an object with no states and no actions offers nothing to interact with. Neither does an object whose actions move no group, such as one whose states set only slots: its states have no highlights, so the user has nothing to click or aim at.
+Otherwise, the active object is geometry-based, and no two such objects should share a name (see [Names](#names)). It can have `slots`, `states`, `actions`, `transitions` and `wires`. None of them is required, but in this version an object with no states and no actions offers nothing to interact with. Neither does an object whose actions move no group, such as one whose states set only slots: its states have no highlights, so the user has nothing to click or aim at.
 
 The shape of the whole active object is given by the [JSON Schema](#json-schema), and in C++ by the [C++ data structures](#c-data-structures).
 
@@ -409,13 +409,44 @@ The shape of a slot declaration is given by the [JSON Schema](#json-schema).
 
 An output slot can be wired to an input slot; a variable slot can stand on either side of a wire, as it is both. The two slots of a wire must have the same type. A future version may offer a way to connect slots of different types, for example by clamping a _float_ into a _factor_ on the way. Wires carry updates from output slots to input slots. Wires may form a cycle, by accident or by design, so the consequences a slot change has on other models cannot be calculated within a single frame. For Dollhouse, [Several outputs to one input](plans-schema.md#several-outputs-to-one-input) in the plans schema addresses this.
 
-A wire must state unambiguously which way the signal flows. This matters most for variable slots. In Dollhouse, for instance, the node that places a model with output slots is responsible for wiring them to input slots of other models.
+A wire must state unambiguously which way the signal flows. This matters most for variable slots. In Dollhouse, for instance, the node that places a model with output slots is responsible for wiring them to input slots of other models. Wires between the objects of one model are declared by the model itself (see [Wires within a model](#wires-within-a-model)).
 
 An application may offer automatic wiring, for example connecting a light switch to the lights it is placed next to. Authors are advised to name and type their slots so that such wiring can find them: `enabled` for an on/off signal of type `boolean`, `intensity` for a brightness of type `factor`, matching the input slots of a light source (see [Light sources](#light-sources)).
 
 As the wiring is many-to-many, several signals may arrive at one input slot in a single tick. The application must order such signals consistently, as only the last update of a slot in a tick has lasting consequences.
 
 An output slot sends a signal along its wires whenever its current value changes. The change is registered in the tick it happens in, and the wired input slots receive it in the next tick (see [Order within a tick](#order-within-a-tick)).
+
+### Wires within a model
+
+A model may wire its own active objects together. A bedside lamp with a switch on its stand wires the `enabled` output of the switch to the bulb inside it, so every copy of the lamp works with no wiring in the project placing it.
+
+A geometry-based object declares these wires in `wires`, a map in the shape of the `wires` of a [node in the plans schema](plans-schema.md#wiring-objects-together), without the node:
+
+- Each key names an output slot or a variable of this object, by its declared name, without the dollar sign of [Names](#names).
+- Each value is a reference to an input slot or a variable of an active object or a light of the same model, written as `"<object>.<slot>"`, or a list of such references. The object may be this one.
+
+Both sides can be shortened:
+
+- **Automatic wiring.** A reference without the slot, written as `"<object>"`, connects the slot of the key to the slot of the same name and type of that object.
+- **Every slot.** The empty key, `""`, wires every output slot and variable of this object. Its references must be automatic: each slot of this object is connected to the slot of the same name and type of each referenced object, if it has one. Such a key that connects no slot at all is broken.
+
+```yaml
+- name: switch
+  version: "1.0"
+  slots:
+    - name: enabled
+      type: boolean
+      direction: output
+  # states and actions turning the switch on and off,
+  # setting `enabled` as they go
+  wires:
+    enabled: bulb.enabled # the same as `enabled: bulb`
+```
+
+The wires of a model are wires like any other: they connect slots of the same type, a change crosses one wire per tick, and the [startup phase](#startup-phase) sends the value of every output slot along them. Every placement of the model has its own copy of the wires, connecting the slots of its own storage. An input slot may be wired both within the model and by the application placing it, for example when a project wires a wall switch to the same bulb, and the signals arriving at it are ordered as any other (see [Wiring](#wiring)). A reference to a name shared by several geometry-based objects reaches the object declared first (see [Names](#names)).
+
+An entry describing a light has no `wires`, as a light has no output slots, but a light can be on the receiving side of a wire through its `enabled` and `intensity` input slots, whether or not an active object describes it.
 
 ### Update expressions
 
@@ -512,7 +543,7 @@ When a scene is shown again, the storage of every placement is restored from the
 
 A light source restores its `enabled` and `intensity` input slots like any other slots. Its intensity factor is then calculated from them, and set at once, with no transition.
 
-Wiring is not kept: it is read again from the scene, which may have changed as well. So, once every placement is restored, the [startup phase](#startup-phase) sends the value of each output slot, variables included, along its wires. An input slot wired to an output then takes the value from the current wiring, and an input slot with no wire keeps its restored value. A lamp still wired to a switch left on is therefore on again, and a lamp now wired to another switch follows that one.
+Wiring is not kept: it is read again from the scene and its models, which may have changed as well. So, once every placement is restored, the [startup phase](#startup-phase) sends the value of each output slot, variables included, along its wires. An input slot wired to an output then takes the value from the current wiring, and an input slot with no wire keeps its restored value. A lamp still wired to a switch left on is therefore on again, and a lamp now wired to another switch follows that one.
 
 Some applications may let two runs show the same scene at the same time. Depending on how such an application keeps the storage of a scene, the runs may conflict over the stored data. This specification warns about such cases, but gives no advice on how to resolve them.
 
@@ -630,7 +661,7 @@ As the exporter writes the document itself, the interactions could also go into 
 
 #### Rules
 
-The exporter fails on a violation of any of these rules. The importer checks those marked for import, and drops the faulty active object: the one breaking the rule, or, for a light described more than once, all the active objects describing it. Those marked "fails" fail the whole import instead.
+The exporter fails on a violation of any of these rules. The importer checks those marked for import, and drops the faulty active object: the one breaking the rule, or, for a light described more than once, all the active objects describing it. Those marked "fails" fail the whole import instead, and those marked "the wire" drop only the broken wire, keeping the object. A wire to or from a dropped object is left out with it. The importer tells the user about every dropped wire.
 
 | Rule | Import | See |
 | ---- | ------ | --- |
@@ -639,7 +670,7 @@ The exporter fails on a violation of any of these rules. The importer checks tho
 | No two lights of the model share a name, other than the empty one. | fails | [Names](#names), [Keeping the named nodes](#keeping-the-named-nodes) |
 | No two active objects describe the same light. | yes | [Names](#names) |
 | No group named in a declaration shares its name with a light. | yes | [Names](#names) |
-| An entry describing a light has no `slots`, `states` or `actions`. | yes | [Putting it together](#putting-it-together) |
+| An entry describing a light has no `slots`, `states`, `actions` or `wires`. | yes | [Putting it together](#putting-it-together) |
 | Slot names are unique within their object, and no slot is named `visible`. | yes | [Slots](#slots), [Geometry-based objects](#geometry-based-objects) |
 | Every slot has one of the types defined here; `int` and `color` are reserved. | yes | [Slots](#slots) |
 | A declared default value is one the slot's type accepts. | yes | [Slots](#slots) |
@@ -650,6 +681,8 @@ The exporter fails on a violation of any of these rules. The importer checks tho
 | The channels of a group keep one order across all states of the object. | yes | [States](#states) |
 | Every state named in `when` or `then` is declared, and every action has a non-empty `label`. | yes | [Actions](#actions) |
 | Every target in `transitions` is one the object can change, and every transition value parses. | yes | [Transitions](#transitions) |
+| Every key of `wires` is a declared output slot or variable of its object, or the empty key, which takes automatic references only and connects at least one slot. | the wire | [Wires within a model](#wires-within-a-model) |
+| Every reference in `wires` names an active object or a named light of the model, and an input slot or variable of it of the same type as the slot of the key. | the wire | [Wires within a model](#wires-within-a-model) |
 | A model with active objects is exported to `gltf2` or `glb2` only. | not applicable | [File persistence](#file-persistence) |
 
 ### Keeping the named nodes
@@ -774,6 +807,21 @@ namespace pyxel::gfx::interactions {
         slot_value set;
     };
 
+    // ---- wires ---------------------------------------------------------
+
+    // One reference of a wire: "<object>.<slot>", or "<object>" with an
+    // empty slot, for the slot of the same name.
+    struct wire_target {
+        std::string object;  // an active object or a named light of the model
+        slot_name slot{};
+    };
+
+    // One key of the JSON mapping, in the order of the keys.
+    struct wire {
+        slot_name slot{};  // empty: every output slot and variable ("")
+        std::vector<wire_target> to;  // a single reference is read as a list of one
+    };
+
     // ---- states --------------------------------------------------------
 
     // One entry of the JSON mapping: the name, and the value split by the
@@ -829,6 +877,7 @@ namespace pyxel::gfx::interactions {
         interactions::states states{};
         std::vector<action> actions{};
         interactions::transitions transitions{};
+        std::vector<wire> wires{};
     };
 
     using active_object = std::variant<geo_active_object, light_active_object>;
@@ -1084,13 +1133,15 @@ namespace pyxel::gfx {
                                  std::vector<interactions::slot> slots = {},
                                  interactions::states states = {},
                                  std::vector<interactions::action> actions = {},
-                                 interactions::transitions transitions = {}) {
+                                 interactions::transitions transitions = {},
+                                 std::vector<interactions::wire> wires = {}) {
             return add_active_object(interactions::geo_active_object{
                 .name = std::move(name),
                 .slots = std::move(slots),
                 .states = std::move(states),
                 .actions = std::move(actions),
                 .transitions = std::move(transitions),
+                .wires = std::move(wires),
             });
         }
 
@@ -1241,7 +1292,7 @@ The libraries:
 - take the values arriving at input slots, variables included;
 - evaluate the update expression of each light source once per tick, after its input slots have received their signals (see [Light sources](#light-sources)).
 
-The wiring belongs to the viewer: in Dollhouse, it comes from the project (see [Wiring objects together](plans-schema.md#wiring-objects-together)). The viewer delivers each reported change along the wires in the next tick, and orders the signals arriving at one input slot in a single tick consistently, as only the last one has lasting consequences (see [Wiring](#wiring)). It may also offer automatic wiring.
+The wiring between models belongs to the viewer: in Dollhouse, it comes from the project (see [Wiring objects together](plans-schema.md#wiring-objects-together)). The wires within a model come from the model (see [Wires within a model](#wires-within-a-model)), and the viewer runs them as its own. The viewer delivers each reported change along the wires in the next tick, and orders the signals arriving at one input slot in a single tick consistently, as only the last one has lasting consequences (see [Wiring](#wiring)). It may also offer automatic wiring.
 
 The viewer runs the [startup phase](#startup-phase) after placing the models and after restoring a kept storage: it chooses the length of the burst, and calls the libraries for each of its ticks in a mode that makes every transition immediate.
 

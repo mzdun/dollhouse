@@ -50,6 +50,9 @@
     rocker: rotate.x 50ms ease-in
     # duration, timing function, delay: the value flips after the delay
     $enabled: 0ms linear 45ms
+  # the switch drives the bulb of the same model; automatic wiring,
+  # the same as `enabled: light-bulb.enabled`
+  wires: { enabled: light-bulb }
 
 # every named light gets the input slots enabled and intensity, and its
 # update expression; an object describing it declares only the transition
