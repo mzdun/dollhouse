@@ -132,7 +132,7 @@ Lengths, widths, heights and sizes are larger than 0. Offsets and translations m
 
 The plan is converted to model space when the walls, floors and ceilings are built into the 3D model, and external models are placed on the plan the same way. The plan's X stays X, `vert` becomes Y and the plan's Y becomes Z, so the floor lies in the XZ plane, and seen from above, +Z points down on the screen. Because the plan's Y grows downwards, a positive `rotate.vert` on the plan, which turns clockwise on the screen, is a negative rotation around the Y axis of model space. The same holds for the other axes: every [rotation on the plan](#rotate) turns clockwise, so a positive rotation on the plan is a negative rotation around the matching axis of model space.
 
-Matching the scale of the plan, given in centimeters, with the scale of the [external models](#external-models) is the viewer's responsibility. This specification recommends that every model, both the one built from the plan and the imported ones, is expressed in meters.
+Matching the scale of the plan, given in centimeters, with the scale of the [external models](#external-models) is the viewer's responsibility. This specification recommends that every model, both the one built from the plan and the imported ones, is expressed in meters. A model written in other units can be scaled once, in its [setup](#model-setup).
 
 ## Nodes
 
@@ -141,7 +141,7 @@ A node can have a list of children. It may also refer to a room, apply a list of
 - **Names.** A node may have a `name`, unique in the project. Other nodes refer to it by this name, for example in [wiring](#wiring-objects-together). The name is optional, but a node without one cannot be wired to, and its model cannot keep its state between runs once the node is moved (see [External models](#external-models)). The names of [openings](#openings-doors-and-windows) share this namespace, as every opening with a model is filled by a node of its own. Names of nodes and openings must not contain a slash (`/`), which separates the node from the object in a wiring.
 - **Top-level nodes.** A top-level node names the `room` it places its children in. For convenience, the origin of a room is the top-left corner of the bounding rectangle of the room's floor. The walls around the floor do not count, so a wall's width does not change where the origin lies. The only rotation allowed at this level is `rotate.vert` by a multiple of 90°. A `rotate` with an `x` or a `y` component, or with a `vert` component that is not a multiple of 90°, is an error. Such a rotation moves the origin to another corner of that rectangle, with no translation needed: 90° moves it to the top-right corner, 180° to the bottom-right and 270° to the bottom-left. Negative scaling, used to place child nodes from right to left, does need an explicit translation. Without it, the models appear past the left end of the locally top wall, not along it.
 - **Choosing a wall.** More than one top-level node may refer to the same room, which makes it easy to pick a wall: each rotation makes a different wall the locally top one, closest to (0, 0) and running along the new X axis.
-- **Lower-level nodes.** Nodes below the top level cannot refer to rooms, but their rotations are not limited to multiples of 90°. A node's transforms are applied on top of its parent's matrix, and the resulting matrix places the node's `model`.
+- **Lower-level nodes.** Nodes below the top level cannot refer to rooms, but their rotations are not limited to multiples of 90°. A node's transforms are applied on top of its parent's matrix, and the resulting matrix places the node's `model`, through the [setup](#model-setup) of the model, if it has one.
 
 ```yaml
 nodes:
@@ -173,7 +173,7 @@ nodes:
 
 ## Transforms
 
-For more advanced placement, a node can have a list of transform operations. The list is a sequence: each operation takes the matrix from the step before it, applies its own transformation and hands the result to the next one. The first operation starts from the parent's matrix. The arguments use these units:
+For more advanced placement, a node can have a list of transform operations. An [external model](#model-setup) can have one, too. The list is a sequence: each operation takes the matrix from the step before it, applies its own transformation and hands the result to the next one. The first operation starts from the parent's matrix. The arguments use these units:
 
 | Operation | Unit |
 | --------- | ---- |
@@ -328,7 +328,7 @@ The position of a synthesized node follows these rules:
 - Every model is also assumed to be designed for the right side of the wall, which is the default `side` of an opening, and to open to the left. If an opening says otherwise, the node's transform is first rotated 180° around the vertical axis (for `side: left` of the wall) and then mirrored with `scale.x: -1` (for `opens: to-right`).
 
 > [!NOTE]
-> Door and window models bridge the plan and the [model space](#model-space). They are written in model space, but laid out for the plan: the opening lies in the XY plane, centered on the Y axis and standing on Y = 0, while Z runs through the thickness of the wall. A door frame, for example, has its posts at -X and +X and its head at +Y. The front of the model, +Z, faces the right side of the wall. Seen from that side, +X lies to the right of the opening's axis, so the model's X runs along the direction of the wall. Once the plan is converted to model space, the model fits its opening as it is, only raised by the opening's `elevation`.
+> Door and window models bridge the plan and the [model space](#model-space). They are written in model space, but laid out for the plan: the opening lies in the XY plane, centered on the Y axis and standing on Y = 0, while Z runs through the thickness of the wall. A door frame, for example, has its posts at -X and +X and its head at +Y. The front of the model, +Z, faces the right side of the wall. Seen from that side, +X lies to the right of the opening's axis, so the model's X runs along the direction of the wall. Once the plan is converted to model space, the model fits its opening as it is, only raised by the opening's `elevation`. A model laid out differently can be corrected in its [setup](#model-setup).
 
 As the model is placed by a node, it starts in the state chosen as described in [External models](#external-models), and the state can later be changed through [interactions](#interactions).
 
@@ -721,7 +721,45 @@ nodes:
 
 ## External models
 
-The `models` section maps names to 3D model files. Each key is the name by which the project refers to the model: nodes and openings name it in `model`. Each value is the path to the model file, resolved relative to the directory of the file that declares it, like the paths in `include`.
+The `models` section maps names to 3D model files. Each key is the name by which the project refers to the model: nodes and openings name it in `model`. Each value takes one of two forms:
+
+- A string, the path to the model file, resolved relative to the directory of the file that declares it, like the paths in `include`. The model is used as it is.
+- An object with the path in `file` and a `transform`, a list of [transforms](#transforms) setting the model up. Both are required: a model with no setup is written as a string.
+
+### Model setup
+
+A model is not always written the way the nodes expect it: it may be expressed in centimeters or inches instead of meters, lie on its back, face the wall, or stand with its origin away from its base. Its `transform` corrects this once, for every node and opening placing the model, instead of in each of them.
+
+A node or an opening placing a model with a setup places it through a synthesized node: a child of its own, with a copy of the setup as its `transform`, which takes over the `model`. The setup therefore acts on the model first, before the transforms of the placing node, and the transforms of the node stay in centimeters of the plan, unchanged by any scale of the setup. The setup takes the same operations and units as the transforms of a node.
+
+The synthesized node holds the model alone. The children of the placing node are not its children, so they do not inherit the setup.
+
+When locating an active object, the synthesized node is treated as if it were not there. The `name`, `state` and `wires` stay with the node or the opening placing the model. Wires to its objects name that node, and its storage is kept under that node's name or place.
+
+The synthesized node describes the result, not the implementation. This specification suggests that, instead of synthesizing a node, an implementation builds a setup matrix from the `transform` once per model. Every placed copy of the model keeps that matrix, and a copy is drawn with the matrix of its placing node multiplied by the setup matrix.
+
+```yaml
+models:
+  # written in meters, standing on its base, facing +Z: used as it is
+  chair: models/chair.glb
+
+  # written in centimeters, lying on its back
+  wardrobe:
+    file: models/wardrobe.obj
+    transform:
+      - scale: 0.01 # centimeters to meters
+      - rotate.x: -90 # stand it up, its front toward +Z
+
+  # facing -X, with its origin in the middle of its base;
+  # the nodes expect it to face the room, with its back at the origin
+  sideboard:
+    file: models/sideboard.glb
+    transform:
+      - translate.y: 25 # half its depth
+      - rotate.vert: -90
+```
+
+### Placing a model
 
 A node or an opening that names a model missing from `models` is an error. The accepted file formats depend on the viewer. A model file that is missing, or in a format the viewer cannot read, is left out, together with every wire to or from it. Nothing is provided in its place, not even a box of the model's size, because the size is not known without reading the file. This is a [hard warning](#hard-warnings): the viewer shows the project, but must tell the user which models are missing. To do so, it may mark the place of the model in its own way, for example with an icon or a small stand-in model.
 
@@ -990,7 +1028,7 @@ A viewer may warn about these, but shows the project anyway.
 
 ### Decisions left to the viewer
 
-- Matching the scale of the plan, in centimeters, with the scale of the external models; meters are recommended.
+- Matching the scale of the plan, in centimeters, with the scale of the external models; meters are recommended, and a model in other units can be scaled in its [setup](#model-setup).
 - The file formats of external models.
 - The look of the deliberately distinct material; a magenta texture is suggested.
 - What the title bar shows without a `title`.

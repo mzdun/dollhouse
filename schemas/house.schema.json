@@ -44,8 +44,8 @@
     "models": {
       "type": "object",
       "propertyNames": { "$ref": "#/$defs/name" },
-      "additionalProperties": { "$ref": "#/$defs/path" },
-      "description": "Map from model names to model files, relative to the directory of this file."
+      "additionalProperties": { "$ref": "#/$defs/model" },
+      "description": "Map from model names to model files, relative to the directory of this file, each with an optional setup."
     },
     "nodes": {
       "type": "array",
@@ -515,6 +515,25 @@
       "type": "string",
       "pattern": "^[^/]+(/([^./]+(\\.[^./]+)?|\\.[^./]+))?$",
       "description": "\"<node>/<object>.<slot>\", \"<node>/<object>\", \"<node>/.<slot>\" or \"<node>\"."
+    },
+
+    "model": {
+      "oneOf": [
+        { "$ref": "#/$defs/path" },
+        {
+          "type": "object",
+          "properties": {
+            "file": { "$ref": "#/$defs/path" },
+            "transform": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/transformOperation" },
+              "description": "Setup of the model, acting on it before the transforms of the node placing it, and not inherited by the children of that node."
+            }
+          },
+          "required": ["file", "transform"],
+          "additionalProperties": false
+        }
+      ]
     },
 
     "nodeBase": {
