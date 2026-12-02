@@ -37,8 +37,10 @@ if(GIT)
   )
   if(result EQUAL 0)
     set(commit "\"${hash}\"")
+    # the untracked files, such as the scratch files of a developer, are
+    # not part of the build
     execute_process(
-      COMMAND ${GIT} status --porcelain
+      COMMAND ${GIT} status --porcelain --untracked-files=no
       WORKING_DIRECTORY ${SOURCE_DIR}
       RESULT_VARIABLE result
       OUTPUT_VARIABLE changes
