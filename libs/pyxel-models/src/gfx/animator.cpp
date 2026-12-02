@@ -257,9 +257,19 @@ namespace pyxel::gfx::interactions {
 			if (object >= model.objects.size()) continue;
 			for (auto const& wire : model.objects[object].object.wires) {
 				if (wire.from != slot || wire.object >= storage_.size()) continue;
-				auto& target = storage_[wire.object].slots;
+				auto const& receiver = model.objects[wire.object].object;
+				auto& storage = storage_[wire.object];
+				auto& target = storage.slots;
 				if (wire.slot >= target.size() || target[wire.slot].index() != value.index()) continue;
-				target[wire.slot] = value;
+
+				// an input slot takes the value at once, a variable moves to
+				// it with the transition of its channel
+				if (wire.slot >= receiver.slots.size() || receiver.slots[wire.slot].direction != direction::variable) {
+					target[wire.slot] = value;
+					continue;
+				}
+				animations_[wire.object].to_wired(receiver, storage, wire.slot, value);
+				settle(wire.object);
 			}
 		}
 	}
@@ -330,8 +340,7 @@ namespace pyxel::gfx::interactions {
 	}
 
 	void animator::settle(size_t object) {
-		auto& animation = animations_[object];
-		if (immediate_ && animation.running()) animation.advance(storage_[object], animation.duration());
+		if (immediate_) animations_[object].complete(storage_[object]);
 	}
 
 	void animator::remember_slots() {

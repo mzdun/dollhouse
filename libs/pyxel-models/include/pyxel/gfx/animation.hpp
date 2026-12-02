@@ -57,17 +57,33 @@ namespace pyxel::gfx::interactions {
 		// the one this animation runs.
 		void to_light(loaded_object const& object, storage& storage, double factor);
 
-		// Advances the transition by `seconds`, writing the current values
-		// of its channels and its progress into `storage`. At the end of the
-		// change, every channel takes its future value exactly and the
-		// animation stops. Returns true, if any channel was written.
+		// Starts the transition of a variable to `value`, arriving along a
+		// wire, with the transition of the variable's channel (see Channels).
+		// It runs on its own: the change of state goes on, without the slot,
+		// if it moved it, and a later change of state setting the slot takes
+		// it over again. Another value for the slot interrupts the one on
+		// its way; with a transition of zero, the slot takes the value at
+		// once. A slot out of range or a value of another type changes
+		// nothing.
+		void to_wired(loaded_object const& object, storage& storage, size_t slot, slot_value const& value);
+
+		// Advances the transition and the wired values by `seconds`,
+		// writing the current values of their channels, and the progress of
+		// the change of state, into `storage`. At the end of each, its
+		// channels take their future values exactly and it stops. Returns
+		// true, if any channel was written.
 		bool advance(storage& storage, double seconds);
 
-		// Stops the transition where it is, leaving the storage alone.
+		// Every running channel takes its future value at once, as at the
+		// end of its transition.
+		void complete(storage& storage);
+
+		// Stops the transition and the wired values where they are, leaving
+		// the storage alone.
 		void reset() noexcept;
 
-		bool running() const noexcept { return duration_ > 0; }
-		// in seconds; zero, while not running
+		bool running() const noexcept { return duration_ > 0 || !wired_.empty(); }
+		// of the change of state, in seconds; zero, while it is not running
 		double duration() const noexcept { return duration_; }
 
 	private:
@@ -94,6 +110,12 @@ namespace pyxel::gfx::interactions {
 			timing transition{};
 		};
 
+		// a variable moving to a value from a wire, with a clock of its own
+		struct wired_track {
+			slot_track track{};
+			double elapsed{};
+		};
+
 		// the change duration from the tracks, then progress 0, or the
 		// end of the change at once, if it is zero
 		void start(storage& storage);
@@ -101,10 +123,15 @@ namespace pyxel::gfx::interactions {
 		void write(storage& storage) const;
 		// every track at its future value, the tracks gone
 		void finish(storage& storage);
+		// the change of state alone, the wired values going on
+		void reset_change() noexcept;
+		// the wired value of the slot, if any, stops where it is
+		void drop_wired(size_t slot);
 
 		std::vector<group_track> groups_{};
 		std::vector<slot_track> slots_{};
 		std::optional<light_track> light_{};
+		std::vector<wired_track> wired_{};
 		double duration_{};
 		double elapsed_{};
 	};

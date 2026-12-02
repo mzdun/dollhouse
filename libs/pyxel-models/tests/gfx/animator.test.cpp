@@ -213,6 +213,69 @@ namespace pyxel::gfx::interactions::testing {
 		EXPECT_FALSE(runtime.set_slot(model, 7, 0, false));
 	}
 
+	TEST(gfx_animator, a_wired_variable_moves_with_its_transition) {
+		// the relay passes the signal on a second after it gets it
+		auto model = chain();
+		model.objects[relay_index].object = load(geo_active_object{
+		    .name = "relay",
+		    .slots = {slot{"enabled", slot_type::boolean, direction::variable}},
+		    .transitions = transitions{}.for_slot("enabled", "0s 1s"),
+		});
+		model.objects[relay_index].object.wires = {{.from = 0, .object = bulb_index, .slot = 0}};
+
+		animator runtime{};
+		runtime.reset(model);
+		runtime.start(model);
+		// the startup takes no time
+		EXPECT_FALSE(enabled(runtime, relay_index));
+		EXPECT_FALSE(enabled(runtime, bulb_index));
+
+		runtime.act(switch_index, default_interaction);
+		tick(runtime, model);
+		tick(runtime, model);
+		EXPECT_TRUE(enabled(runtime, switch_index));
+		EXPECT_FALSE(enabled(runtime, relay_index));
+
+		runtime.update(model, 0.9);
+		EXPECT_FALSE(enabled(runtime, relay_index));
+		EXPECT_FALSE(enabled(runtime, bulb_index));
+
+		// the slot changes on the clock, and the change goes on with the
+		// ticks after it
+		runtime.update(model, 0.2);
+		EXPECT_TRUE(enabled(runtime, relay_index));
+		tick(runtime, model);
+		tick(runtime, model);
+		EXPECT_TRUE(enabled(runtime, bulb_index));
+	}
+
+	TEST(gfx_animator, a_state_takes_a_variable_over_from_a_wire) {
+		auto model = chain();
+		model.objects[relay_index].object = load(geo_active_object{
+		    .name = "relay",
+		    .slots = {slot{"enabled", slot_type::boolean, direction::variable}},
+		    .states = {interactions::state("high").set("enabled", true), interactions::state("low")},
+		    .transitions = transitions{}.for_slot("enabled", "0s 1s"),
+		});
+
+		animator runtime{};
+		runtime.reset(model);
+		EXPECT_TRUE(enabled(runtime, relay_index));
+		// the switch, off, wins over the starting state at once
+		runtime.start(model);
+		EXPECT_FALSE(enabled(runtime, relay_index));
+
+		runtime.act(switch_index, default_interaction);
+		tick(runtime, model);
+		tick(runtime, model);
+
+		// the wire would set it in a second, the state leaves it as it is
+		runtime.go_to(relay_index, 1);
+		tick(runtime, model);
+		runtime.update(model, 2.0);
+		EXPECT_FALSE(enabled(runtime, relay_index));
+	}
+
 	// ---- plan_burst ------------------------------------------------------
 
 	TEST(gfx_animator, plan_follows_the_longest_line) {

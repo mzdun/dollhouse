@@ -152,6 +152,10 @@ namespace pyxel::gfx::interactions {
 		std::vector<loaded_state> states{};
 		std::vector<group_channels> groups{};
 		std::vector<slot_channel> slot_channels{};
+		// the transition of the `set` channel of every slot, one per slot,
+		// with no transition for an input slot: a state setting a slot and
+		// a wire arriving at a variable both take it
+		std::vector<timing> slot_transitions{};
 		// the transition of the intensity factor of a light source
 		timing light{};
 		// the groups glowing with a light source (see Glowing groups)

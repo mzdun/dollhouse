@@ -376,6 +376,20 @@ namespace pyxel::gfx::interactions::testing {
 		EXPECT_EQ(object.slot_channels, (std::vector<slot_channel>{{.slot = 0, .transition = {.duration = 3}}}));
 	}
 
+	TEST(gfx_loaded_object, slot_transitions) {
+		// a variable no state sets still has a channel, for the wires
+		auto const object = load(geo_active_object{
+		    .name = "relay",
+		    .slots = {slot{"enabled", slot_type::boolean, direction::variable},
+		              slot{"intensity", slot_type::factor, direction::input},
+		              slot{"level", slot_type::factor, direction::variable}},
+		    .transitions = transitions{}.for_all("set 1s").for_slot("enabled", "0s 2s"),
+		});
+
+		EXPECT_TRUE(object.slot_channels.empty());
+		EXPECT_EQ(object.slot_transitions, (std::vector<timing>{{.duration = 0, .delay = 2}, {}, {.duration = 1}}));
+	}
+
 	TEST(gfx_loaded_object, broken_declarations) {
 		auto const object = load(geo_active_object{
 		    .name = "broken",

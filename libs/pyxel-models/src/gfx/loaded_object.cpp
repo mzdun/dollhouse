@@ -165,10 +165,16 @@ namespace pyxel::gfx::interactions {
 					}
 				}
 
-				for (auto& channel : result_.slot_channels) {
-					apply(channel.transition, defaults, set_channel);
-					apply(channel.transition, items_for(rules.slots, result_.slots[channel.slot].name), set_channel);
+				result_.slot_transitions.resize(result_.slots.size());
+				for (size_t index = 0; index < result_.slots.size(); ++index) {
+					auto const& slot = result_.slots[index];
+					if (slot.direction == direction::input) continue;
+					auto& result = result_.slot_transitions[index];
+					apply(result, defaults, set_channel);
+					apply(result, items_for(rules.slots, slot.name), set_channel);
 				}
+				for (auto& channel : result_.slot_channels)
+					channel.transition = result_.slot_transitions[channel.slot];
 			}
 
 			// the first action available in a state is its default
