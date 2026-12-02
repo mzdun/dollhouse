@@ -8,6 +8,7 @@
 #include <format>
 #include <fstream>
 #include <map>
+#include <pyxel/base/nofmt.hpp>
 #include <pyxel/io/import.hpp>
 #include <pyxel/io/interactions.hpp>
 #include <set>
@@ -16,7 +17,6 @@
 #include <string_view>
 #include <utility>
 #include <vector>
-#include "nofmt.hpp"
 
 // examples/models/rule_breakers.gltf: active objects breaking the rules of
 // docs/model-interactions.md, each with a cube of its own, whose `object`

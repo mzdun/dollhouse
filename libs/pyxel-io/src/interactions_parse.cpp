@@ -7,6 +7,7 @@
 #include <format>
 #include <functional>
 #include <optional>
+#include <pyxel/base/nofmt.hpp>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -486,15 +487,6 @@ namespace pyxel::io::interactions {
 			std::set<std::string, std::less<>> removed_{};
 		};
 
-		std::string join(std::vector<std::string> const& items) {
-			std::string result{};
-			for (auto const& item : items) {
-				if (!result.empty()) result.append(", "sv);
-				result.append(item);
-			}
-			return result;
-		}
-
 		void read_object(json const& item, std::span<std::string const> light_names, parsed& out) {
 			if (!item.IsObject()) {
 				out.notes.push_back({.what = note::dropped, .reason = "the entry is not a mapping"s});
@@ -534,10 +526,10 @@ namespace pyxel::io::interactions {
 			}
 
 			if (!reader.ignored().empty()) {
-				out.notes.push_back(
-				    {.object = name,
-				     .what = note::ignored,
-				     .reason = std::format("version {} is newer; left out: {}", version_text, join(reader.ignored()))});
+				out.notes.push_back({.object = name,
+				                     .what = note::ignored,
+				                     .reason = std::format("version {} is newer; left out: {}", version_text,
+				                                           nofmt::join(reader.ignored(), ", "sv))});
 			}
 		}
 	}  // namespace
