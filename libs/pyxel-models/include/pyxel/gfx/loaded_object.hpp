@@ -29,7 +29,7 @@ namespace pyxel::gfx::interactions {
 	// ---- channels --------------------------------------------------------
 
 	// The channels of a group (see Channels in the specification).
-	enum class group_channel {
+	enum class group_channel : unsigned {
 		translate_x,
 		translate_y,
 		translate_z,

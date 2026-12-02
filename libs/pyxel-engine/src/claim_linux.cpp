@@ -135,7 +135,7 @@ namespace pyxel::detail {
 
 			~socket_listener() override {
 				std::uint64_t const one = 1;
-				static_cast<void>(::write(stop_.get(), &one, sizeof(one)));
+				[[maybe_unused]] auto const written = ::write(stop_.get(), &one, sizeof(one));
 				thread_.join();
 			}
 
@@ -199,10 +199,11 @@ namespace pyxel::detail {
 
 		// a holder, which does not accept, blocks the connect() once its
 		// backlog is full; the timeout ends it
-		auto const seconds = std::chrono::duration_cast<std::chrono::seconds>(timeout);
-		auto const micro = std::chrono::duration_cast<std::chrono::microseconds>(timeout - seconds);
-		timeval const limit{.tv_sec = static_cast<time_t>(seconds.count()),
-		                    .tv_usec = static_cast<suseconds_t>(micro.count())};
+		// in the types of timeval, which differ between systems
+		auto const seconds = std::chrono::duration_cast<std::chrono::duration<time_t>>(timeout);
+		auto const micro =
+		    std::chrono::duration_cast<std::chrono::duration<suseconds_t, std::micro>>(timeout - seconds);
+		timeval const limit{.tv_sec = seconds.count(), .tv_usec = micro.count()};
 		::setsockopt(socket.get(), SOL_SOCKET, SO_SNDTIMEO, &limit, sizeof(limit));
 
 		socket_address const address{name};
