@@ -1,0 +1,137 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "verify tests"
+  },
+  "scene": 0,
+  "scenes": [
+    {
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "room",
+      "children": [
+        1,
+        2,
+        3
+      ],
+      "extras": {
+        "PYXEL_interactions": [
+          {
+            "name": "switch",
+            "version": "1.0",
+            "slots": [
+              {
+                "name": "on",
+                "type": "boolean",
+                "direction": "output"
+              },
+              {
+                "name": "level",
+                "type": "factor",
+                "direction": "variable"
+              },
+              {
+                "name": "reset",
+                "type": "boolean",
+                "direction": "input"
+              }
+            ],
+            "wires": {
+              "on": [
+                "indicator",
+                "nowhere.on",
+                "bulb.intensity",
+                "bulb"
+              ],
+              "level": [
+                "indicator.level",
+                "bulb.intensity"
+              ],
+              "reset": "indicator",
+              "missing": "indicator",
+              "": "bulb.enabled"
+            }
+          },
+          {
+            "name": "indicator",
+            "version": "1.0",
+            "slots": [
+              {
+                "name": "on",
+                "type": "boolean",
+                "direction": "input"
+              },
+              {
+                "name": "lit",
+                "type": "boolean",
+                "direction": "output"
+              }
+            ],
+            "wires": {
+              "lit": [
+                "switch.on",
+                "switch.on.too"
+              ],
+              "": [
+                "indicator",
+                "ghost"
+              ]
+            }
+          },
+          {
+            "name": "ghost",
+            "version": "1.0",
+            "slots": [
+              {
+                "name": "lit",
+                "type": "boolean",
+                "direction": "input"
+              }
+            ],
+            "states": {
+              "off": {},
+              "on": {
+                "ghost-hinge": [
+                  {
+                    "rotate.y": 1
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "switch"
+    },
+    {
+      "name": "indicator"
+    },
+    {
+      "name": "bulb",
+      "extensions": {
+        "KHR_lights_punctual": {
+          "light": 0
+        }
+      }
+    }
+  ],
+  "extensionsUsed": [
+    "KHR_lights_punctual"
+  ],
+  "extensions": {
+    "KHR_lights_punctual": {
+      "lights": [
+        {
+          "type": "point"
+        }
+      ]
+    }
+  }
+}
