@@ -44,7 +44,7 @@ Independent of stages 1 and 2; a library, tested without UI.
 - [ ] Reuse the Inspector framework (app and UI), with a minimal set of floating windows and widgets over the house instead of docked panels
 - [ ] (Re)load project
 - [ ] Project observer, reusing the Inspector file watcher (reload when any file of the project changes), watching:
-  - the main project file
+  - the root file
   - includes
   - textures and bump maps
   - sky box pictures
@@ -150,7 +150,7 @@ See also [Done so far](./previously-on.md#done-so-far) in _Previously on..._
   - [ ] Read and write `wires` in `pyxel-models`, `pyxel-io` and `shapes`; until then, the importer drops an object with `wires` as one with an unknown key
   - [ ] Wires and the startup burst move from Stage 4 to the Inspector, which needs them to run a single model
 - [ ] Several switches for one light, still in version 1.0 of the interactions: find a way to model two-way (staircase) and intermediate (cross) switches, where flipping any of them toggles the light
-- [ ] Hand files over to an already opened viewer: on start, the Inspector and Dollhouse look for a running instance with the same file loaded; if one is found, they bring it to the front and exit. Files are compared by their canonical paths; for Dollhouse, that is the path of the main project file, not of its directory
+- [ ] Bring an already opened model or project to the front: on start, the Inspector and Dollhouse look for a running instance showing the same file, bring its window to the front and exit, so that two runs do not conflict over the [storage kept between runs](./model-interactions.md#keeping-the-storage-between-runs). Files are compared by their canonical paths; a Dollhouse project opened from a directory is compared by its [root file](./plans-schema.md#general-notes)
 - [ ] MacOS implementation
   - [ ] Shader pipeline: MSL for Metal, once macOS is built (SDL_shadercross from the SPIR-V)
   - [ ] Native file watcher backends base on FSEvents
