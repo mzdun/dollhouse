@@ -110,7 +110,7 @@ namespace pyxel::gfx::interactions {
 		if (state >= object.states.size()) return;
 		auto const& values = object.states[state].values;
 
-		reset();
+		reset_change();
 		storage.state = state;
 
 		auto& current = storage.channels.groups;
@@ -140,6 +140,8 @@ namespace pyxel::gfx::interactions {
 		for (size_t index = 0; index < object.slot_channels.size() && index < values.slots.size(); ++index) {
 			auto const& channel = object.slot_channels[index];
 			if (channel.slot >= storage.slots.size()) continue;
+			// the state comes last, and takes the slot over from a wire
+			drop_wired(channel.slot);
 			auto const& now = storage.slots[channel.slot];
 			if (now == values.slots[index]) continue;
 			slots_.push_back(
@@ -150,16 +152,44 @@ namespace pyxel::gfx::interactions {
 	}
 
 	void animation::to_light(loaded_object const& object, storage& storage, double factor) {
-		reset();
+		reset_change();
 		auto const now = storage.light.value_or(1.0);
 		if (now != factor) light_ = light_track{.from = now, .to = factor, .transition = object.light};
 		start(storage);
 	}
 
+	void animation::to_wired(loaded_object const& object, storage& storage, size_t slot, slot_value const& value) {
+		if (slot >= storage.slots.size() || storage.slots[slot].index() != value.index()) return;
+
+		// the wire comes last, and takes the slot over from the state
+		drop_wired(slot);
+		std::erase_if(slots_, [slot](slot_track const& track) { return track.slot == slot; });
+
+		auto& now = storage.slots[slot];
+		if (now == value) return;
+		auto const transition = slot < object.slot_transitions.size() ? object.slot_transitions[slot] : timing{};
+		if (end_of(transition) < zero_duration) {
+			now = value;
+			return;
+		}
+		wired_.push_back({.track = {.slot = slot, .from = now, .to = value, .transition = transition}});
+	}
+
 	bool animation::advance(storage& storage, double seconds) {
 		if (!running()) return false;
+		auto const step = std::max(seconds, 0.0);
 
-		elapsed_ += std::max(seconds, 0.0);
+		for (auto& [track, elapsed] : wired_) {
+			elapsed += step;
+			auto const t = eased(track.transition.easing, timing_input(track.transition, elapsed));
+			storage.slots[track.slot] =
+			    elapsed >= end_of(track.transition) ? track.to : interpolate(track.from, track.to, t);
+		}
+		std::erase_if(wired_, [](wired_track const& wired) { return wired.elapsed >= end_of(wired.track.transition); });
+
+		if (duration_ <= 0) return true;
+
+		elapsed_ += step;
 		if (elapsed_ >= duration_) {
 			finish(storage);
 			return true;
@@ -170,12 +200,28 @@ namespace pyxel::gfx::interactions {
 		return true;
 	}
 
+	void animation::complete(storage& storage) {
+		for (auto const& wired : wired_)
+			storage.slots[wired.track.slot] = wired.track.to;
+		wired_.clear();
+		if (duration_ > 0) finish(storage);
+	}
+
 	void animation::reset() noexcept {
+		reset_change();
+		wired_.clear();
+	}
+
+	void animation::reset_change() noexcept {
 		groups_.clear();
 		slots_.clear();
 		light_.reset();
 		duration_ = 0;
 		elapsed_ = 0;
+	}
+
+	void animation::drop_wired(size_t slot) {
+		std::erase_if(wired_, [slot](wired_track const& wired) { return wired.track.slot == slot; });
 	}
 
 	void animation::start(storage& storage) {
@@ -218,6 +264,6 @@ namespace pyxel::gfx::interactions {
 			storage.slots[track.slot] = track.to;
 		if (light_) storage.light = light_->to;
 		storage.progress = 1;
-		reset();
+		reset_change();
 	}
 }  // namespace pyxel::gfx::interactions

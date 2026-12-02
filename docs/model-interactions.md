@@ -144,7 +144,7 @@ Any scale is allowed, negative or zero included. A negative scale mirrors the gr
 
 `rotate: [x, y, z]` is the same as `rotate.x: x`, `rotate.y: y` and `rotate.z: z` listed in this order, following [Model space](#model-space). It matches `glm::eulerAngleXYZ(x, y, z)`, which builds `Rx · Ry · Rz`.
 
-An output slot or a variable has a single channel, `set`, taking a value of the slot's type. The default value of the channel is the default value of the slot. An input slot has no channel: it is read-only for states, and a state setting it is an error. A variable set both by a state and by a wire takes the value of whichever update came last; within one tick, the state comes after the wire (see [Order within a tick](#order-within-a-tick)).
+An output slot or a variable has a single channel, `set`, taking a value of the slot's type. The default value of the channel is the default value of the slot. An input slot has no channel: it is read-only for states, and a state setting it is an error. A signal arriving at a variable along a wire is the future value of this channel too: the variable moves to it with the transition of its `set` channel, declared as for a variable a state sets (see [Transitions](#transitions)), whether any state sets the variable or not. Such a change is timed on its own, not as part of a change of state: it neither starts nor interrupts the transition of the object, and the change duration and the progress of the object do not count it. A variable set both by a state and by a wire takes the value of whichever update came last, and the later one takes the channel over from a change still running toward the earlier one; within one tick, the state comes after the wire (see [Order within a tick](#order-within-a-tick)).
 
 A light source has a single channel, its unnamed intensity factor (see [Light sources](#light-sources)). It cannot be set by a state, but a transition can be declared on it.
 
@@ -479,7 +479,7 @@ To set the value of an output slot or a variable when the state changes, add the
 
 This specification aims to define, at some point, a way for an input slot to trigger an action and so move the state machine. This version does not define it.
 
-Until then, an input slot of a geometry-based object has no effect on the object. It keeps the value it receives, and a variable sends that value on along its own wires, but no state, transition or group of the object reacts to it. Only the input slots of a light source have an effect, through its update expression.
+Until then, an input slot of a geometry-based object has no effect on the object. It keeps the value it receives, and a variable moves to that value with its transition and sends it on along its own wires as it changes, but no state or group of the object reacts to it. Only the input slots of a light source have an effect, through its update expression.
 
 ## Instantiation
 
@@ -584,11 +584,11 @@ When the progress reaches or passes 1, the transition stops and the storage is r
 
 Every tick of a scene goes through the same steps, in this order, for all placements at once:
 
-1. **Wires.** The changes registered in the previous tick reach the wired input slots, variables included. Several signals arriving at one slot are applied in the consistent order the application chooses (see [Wiring](#wiring)).
+1. **Wires.** The changes registered in the previous tick reach the wired input slots, variables included. An input slot takes the value at once, a variable starts the transition of its channel toward it (see [Channels](#channels)). Several signals arriving at one slot are applied in the consistent order the application chooses (see [Wiring](#wiring)).
 2. **Actions.** The actions requested since the previous tick, by the user or by the application, are taken in the order they were requested, each starting or interrupting a transition (see [Starting a transition](#starting-a-transition)).
 3. **Lights.** Each light source evaluates its update expression, and a change of the future value of its intensity factor requests its synthesized state.
-4. **Transitions.** Every running transition advances by the time elapsed since the previous tick, its channels take their new current values, and the transitions reaching the end stop. A transition started in steps 2 or 3 of this tick does not advance yet: it starts from progress 0 in the next tick, unless its change duration is zero and it stopped at once.
-5. **Outputs.** Every output slot and variable whose current value now differs from its value at the start of the tick registers the change for step 1 of the next tick. The change may come from any of steps 1 to 4: a wire in step 1, a transition that stopped at once in step 2 or 3 (a change duration of zero, or any transition of the [startup phase](#startup-phase)), or a running transition in step 4. A value that changes and returns to where it was within the same tick registers nothing.
+4. **Transitions.** Every running transition advances by the time elapsed since the previous tick, its channels take their new current values, and the transitions reaching the end stop. A transition started in steps 1 to 3 of this tick does not advance yet: it starts from progress 0 in the next tick, unless its change duration is zero and it stopped at once.
+5. **Outputs.** Every output slot and variable whose current value now differs from its value at the start of the tick registers the change for step 1 of the next tick. The change may come from any of steps 1 to 4: a wire in step 1, a transition that stopped at once in steps 1 to 3 (a change duration of zero, or any transition of the [startup phase](#startup-phase)), or a running transition in step 4. A value that changes and returns to where it was within the same tick registers nothing.
 
 A value set by a state therefore comes after a value from a wire in the same tick, and a change crosses one wire per tick. The [startup phase](#startup-phase) runs the same steps, with no clock and with every transition immediate.
 
