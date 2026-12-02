@@ -1,0 +1,65 @@
+args: $DATA/wires.gltf
+expected:
+  return-code: 0
+  stdout: |
+    HIERARCHY
+      - switch
+        - toggle
+      - indicator
+      - bulb
+
+    LIGHTS
+      - name: bulb
+        type: point
+
+    ACTIVE OBJECTS
+      - name: switch
+        kind: geometry
+        start: off
+        slots:
+          - output boolean on = false
+          - variable factor level = 1
+        actions:
+          - "Turn on"
+          - "Turn off"
+        states:
+          - name: off
+            state machine:
+              on <click>: on
+              on "Turn on": on
+            highlights:
+              - toggle
+            values:
+              toggle: {rotate.x: 0°}
+              $on: false
+          - name: on
+            state machine:
+              on <click>: off
+              on "Turn off": off
+            highlights:
+              - toggle
+            values:
+              toggle: {rotate.x: 20°}
+              $on: true
+        groups:
+          - name: toggle
+            channels:
+              - rotate.x: 0s ease 0s
+        slot channels:
+          - on: 0s ease 0s
+        wires:
+          - on -> bulb.enabled
+          - level -> bulb.intensity
+          - on -> indicator.on
+      - name: indicator
+        kind: geometry
+        slots:
+          - input boolean on = false
+      - name: bulb
+        kind: light
+        slots:
+          - input boolean enabled = true
+          - input factor intensity = 1
+        light: bulb
+        transition: 0s ease 0s
+  stderr: ''

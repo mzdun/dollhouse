@@ -267,6 +267,48 @@ def newer() -> Json:
     )
 
 
+def wires() -> Json:
+    """A switch wired to a light source by name and slot, and to an
+    indicator by the automatic reference of the empty key."""
+    switch = {
+        "name": "switch",
+        "version": "1.0",
+        "slots": [
+            {"name": "on", "type": "boolean", "direction": "output"},
+            {"name": "level", "type": "factor", "direction": "variable", "default": 1},
+        ],
+        "states": {
+            "off": {},
+            "on": {"toggle": [{"rotate.x": math.radians(20)}], "$on": [{"set": True}]},
+        },
+        "actions": [
+            {"label": "Turn on", "when": "off", "then": "on"},
+            {"label": "Turn off", "when": "on", "then": "off"},
+        ],
+        "wires": {
+            "on": "bulb.enabled",
+            "level": "bulb.intensity",
+            "": "indicator",
+        },
+    }
+    indicator = {
+        "name": "indicator",
+        "version": "1.0",
+        "slots": [{"name": "on", "type": "boolean", "direction": "input"}],
+    }
+    return document(
+        [
+            {"name": "room", "children": [1, 3, 4]},
+            {"name": "switch", "children": [2]},
+            {"name": "toggle"},
+            {"name": "indicator"},
+            light_node("bulb", 0),
+        ],
+        objects=[switch, indicator],
+        punctual=[{"type": "point"}],
+    )
+
+
 MODELS = {
     "hierarchy": hierarchy,
     "lights": lights,
@@ -276,6 +318,7 @@ MODELS = {
     "unreachable": unreachable,
     "dropped": dropped,
     "newer": newer,
+    "wires": wires,
 }
 
 

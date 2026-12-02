@@ -135,6 +135,16 @@ namespace verify {
 				out.nested().line("- {}: {}", object.slots[slot].name, format(transition));
 		}
 
+		void print_wires(outline const& out, gfx::loaded_model const& model, loaded_object const& object) {
+			if (object.wires.empty()) return;
+
+			out.line("wires:");
+			for (auto const& [from, target, slot] : object.wires) {
+				auto const& other = model.objects[target].object;
+				out.nested().line("- {} -> {}.{}", object.slots[from].name, other.name, other.slots[slot].name);
+			}
+		}
+
 		void print_light_source(outline const& out,
 		                        gfx::loaded_model const& model,
 		                        gfx::loaded_model::active_object const& active) {
@@ -163,6 +173,7 @@ namespace verify {
 			print_states(fields, object);
 			print_groups(fields, active);
 			print_slot_channels(fields, object);
+			print_wires(fields, model, object);
 		}
 
 		struct heading_printer {
