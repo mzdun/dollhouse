@@ -112,6 +112,8 @@ dollhouse_module_variant(shapes ${SHAPES_VARIANT_FILE})
 if(DOLLHOUSE_INSTALL)
     install(TARGETS shapes DESTINATION shapes)
     install(FILES ${SHAPES_VARIANT_FILE} DESTINATION shapes)
+    # the stubs, when pybind11-stubgen made them (see STUBS below)
+    install(DIRECTORY ${SHAPES_PACKAGE_DIR}/ DESTINATION shapes FILES_MATCHING PATTERN "*.pyi")
 endif()
 
 # Environment of the Python interpreter loading the module from this build
