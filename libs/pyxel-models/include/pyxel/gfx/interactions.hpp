@@ -224,6 +224,20 @@ namespace pyxel::gfx::interactions {
 		bool operator==(transitions const&) const = default;
 	};
 
+	// ---- wires -----------------------------------------------------------
+
+	// One wire within the model (see Wires within a model): an output slot
+	// or a variable of the declaring object, by its declared name, or empty
+	// for every one of them ("" in JSON), to a reference as written,
+	// "<object>.<slot>", or "<object>" for the slot of the same name. In
+	// JSON, the wires of one slot share a key, keeping their order.
+	struct wire {
+		slot_name from;
+		std::string to;
+
+		bool operator==(wire const&) const = default;
+	};
+
 	// ---- active objects --------------------------------------------------
 
 	struct light_active_object {
@@ -240,6 +254,7 @@ namespace pyxel::gfx::interactions {
 		interactions::states states{};
 		std::vector<action> actions{};
 		interactions::transitions transitions{};
+		std::vector<wire> wires{};
 
 		bool operator==(geo_active_object const&) const = default;
 	};

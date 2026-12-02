@@ -622,10 +622,73 @@ namespace pyxel::io::gltf2 {
 			std::vector<std::unique_ptr<aiLight>> found_{};
 		};
 
+		void join(std::string& joined, std::string const& reason) {
+			if (!joined.empty()) joined.append("; ");
+			joined.append(reason);
+		}
+
+		// Drops the objects and the wires the problems name; whether any
+		// object was dropped. The problems of the model alone are logged on
+		// the first pass only.
+		bool drop_faulty(interactions::parsed& result, std::vector<interactions::problem> const& problems, bool first) {
+			if (problems.empty()) return false;
+
+			std::vector<std::string> reasons(result.objects.size());
+			std::vector<std::string> wire_reasons(result.objects.size());
+			std::vector<std::vector<size_t>> broken(result.objects.size());
+			for (auto const& [object, reason, wire] : problems) {
+				if (!object) {
+					if (first) warn(std::format("{}: {}", interactions_extra, reason));
+					continue;
+				}
+				if (wire) {
+					broken[*object].push_back(*wire);
+					join(wire_reasons[*object], reason);
+					continue;
+				}
+				join(reasons[*object], reason);
+			}
+
+			auto dropped_any = false;
+			gfx::interactions::active_objects kept{};
+			kept.reserve(result.objects.size());
+			for (size_t index = 0; index < result.objects.size(); ++index) {
+				auto& object = result.objects[index];
+				auto name = std::visit([](auto const& item) { return item.name; }, object);
+				if (!reasons[index].empty()) {
+					// its broken wires go with it
+					if (!wire_reasons[index].empty()) join(reasons[index], wire_reasons[index]);
+					result.notes.push_back({.object = std::move(name),
+					                        .what = interactions::note::dropped,
+					                        .reason = std::move(reasons[index])});
+					dropped_any = true;
+					continue;
+				}
+				if (!broken[index].empty()) {
+					// only a geo object has wires
+					auto& wires = std::get<gfx::interactions::geo_active_object>(object).wires;
+					std::vector<gfx::interactions::wire> left{};
+					left.reserve(wires.size());
+					for (size_t wire = 0; wire < wires.size(); ++wire) {
+						if (std::ranges::find(broken[index], wire) == broken[index].end())
+							left.push_back(std::move(wires[wire]));
+					}
+					wires = std::move(left);
+					result.notes.push_back({.object = std::move(name),
+					                        .what = interactions::note::ignored,
+					                        .reason = std::format("left out: {}", wire_reasons[index])});
+				}
+				kept.push_back(std::move(object));
+			}
+			result.objects = std::move(kept);
+			return dropped_any;
+		}
+
 		// The rules of docs/model-interactions.md marked for import (see Rules
 		// there), checked on the whole model: each faulty active object is
 		// removed from `result.objects`, with a `dropped` note telling all
-		// its problems. The names of the groups are the ones of the nodes of
+		// its problems; a broken wire is removed from its object alone, with
+		// an `ignored` note, which keeps the object. The names of the groups are the ones of the nodes of
 		// the document, as Assimp may add a node of its own; the names of the
 		// lights are the ones of the scene, which are named after their
 		// nodes. The problems of the model alone, which leave no object to
@@ -643,34 +706,11 @@ namespace pyxel::io::gltf2 {
 			for (unsigned index = 0; index < scene.mNumLights; ++index)
 				model.add_light(scene.mLights[index]->mName.C_Str());
 
-			auto const problems = interactions::check(result.objects, model);
-			if (problems.empty()) return;
-
-			std::vector<std::string> reasons(result.objects.size());
-			for (auto const& [object, reason] : problems) {
-				if (!object) {
-					warn(std::format("{}: {}", interactions_extra, reason));
-					continue;
-				}
-				auto& joined = reasons[*object];
-				if (!joined.empty()) joined.append("; ");
-				joined.append(reason);
+			// a wire to an object dropped in one pass is broken in the next
+			// one; dropping a wire drops no object, so the passes end
+			for (auto first = true;; first = false) {
+				if (!drop_faulty(result, interactions::check(result.objects, model), first)) break;
 			}
-
-			gfx::interactions::active_objects kept{};
-			kept.reserve(result.objects.size());
-			for (size_t index = 0; index < result.objects.size(); ++index) {
-				auto& object = result.objects[index];
-				if (reasons[index].empty()) {
-					kept.push_back(std::move(object));
-					continue;
-				}
-				auto name = std::visit([](auto const& item) { return item.name; }, object);
-				result.notes.push_back({.object = std::move(name),
-				                        .what = interactions::note::dropped,
-				                        .reason = std::move(reasons[index])});
-			}
-			result.objects = std::move(kept);
 		}
 
 		// the PYXEL_interactions extras of every node, in the order of the

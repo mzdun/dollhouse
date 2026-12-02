@@ -39,13 +39,18 @@ namespace pyxel::io::interactions {
 		// model itself, such as two lights of the same name
 		std::optional<size_t> object;
 		std::string reason;
+		// the index of the faulty wire in the `wires` of the object, for a
+		// problem the importer solves by dropping the wire alone
+		std::optional<size_t> wire{};
 
 		bool operator==(problem const&) const = default;
 	};
 
 	// Every problem found, in the order of the objects; the problems of the
-	// model come first. An object describing a light, which shares its name
-	// with another light, or which another object describes, is named in a
-	// problem of its own.
+	// model come first, the ones of the wires of an object follow its other
+	// problems. An object describing a light, which shares its name with
+	// another light, or which another object describes, is named in a
+	// problem of its own. A wire is checked against the objects passed in,
+	// so a wire to an object left out of them is a problem of the wire.
 	std::vector<problem> check(gfx::interactions::active_objects const& objects, model_names const& model);
 }  // namespace pyxel::io::interactions

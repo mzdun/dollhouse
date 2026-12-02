@@ -723,11 +723,12 @@ namespace pyxel::io {
 			if (problems.empty()) return;
 
 			std::string message = std::format("cannot export `{}`:", name);
-			for (auto const& [object, reason] : problems) {
-				if (object) {
-					message += std::format("\n- active object `{}` {}", name_of(objects[*object]), reason);
+			// a broken wire fails the export as any other problem
+			for (auto const& item : problems) {
+				if (item.object) {
+					message += std::format("\n- active object `{}` {}", name_of(objects[*item.object]), item.reason);
 				} else {
-					message += std::format("\n- {}", reason);
+					message += std::format("\n- {}", item.reason);
 				}
 			}
 			throw std::runtime_error(message);

@@ -385,6 +385,71 @@ class TestGroup:
         with pytest.raises(RuntimeError, match="names group `nothing` in `glows`"):
             build(tmp_path, fill)
 
+    @staticmethod
+    def bedside_lamp(wires: list[tuple[str, str]]) -> Fill:
+        def fill(root: shapes.group):
+            rocker = root.add_group(name="rocker")
+            rocker.add(solid.cube(cm(1), cm(1), cm(1)))
+            root.add_group(name="bulb").add(light(name="bulb"))
+            root.add_active_object(
+                name="switch",
+                slots=[
+                    slot(
+                        name="enabled",
+                        type=slot_type.boolean,
+                        direction=slot_direction.output,
+                    )
+                ],
+                states=[
+                    state("switched-off"),
+                    state("switched-on")
+                    .transform("rocker", channel.rotate_x(deg(10)))
+                    .set("enabled", True),
+                ],
+                actions=[
+                    action("Turn on", "switched-off", "switched-on"),
+                    action("Turn off", "switched-on", "switched-off"),
+                ],
+                wires=wires,
+            )
+
+        return fill
+
+    def test_wires(self, tmp_path: Path):
+        wires = [("enabled", "bulb.enabled"), ("", "bulb"), ("enabled", "bulb")]
+        objects, path = build(tmp_path, self.bedside_lamp(wires))
+        switch = objects[0]
+        assert switch.wires == wires
+        assert repr(switch).endswith(
+            ", wires=[('enabled', 'bulb.enabled'), ('', 'bulb'), "
+            "('enabled', 'bulb')])"
+        )
+        # the wires of one slot share a key, in the order of declaration
+        (stored,) = exported(path)
+        assert stored["wires"] == {"enabled": ["bulb.enabled", "bulb"], "": "bulb"}
+
+    def test_no_wires_write_no_key(self, tmp_path: Path):
+        objects, path = build(tmp_path, self.bedside_lamp([]))
+        assert objects[0].wires == []
+        assert "wires" not in exported(path)[0]
+
+    @pytest.mark.parametrize(
+        "wire, reason",
+        [
+            (("enabled", "lamp.enabled"), "which names `lamp`, neither an active"),
+            (("enabled", "bulb.intensity"), "which is a factor, not a boolean"),
+            (("enabled", "bulb.dim"), "which names slot `dim` of `bulb`"),
+            (("on", "bulb"), "from slot `on`, which it does not declare"),
+            (("", "bulb.enabled"), "where only `<object>` is allowed"),
+            (("enabled", "a/bulb"), "which is not a reference to a slot"),
+        ],
+    )
+    def test_wires_are_checked_on_export(
+        self, tmp_path: Path, wire: tuple[str, str], reason: str
+    ):
+        with pytest.raises(RuntimeError, match=reason):
+            build(tmp_path, self.bedside_lamp([wire]))
+
 
 class TestThreads:
     """The builders shared by threads; on a free-threaded interpreter, the

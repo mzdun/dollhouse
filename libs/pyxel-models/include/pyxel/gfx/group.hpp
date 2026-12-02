@@ -106,13 +106,15 @@ namespace pyxel::gfx {
 		                         std::vector<interactions::slot> slots = {},
 		                         interactions::states states = {},
 		                         std::vector<interactions::action> actions = {},
-		                         interactions::transitions transitions = {}) {
+		                         interactions::transitions transitions = {},
+		                         std::vector<interactions::wire> wires = {}) {
 			return add_active_object(interactions::geo_active_object{
 			    .name = std::move(name),
 			    .slots = std::move(slots),
 			    .states = std::move(states),
 			    .actions = std::move(actions),
 			    .transitions = std::move(transitions),
+			    .wires = std::move(wires),
 			});
 		}
 

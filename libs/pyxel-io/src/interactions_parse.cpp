@@ -165,7 +165,7 @@ namespace pyxel::io::interactions {
 				for (auto const& [key_value, value] : object.GetObject()) {
 					auto const key = view(key_value);
 					if (key == "name"sv || key == "version"sv) continue;
-					if (key == "slots"sv || key == "states"sv || key == "actions"sv)
+					if (key == "slots"sv || key == "states"sv || key == "actions"sv || key == "wires"sv)
 						fail(std::format("describes a light, but has `{}`", key));
 					if (key == "glows"sv) {
 						result.glows = glows(value);
@@ -203,6 +203,8 @@ namespace pyxel::io::interactions {
 						result.actions = actions(value);
 					} else if (key == "transitions"sv) {
 						result.transitions = transitions(value);
+					} else if (key == "wires"sv) {
+						result.wires = wires(value);
 					} else if (key == "glows"sv) {
 						fail("has `glows`, but describes no light"s);
 					} else {
@@ -216,6 +218,29 @@ namespace pyxel::io::interactions {
 			void unknown(std::string what) {
 				if (!lenient_) fail(std::format("has an unknown {}", what));
 				ignored_.push_back(std::move(what));
+			}
+
+			// One wire per reference, in the order of the keys and of their
+			// lists; the names in them are checked by the rules.
+			static std::vector<decl::wire> wires(json const& value) {
+				if (!value.IsObject()) fail("has `wires`, which are not a mapping"s);
+				std::vector<decl::wire> result{};
+				for (auto const& [key_value, targets] : value.GetObject()) {
+					auto const from = view(key_value);
+					auto const add = [&](json const& target) {
+						if (!target.IsString())
+							fail(std::format("has a wire of `{}`, which is not a reference to a slot", from));
+						result.push_back({.from = std::string{from}, .to = std::string{view(target)}});
+					};
+					if (!targets.IsArray()) {
+						add(targets);
+						continue;
+					}
+					if (targets.Empty()) fail(std::format("has an empty list of wires of `{}`", from));
+					for (auto const& target : targets.GetArray())
+						add(target);
+				}
+				return result;
 			}
 
 			// the names of the groups, which the rules check
