@@ -136,7 +136,6 @@ See also [Done so far](./previously-on.md#done-so-far) in _Previously on..._
   - [ ] Bit-identical results across builds
   - [ ] Available in Conan
 - [ ] Python tests: add docstrings and factor the repeated model building into a `conftest.py` helper, then re-enable the `missing-*-docstring` and `duplicate-code` checks in `.github/linters/.python-lint`
-- [ ] `python -m shapes` started in the scripts directory without `-d` still has it as `sys.path[0]` (set by Python itself); document `python -P -m shapes`, or `PYTHONSAFEPATH=1`
 - [ ] Packages and the variant file of `shapes`
   - [ ] Install the `.pyi` stubs with the module (CPack)
   - [ ] Leave the MSVC import library (`shapes.lib`) out of the packages

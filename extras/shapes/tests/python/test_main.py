@@ -136,6 +136,31 @@ def test_helper_does_not_shadow_stdlib(module_env, tmp_path, scripts):
     assert "planted" not in proc.stdout
 
 
+def test_help_of_the_scripts_directory(module_env):
+    proc = run_shapes(module_env, "--help")
+    assert proc.returncode == 0, proc.stderr
+    assert "python -P -m shapes" in proc.stdout
+    assert "PYTHONSAFEPATH=1" in proc.stdout
+
+
+def test_safe_path_in_the_scripts_directory(module_env, tmp_path, scripts):
+    # started in the scripts directory, without -d, as the help of -d says
+    write(scripts, "json.py", "print('planted json.py')\n")
+    write(scripts, "chair.model.py", "import json\n" + MODEL.format(name="chair"))
+    proc = subprocess.run(
+        [sys.executable, "-P", "-m", "shapes", "-o", str(tmp_path / "out")],
+        env=module_env,
+        cwd=scripts,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert "planted" not in proc.stdout
+    assert (tmp_path / "out" / "chair.glb").is_file()
+
+
 def test_scripts_import_their_helpers(module_env, tmp_path, scripts):
     write(scripts, "helper.py", "SIDE = 2\n")
     write(

@@ -142,7 +142,10 @@ namespace shapes::__main__ {
 			parser.custom(print_version, "version").help("show the version and exit").opt();
 			parser.arg(result.input, "d")
 			    .meta("<dir>")
-			    .help("directory containing the scripts; defaults to current directory")
+			    .help(
+			        "directory containing the scripts; defaults to current directory, which Python itself puts first "
+			        "on sys.path, so its helpers would shadow the standard library: run `python -P -m shapes` there "
+			        "(or set PYTHONSAFEPATH=1)")
 			    .opt();
 			parser.arg(result.outdir, "o")
 			    .meta("<dir>")
