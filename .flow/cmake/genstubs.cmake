@@ -80,9 +80,19 @@ endif()
 # runtime class, which in case of std::filesystem::path is the concrete,
 # platform-specific flavor of a path; keep the stubs the same on every
 # platform
+#
+# It also writes the value of a module attribute, where it can. The
+# `__variant__` of a module, the description of its build read from the file
+# of variant.cmake, differs between the builds, and is still None, when the
+# stubs are made before the file is first written; it gets its type alone
 foreach(stub ${stubs})
   file(READ "${stub}" text)
   string(REGEX REPLACE "pathlib\\.(Windows|Posix)Path" "pathlib.Path" patched "${text}")
+  string(REGEX REPLACE "\n__variant__: [^\n]*" "\n__variant__: dict[str, typing.Any] | None" patched "${patched}")
+  if(NOT patched STREQUAL text AND patched MATCHES "\n__variant__: " AND NOT patched MATCHES "\nimport typing\n")
+    string(REPLACE "\nfrom __future__ import annotations\n" "\nfrom __future__ import annotations\nimport typing\n"
+      patched "${patched}")
+  endif()
   if(NOT patched STREQUAL text)
     file(WRITE "${stub}" "${patched}")
   endif()

@@ -28,6 +28,11 @@ The finished stages and items of the [roadmap](./roadmap.md) are kept here, so t
   - [x] `verify` test of the broken wires within one model
 - [x] Model names: reject `\0`, `:` and the reserved names of Windows (`CON`, `NUL`, ...), which still pass the check of the output directory
 - [x] `python -m shapes` started in the scripts directory without `-d` still has it as `sys.path[0]` (set by Python itself); document `python -P -m shapes`, or `PYTHONSAFEPATH=1` in the help of `-d`
+- [x] Packages and the variant file of `shapes`
+  - [x] Install the `.pyi` stubs with the module (CPack)
+  - [x] Leave the MSVC import library (`shapes.lib`) out of the packages: the module is built as a `MODULE` library, which has none
+  - [x] `dirty` in `__init__.variant.json` ignores the untracked files (`git status --porcelain --untracked-files=no`)
+  - [x] Expose the variant to the module users (`shapes.__variant__`), read from the file next to the binary on import; typed, not valued, in the stubs
 
 ## Stage 0: interactions in models
 
