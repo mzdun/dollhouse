@@ -3,7 +3,6 @@
 
 #pragma once
 
-#include <assimp/DefaultIOSystem.h>
 #include <assimp/scene.h>
 #include <filesystem>
 #include <pyxel/io/import.hpp>
@@ -11,6 +10,7 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+#include "disk_io.hpp"
 
 namespace pyxel::io::sources {
 	// the files of one import, each one once, in the order they were added
@@ -34,7 +34,9 @@ namespace pyxel::io::sources {
 	// they only name. A file only looked for is not on the list: when an
 	// open fails, Assimp's FileSystemFilter looks for the file in made-up
 	// places (the directory of the model with pieces of the path cut
-	// off), and the file the importer wanted is on the list already.
+	// off), and the file the importer wanted is on the list already. With
+	// Assimp's own Exists(), one of those places could be taken for found
+	// and opened (see disk_io_system).
 	class recording_io_system final : public Assimp::IOSystem {
 	public:
 		explicit recording_io_system(file_list& files) : files_{files} {}
@@ -46,7 +48,7 @@ namespace pyxel::io::sources {
 		bool ComparePaths(char const* one, char const* second) const override { return io_.ComparePaths(one, second); }
 
 	private:
-		Assimp::DefaultIOSystem io_{};
+		disk_io_system io_{};
 		file_list& files_;
 	};
 
