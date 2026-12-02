@@ -27,6 +27,7 @@ The finished stages and items of the [roadmap](./roadmap.md) are kept here, so t
   - [x] A wire into a variable moves it with the transition of its `set` channel, timed on its own; of a state and a wire, the later one takes the slot over
   - [x] `verify` test of the broken wires within one model
 - [x] Model names: reject `\0`, `:` and the reserved names of Windows (`CON`, `NUL`, ...), which still pass the check of the output directory
+- [x] `python -m shapes` started in the scripts directory without `-d` still has it as `sys.path[0]` (set by Python itself); document `python -P -m shapes`, or `PYTHONSAFEPATH=1` in the help of `-d`
 
 ## Stage 0: interactions in models
 
