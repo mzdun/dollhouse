@@ -77,6 +77,21 @@ namespace pyxel::testing {
 				return file;
 			}
 
+			// moves a file over another, as most editors save; on Windows, a
+			// scanner may still have the new file open, so, like the editors,
+			// tries again a few times
+			static void move_over(std::filesystem::path const& from, std::filesystem::path const& to) {
+				static constexpr int tries = 10;
+				for (int attempt = 1;; ++attempt) {
+					std::error_code ec{};
+					std::filesystem::rename(from, to, ec);
+					if (!ec) return;
+					if (attempt == tries || ec != std::errc::permission_denied)
+						throw std::filesystem::filesystem_error{"rename", from, to, ec};
+					std::this_thread::sleep_for(50ms);
+				}
+			}
+
 			static io::source_file source(std::filesystem::path const& file) {
 				auto stats = io::stats_of(file);
 				return {.path = file, .exists = stats.has_value(), .stats = stats};
@@ -301,9 +316,8 @@ namespace pyxel::testing {
 		watch.watch({temp_dir::source(model)}, mode::replace);
 		EXPECT_FALSE(changed.try_acquire_for(200ms));
 
-		// as most editors save
 		auto const saved = dir.write("door.gltf.tmp", "{\"asset\":{}}");
-		std::filesystem::rename(saved, model);
+		temp_dir::move_over(saved, model);
 		EXPECT_TRUE(changed.try_acquire_for(2s));
 	}
 
