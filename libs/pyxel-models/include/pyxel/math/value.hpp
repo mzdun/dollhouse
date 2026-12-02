@@ -3,14 +3,18 @@
 
 #pragma once
 
+#include <cassert>
 #include <cmath>
 #include <compare>
 #include <concepts>
 #include <cstdint>
+#include <limits>
 #include <numbers>
 #include <numeric>
+#include <optional>
 #include <ratio>
 #include <type_traits>
+#include <utility>
 
 namespace pyxel::math {
 	template <typename S>
@@ -62,8 +66,25 @@ namespace pyxel::math {
 		    (!std::floating_point<StorageIn> && pi_power_v<RatioIn> == pi_power_v<RatioOut> &&
 		     std::ratio_divide<base_ratio_t<RatioIn>, base_ratio_t<RatioOut>>::den == 1);
 
-		// UNSAFE RANGES: nothing here checks the range; for now, the callers
-		// must keep the values within it.
+		// Whether a floating-point value, truncated towards zero, fits the
+		// integral storage. The limits are exact in F: the lowest is zero or a
+		// power of two, and when the highest is past the precision of F, it
+		// rounds up to the next power of two, the bound it is compared to.
+		template <std::integral Out, std::floating_point F>
+		constexpr bool truncates_into(F x) noexcept {
+			constexpr auto lowest = static_cast<F>(std::numeric_limits<Out>::min());
+			constexpr auto past_highest = static_cast<F>(std::numeric_limits<Out>::max()) + F{1};
+			// x == lowest, where lowest - 1 rounds to lowest; NaN fails both
+			return (x > lowest - F{1} || x == lowest) && x < past_highest;
+		}
+
+		// rounding half away from zero, before the truncation of a cast
+		constexpr double half_away(double exact) noexcept { return exact < 0 ? exact - 0.5 : exact + 0.5; }
+
+		template <typename StorageOut, typename RatioOut, typename StorageIn, typename RatioIn>
+		constexpr bool convertible(StorageIn count) noexcept;
+
+		// The ranges are not checked here, only asserted on. Outside of them:
 		//
 		// - floating-point to integral storage: NaN, infinity, and any value
 		//   past the range of the target (about 9.2e12 m for micrometers,
@@ -71,15 +92,18 @@ namespace pyxel::math {
 		//   in practice, x86 returns LLONG_MIN, other platforms may not.
 		// - integral to integral, towards a finer unit (meters to
 		//   micrometers): the multiplication overflows signed integers,
-		//   which is undefined behavior as well.
+		//   which is undefined behavior as well; a target narrower than the
+		//   computation wraps the result.
 		// - floating-point to floating-point is well-defined: NaN and
 		//   infinity pass through, and a finite value multiplied past the
 		//   range of a double becomes infinity.
 		//
 		// Reached through the converting constructor, value_cast and round
-		// below. See "Range-checked unit conversions" in docs/roadmap.md.
+		// below; checked_cast and checked_round check first.
 		template <typename StorageOut, typename RatioOut, typename StorageIn, typename RatioIn>
 		constexpr StorageOut convert(StorageIn count) noexcept {
+			assert((convertible<StorageOut, RatioOut, StorageIn, RatioIn>(count)));
+
 			using div = std::ratio_divide<base_ratio_t<RatioIn>, base_ratio_t<RatioOut>>;
 			using common = std::common_type_t<StorageIn, StorageOut, std::intmax_t>;
 			constexpr int pi_diff = pi_power_v<RatioIn> - pi_power_v<RatioOut>;
@@ -101,6 +125,32 @@ namespace pyxel::math {
 			} else {
 				return static_cast<StorageOut>(static_cast<common>(count) * static_cast<common>(div::num) /
 				                               static_cast<common>(div::den));
+			}
+		}
+
+		// Whether convert() is defined for the count and its result fits the
+		// target storage, see the list above.
+		template <typename StorageOut, typename RatioOut, typename StorageIn, typename RatioIn>
+		constexpr bool convertible(StorageIn count) noexcept {
+			using common = std::common_type_t<StorageIn, StorageOut, std::intmax_t>;
+
+			if constexpr (std::floating_point<StorageOut>) {
+				return true;
+			} else if constexpr (std::floating_point<StorageIn>) {
+				// the same computation, as convert() makes, before its cast
+				return truncates_into<StorageOut>(convert<common, RatioOut, StorageIn, RatioIn>(count));
+			} else {
+				using div = std::ratio_divide<base_ratio_t<RatioIn>, base_ratio_t<RatioOut>>;
+				using limits = std::numeric_limits<common>;
+				if (!std::in_range<common>(count)) return false;
+				auto exact = static_cast<common>(count);
+				if constexpr (div::num != 1) {
+					constexpr auto num = static_cast<common>(div::num);
+					if (exact > limits::max() / num || exact < limits::min() / num) return false;
+					exact *= num;
+				}
+				if constexpr (div::den != 1) exact /= static_cast<common>(div::den);
+				return std::in_range<StorageOut>(exact);
 			}
 		}
 
@@ -141,8 +191,9 @@ namespace pyxel::math {
 		    requires(std::floating_point<Storage> || std::integral<S>)
 		explicit constexpr value(S count) noexcept : v{static_cast<Storage>(count)} {}
 
-		// implicit only, when no precision can be lost; explicit conversions
-		// to integral storage are not range-checked, see detail::convert
+		// implicit only, when no precision can be lost; conversions to
+		// integral storage are not range-checked, see detail::convert and
+		// checked_cast
 		template <typename StorageIn, typename RatioIn>
 		    requires(!std::is_same_v<value, value<Tag, StorageIn, RatioIn>>)
 		constexpr explicit(!detail::is_lossless_v<StorageIn, RatioIn, Storage, Ratio>)
@@ -181,7 +232,8 @@ namespace pyxel::math {
 	// ---- casts -----------------------------------------------------------
 
 	// Explicit conversion, truncating towards zero. Not range-checked: NaN,
-	// infinity or a value past an integral target is UB, see detail::convert.
+	// infinity or a value past an integral target is UB, see detail::convert;
+	// checked_cast is the checked one.
 	template <quantity To, typename Storage, typename Ratio>
 	constexpr To value_cast(value<typename To::tag, Storage, Ratio> const& in) noexcept {
 		return To{detail::convert<typename To::storage, typename To::ratio, Storage, Ratio>(in.count())};
@@ -189,7 +241,7 @@ namespace pyxel::math {
 
 	// Explicit conversion, rounding half away from zero. Not range-checked:
 	// NaN, infinity or a value past an integral target is UB, see
-	// detail::convert; format_dyn in format.hpp checks before calling it.
+	// detail::convert; checked_round is the checked one.
 	template <quantity To, typename Storage, typename Ratio>
 	constexpr To round(value<typename To::tag, Storage, Ratio> const& in) noexcept {
 		using out = typename To::storage;
@@ -197,8 +249,32 @@ namespace pyxel::math {
 		if constexpr (std::floating_point<out>) {
 			return To{static_cast<out>(exact)};
 		} else {
-			return To{static_cast<out>(exact < 0 ? exact - 0.5 : exact + 0.5)};
+			auto const away = detail::half_away(exact);
+			assert(detail::truncates_into<out>(away));
+			return To{static_cast<out>(away)};
 		}
+	}
+
+	// value_cast, or nothing, when the value does not fit an integral target
+	// (NaN, infinity, out of its range, or an overflow on the way there); a
+	// floating-point target takes any value
+	template <quantity To, typename Storage, typename Ratio>
+	constexpr std::optional<To> checked_cast(value<typename To::tag, Storage, Ratio> const& in) noexcept {
+		if (!detail::convertible<typename To::storage, typename To::ratio, Storage, Ratio>(in.count()))
+			return std::nullopt;
+		return value_cast<To>(in);
+	}
+
+	// round, or nothing, when the rounded value does not fit an integral
+	// target; a floating-point target takes any value
+	template <quantity To, typename Storage, typename Ratio>
+	constexpr std::optional<To> checked_round(value<typename To::tag, Storage, Ratio> const& in) noexcept {
+		using out = typename To::storage;
+		if constexpr (!std::floating_point<out>) {
+			auto const exact = detail::convert<double, typename To::ratio, Storage, Ratio>(in.count());
+			if (!detail::truncates_into<out>(detail::half_away(exact))) return std::nullopt;
+		}
+		return round<To>(in);
 	}
 
 	// ---- comparison ------------------------------------------------------

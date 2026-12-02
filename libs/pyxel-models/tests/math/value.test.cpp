@@ -2,8 +2,10 @@
 // This code is licensed under MIT license (see LICENSE for details)
 
 #include <gtest/gtest.h>
+#include <cmath>
 #include <compare>
 #include <concepts>
+#include <limits>
 #include <numbers>
 #include <pyxel/math/value.hpp>
 #include <type_traits>
@@ -89,6 +91,92 @@ namespace pyxel::math::testing {
 		EXPECT_EQ(round<millimeters>(-1'500_um), -2_mm);
 		EXPECT_EQ(round<micrometers>(0.0004_mm), 0_um);
 		EXPECT_EQ(round<micrometers>(0.0006_mm), 1_um);
+	}
+
+	using millimeters32 = distance<int, std::milli>;
+	using meters32 = distance<int>;
+	using unsigned_millimeters = distance<unsigned, std::milli>;
+
+	constexpr auto nan = std::numeric_limits<double>::quiet_NaN();
+	constexpr auto inf = std::numeric_limits<double>::infinity();
+
+	TEST(math_value, checked_cast_converts_what_fits) {
+		static_assert(checked_cast<nanometers>(1_m) == 1'000'000'000_nm);
+		EXPECT_EQ(checked_cast<micrometers>(meters_f{0.5}), 500'000_um);
+		EXPECT_EQ(checked_cast<millimeters>(1'999_um), 1_mm);
+		EXPECT_EQ(checked_cast<micrometers>(meters_f{9e12}), micrometers{9'000'000'000'000'000'000});
+	}
+
+	TEST(math_value, checked_cast_rejects_floating_point_out_of_range) {
+		// NaN or infinity in a constant expression is an error for some
+		// compilers, so the static check uses a finite value
+		static_assert(!checked_cast<micrometers>(meters_f{1e13}));
+		EXPECT_FALSE(checked_cast<micrometers>(meters_f{nan}));
+		EXPECT_FALSE(checked_cast<micrometers>(meters_f{inf}));
+		EXPECT_FALSE(checked_cast<micrometers>(meters_f{-inf}));
+		// 1e19 um, past 2^63
+		EXPECT_FALSE(checked_cast<micrometers>(meters_f{1e13}));
+		EXPECT_FALSE(checked_cast<micrometers>(meters_f{-1e13}));
+	}
+
+	TEST(math_value, checked_cast_truncates_up_to_the_limits) {
+		EXPECT_EQ(checked_cast<meters32>(meters_f{2'147'483'647.9}), meters32{2'147'483'647});
+		EXPECT_FALSE(checked_cast<meters32>(meters_f{2'147'483'648.0}));
+		EXPECT_EQ(checked_cast<meters32>(meters_f{-2'147'483'648.9}), meters32{-2'147'483'648LL});
+		EXPECT_FALSE(checked_cast<meters32>(meters_f{-2'147'483'649.0}));
+
+		// the limits of long long, where max + 1 and min - 1 are not doubles
+		EXPECT_EQ(checked_cast<meters>(meters_f{-0x1p63}), meters{std::numeric_limits<long long>::min()});
+		EXPECT_FALSE(checked_cast<meters>(meters_f{0x1p63}));
+		EXPECT_EQ(checked_cast<meters>(meters_f{0x1p63 - 1024}), meters{0x7fff'ffff'ffff'fc00});
+
+		EXPECT_EQ(checked_cast<unsigned_millimeters>(millimeters_f{-0.5}), unsigned_millimeters{0u});
+		EXPECT_FALSE(checked_cast<unsigned_millimeters>(millimeters_f{-1.0}));
+	}
+
+	TEST(math_value, checked_cast_rejects_integral_overflow) {
+		static_assert(!checked_cast<nanometers>(meters{9'223'372'037}));
+		EXPECT_EQ(checked_cast<nanometers>(meters{9'223'372'036}), nanometers{9'223'372'036'000'000'000});
+		EXPECT_FALSE(checked_cast<nanometers>(meters{9'223'372'037}));
+		EXPECT_EQ(checked_cast<nanometers>(meters{-9'223'372'036}), nanometers{-9'223'372'036'000'000'000});
+		EXPECT_FALSE(checked_cast<nanometers>(meters{-9'223'372'037}));
+	}
+
+	TEST(math_value, checked_cast_rejects_narrow_targets) {
+		EXPECT_EQ(checked_cast<millimeters32>(meters{2'147'483}), millimeters32{2'147'483'000});
+		EXPECT_FALSE(checked_cast<millimeters32>(meters{2'147'484}));
+		EXPECT_FALSE(checked_cast<millimeters32>(meters{-2'147'484}));
+		EXPECT_FALSE(checked_cast<unsigned_millimeters>(-1_mm));
+		EXPECT_EQ(checked_cast<unsigned_millimeters>(1_m), unsigned_millimeters{1'000u});
+	}
+
+	TEST(math_value, checked_cast_to_floating_point_takes_anything) {
+		auto const result = checked_cast<millimeters_f>(meters_f{nan});
+		ASSERT_TRUE(result);
+		EXPECT_TRUE(std::isnan(result->count()));
+		EXPECT_EQ(checked_cast<millimeters_f>(meters_f{inf}), millimeters_f{inf});
+		EXPECT_EQ(checked_cast<meters_f>(nanometers{std::numeric_limits<long long>::max()}),
+		          nanometers{std::numeric_limits<long long>::max()});
+	}
+
+	TEST(math_value, checked_round_converts_what_fits) {
+		static_assert(checked_round<millimeters>(1'500_um) == 2_mm);
+		EXPECT_EQ(checked_round<millimeters>(-1'500_um), -2_mm);
+		EXPECT_EQ(checked_round<micrometers>(0.0006_mm), 1_um);
+		EXPECT_EQ(checked_round<millimeters_f>(1'500_um), 1.5_mm);
+	}
+
+	TEST(math_value, checked_round_rejects_what_rounds_out_of_range) {
+		static_assert(!checked_round<micrometers>(meters_f{-1e13}));
+		EXPECT_FALSE(checked_round<micrometers>(meters_f{nan}));
+		EXPECT_FALSE(checked_round<micrometers>(meters_f{inf}));
+		EXPECT_FALSE(checked_round<micrometers>(meters_f{-inf}));
+		EXPECT_FALSE(checked_round<micrometers>(meters_f{1e13}));
+
+		EXPECT_EQ(checked_round<meters32>(meters_f{2'147'483'647.4}), meters32{2'147'483'647});
+		EXPECT_FALSE(checked_round<meters32>(meters_f{2'147'483'647.5}));
+		EXPECT_EQ(checked_round<meters32>(meters_f{-2'147'483'648.4}), meters32{-2'147'483'648LL});
+		EXPECT_FALSE(checked_round<meters32>(meters_f{-2'147'483'648.5}));
 	}
 
 	TEST(math_value, value_cast_to_double_keeps_fraction) {
