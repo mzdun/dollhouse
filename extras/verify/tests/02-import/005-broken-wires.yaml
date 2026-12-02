@@ -1,0 +1,40 @@
+args: $DATA/broken-wires.gltf
+expected:
+  return-code: 1
+  stdout: |
+    HIERARCHY
+      - switch
+      - indicator
+      - bulb
+
+    LIGHTS
+      - name: bulb
+        type: point
+
+    ACTIVE OBJECTS
+      - name: switch
+        kind: geometry
+        slots:
+          - output boolean on = false
+          - variable factor level = 0
+          - input boolean reset = false
+        wires:
+          - on -> indicator.on
+          - level -> bulb.intensity
+      - name: indicator
+        kind: geometry
+        slots:
+          - input boolean on = false
+          - output boolean lit = false
+      - name: bulb
+        kind: light
+        slots:
+          - input boolean enabled = true
+          - input factor intensity = 1
+        light: bulb
+        transition: 0s ease 0s
+  stderr: |
+    $DATA/broken-wires.gltf: warning: Active object `switch`: read in part: left out: has a wire from `on` to `nowhere.on`, which names `nowhere`, neither an active object nor a light of the model; has a wire from `on` to `bulb.intensity`, which names slot `intensity` of `bulb`, which is a factor, not a boolean; has a wire from `on` to `bulb`, which names slot `on` of `bulb`, which it does not have; has a wire from `level` to `indicator.level`, which names slot `level` of `indicator`, which it does not have; has a wire from `reset` to `indicator`, from slot `reset`, which is an input; has a wire from `missing` to `indicator`, from slot `missing`, which it does not declare; has a wire of every slot to `bulb.enabled`, which names a slot, where only `<object>` is allowed
+    $DATA/broken-wires.gltf: warning: Active object `indicator`: read in part: left out: has a wire from `lit` to `switch.on`, which names slot `on` of `switch`, which is an output; has a wire from `lit` to `switch.on.too`, which is not a reference to a slot; has a wire of every slot to `indicator`, which connects no slot
+    $DATA/broken-wires.gltf: error: Active object `ghost`: left out: names group `ghost-hinge` in state `on`, which is not a node of the model
+    $DATA/broken-wires.gltf: warning: Active object `indicator`: read in part: left out: has a wire of every slot to `ghost`, which names `ghost`, neither an active object nor a light of the model

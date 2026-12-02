@@ -309,6 +309,53 @@ def wires() -> Json:
     )
 
 
+def broken_wires() -> Json:
+    """The wires the importer leaves out, each for another reason; the
+    objects stay, with the wires that are fine. The ghost is left out on
+    the first pass, so the wire to it breaks on the second one."""
+    switch = {
+        "name": "switch",
+        "version": "1.0",
+        "slots": [
+            {"name": "on", "type": "boolean", "direction": "output"},
+            {"name": "level", "type": "factor", "direction": "variable"},
+            {"name": "reset", "type": "boolean", "direction": "input"},
+        ],
+        "wires": {
+            "on": ["indicator", "nowhere.on", "bulb.intensity", "bulb"],
+            "level": ["indicator.level", "bulb.intensity"],
+            "reset": "indicator",
+            "missing": "indicator",
+            "": "bulb.enabled",
+        },
+    }
+    indicator = {
+        "name": "indicator",
+        "version": "1.0",
+        "slots": [
+            {"name": "on", "type": "boolean", "direction": "input"},
+            {"name": "lit", "type": "boolean", "direction": "output"},
+        ],
+        "wires": {"lit": ["switch.on", "switch.on.too"], "": ["indicator", "ghost"]},
+    }
+    ghost = {
+        "name": "ghost",
+        "version": "1.0",
+        "slots": [{"name": "lit", "type": "boolean", "direction": "input"}],
+        "states": {"off": {}, "on": {"ghost-hinge": [{"rotate.y": 1}]}},
+    }
+    return document(
+        [
+            {"name": "room", "children": [1, 2, 3]},
+            {"name": "switch"},
+            {"name": "indicator"},
+            light_node("bulb", 0),
+        ],
+        objects=[switch, indicator, ghost],
+        punctual=[{"type": "point"}],
+    )
+
+
 MODELS = {
     "hierarchy": hierarchy,
     "lights": lights,
@@ -319,6 +366,7 @@ MODELS = {
     "dropped": dropped,
     "newer": newer,
     "wires": wires,
+    "broken-wires": broken_wires,
 }
 
 
