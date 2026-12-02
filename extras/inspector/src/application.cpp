@@ -141,10 +141,7 @@ namespace inspector {
 		}
 		if (auto result = loader_.take()) apply(std::move(*result));
 
-		bool moved = false;
-		for (size_t index = 0; index < animations_.size() && index < storage_.size(); ++index)
-			moved = animations_[index].advance(storage_[index], elapsed.count()) || moved;
-		if (moved) redraw();
+		if (animator_.update(model_, elapsed.count())) redraw();
 
 		// the listeners of the axis commands ran before this
 		if (camera_moved_ || pixel_size() != frame_size_) update_camera();
@@ -166,7 +163,7 @@ namespace inspector {
 			glm::vec2 const ndc{2.0f * pointer->x / static_cast<float>(window.width) - 1.0f,
 			                    1.0f - 2.0f * pointer->y / static_cast<float>(window.height)};
 			auto const aspect = static_cast<float>(frame_size_.width) / static_cast<float>(frame_size_.height);
-			if (auto const aimed = model_.aim(camera_.ray_through(ndc, aspect), storage_)) aimed_ = aimed->object;
+			if (auto const aimed = model_.aim(camera_.ray_through(ndc, aspect), storage())) aimed_ = aimed->object;
 		}
 		if (aimed_ != previous) update_highlight();
 	}
@@ -177,8 +174,8 @@ namespace inspector {
 		// the object of the open menu, while the pointer is on the menu
 		auto const target = options_for_ ? options_for_ : aimed_;
 		std::vector<pyxel::draw_item> highlighted{};
-		if (target && *target < storage_.size()) {
-			auto const nodes = model_.highlighted_nodes(*target, storage_[*target]);
+		if (target && *target < storage().size()) {
+			auto const nodes = model_.highlighted_nodes(*target, storage()[*target]);
 			for (auto const& draw : draws_) {
 				if (std::ranges::binary_search(nodes, draw.node)) highlighted.push_back(draw);
 			}
@@ -258,79 +255,33 @@ namespace inspector {
 
 	namespace {
 		namespace gfx_ia = pyxel::gfx::interactions;
-
-		// the value of the slot of the name, if it has the type T
-		template <typename T>
-		T slot_of(gfx_ia::loaded_object const& object, gfx_ia::storage const& storage, std::string_view name, T def) {
-			for (size_t index = 0; index < object.slots.size() && index < storage.slots.size(); ++index) {
-				if (object.slots[index].name != name) continue;
-				if (auto const* value = std::get_if<T>(&storage.slots[index])) return *value;
-				break;
-			}
-			return def;
-		}
-
-		// the update expression of a light source, `enabled ? intensity : 0`
-		double light_intensity(gfx_ia::loaded_object const& object, gfx_ia::storage const& storage) {
-			if (!slot_of(object, storage, "enabled"sv, true)) return 0.0;
-			return slot_of(object, storage, "intensity"sv, gfx_ia::factor_t{1.0}).value;
-		}
 	}  // namespace
 
 	void application::next_slot_value(size_t object_index, size_t slot_index, gfx_ia::slot_value const& next) {
-		if (object_index >= model_.objects.size() || object_index >= storage_.size() ||
-		    object_index >= animations_.size())
-			return;
-		auto const& loaded = model_.objects[object_index];
-		auto& storage = storage_[object_index];
-		if (slot_index >= storage.slots.size() || slot_index >= loaded.object.slots.size()) return;
-		// only the states set an output slot
-		if (loaded.object.slots[slot_index].direction == gfx_ia::direction::output) return;
-
-		auto& slot = storage.slots[slot_index];
-		if (slot == next || slot.index() != next.index()) return;
-		slot = next;
-		settings_changed();
-
-		// until the input slots can trigger actions, an input of a geometry
-		// object only keeps its value
-		if (loaded.object.kind != gfx_ia::object_kind::light) return;
-
-		// the intensity factor moves from where it is now; update() redraws
-		// the glowing groups and the light as it goes
-		auto& animation = animations_[object_index];
-		animation.to_light(loaded.object, storage, light_intensity(loaded.object, storage));
-		if (!animation.running() && (!loaded.glowing.empty() || loaded.light)) redraw();
+		if (animator_.set_slot(model_, object_index, slot_index, next)) settings_changed();
 	}
 
 	void application::next_object_state(size_t object_index, size_t state_index) {
-		if (object_index >= model_.objects.size() || object_index >= storage_.size()) return;
+		if (object_index >= model_.objects.size() || object_index >= storage().size()) return;
 		auto const& object = model_.objects[object_index].object;
-		auto& storage = storage_[object_index];
-		if (!storage.state || state_index >= object.states.size()) return;
-		if (*storage.state == state_index || object_index >= animations_.size()) return;
-
-		// the channels move from where they are now; update() redraws the
-		// scene as they go, or here, if they got there at once
-		auto& animation = animations_[object_index];
-		animation.to_state(object, storage, state_index);
-		if (!animation.running()) redraw();
+		auto const& state = storage()[object_index].state;
+		if (!state || state_index >= object.states.size() || *state == state_index) return;
+		animator_.go_to(object_index, state_index);
 	}
 
 	void application::restore_slots(std::vector<kept_slot> const& slots) {
 		for (auto const& kept : slots) {
-			for (size_t object_index = 0; object_index < model_.objects.size() && object_index < storage_.size();
+			for (size_t object_index = 0; object_index < model_.objects.size() && object_index < storage().size();
 			     ++object_index) {
 				auto const& object = model_.objects[object_index].object;
 				if (object.name != kept.object) continue;
 
-				auto& storage = storage_[object_index];
+				auto& storage = animator_.storage()[object_index];
 				for (size_t index = 0; index < object.slots.size() && index < storage.slots.size(); ++index) {
 					auto const& slot = object.slots[index];
 					if (slot.name != kept.slot || slot.type != kept.type) continue;
 					storage.slots[index] = gfx_ia::retagged(kept.value, slot.type);
 				}
-				if (object.kind == gfx_ia::object_kind::light) storage.light = light_intensity(object, storage);
 			}
 		}
 	}
@@ -342,11 +293,11 @@ namespace inspector {
 
 		// one per object; glow_factors() skips the geometry-based ones
 		std::vector<double> light_factors(model_.objects.size(), 1.0);
-		for (size_t index = 0; index < light_factors.size() && index < storage_.size(); ++index)
-			light_factors[index] = storage_[index].light.value_or(1.0);
+		for (size_t index = 0; index < light_factors.size() && index < storage().size(); ++index)
+			light_factors[index] = storage()[index].light.value_or(1.0);
 
 		auto const glows = model_.glow_factors(light_factors);
-		auto const precise = model_.moves(storage_);
+		auto const precise = model_.moves(storage());
 		std::vector<glm::mat4> const moves(precise.begin(), precise.end());
 		draws_ = pyxel::draw_list(model_, moves, glows);
 		scene_->set_draws(draws_);
@@ -475,7 +426,7 @@ namespace inspector {
 
 	void application::draw_options_menu() {
 		static constexpr auto popup_id = "##object-options";
-		auto const open = options_for_ && *options_for_ < model_.objects.size() && *options_for_ < storage_.size();
+		auto const open = options_for_ && *options_for_ < model_.objects.size() && *options_for_ < storage().size();
 		if (!open) {
 			options_for_.reset();
 			// closed by Q, or the model got reloaded under it
@@ -510,7 +461,7 @@ namespace inspector {
 
 		auto const object_index = *options_for_;
 		auto const& object = model_.objects[object_index].object;
-		auto const& state = storage_[object_index].state;
+		auto const& state = storage()[object_index].state;
 		ImGui::SeparatorText(object.name.c_str());
 
 		// the labelled actions of the current state; the default
@@ -553,12 +504,10 @@ namespace inspector {
 
 			// every reload starts the objects over, from their defaults;
 			// the first one, from where the last run left them
-			storage_.clear();
-			storage_.reserve(model_.objects.size());
-			for (auto const& object : model_.objects)
-				storage_.push_back(object.object.storage);
-			animations_.assign(storage_.size(), {});
+			animator_.reset(model_);
 			if (kept_) restore_slots(kept_->slots);
+			// the wires settle the objects before the model is shown
+			animator_.start(model_);
 
 			update_title();
 			if (scene_) {
@@ -691,10 +640,10 @@ namespace inspector {
 	}
 
 	bool application::apply(size_t object_index, std::ptrdiff_t action) {
-		if (object_index >= model_.objects.size() || object_index >= storage_.size()) return false;
+		if (object_index >= model_.objects.size() || object_index >= storage().size()) return false;
 
 		auto const& object = model_.objects[object_index].object;
-		auto const& state = storage_[object_index].state;
+		auto const& state = storage()[object_index].state;
 		if (!state || *state >= object.states.size()) return false;
 
 		// a state with no actions has no edges; during a transition, the
@@ -702,7 +651,7 @@ namespace inspector {
 		auto const& machine = object.states[*state].machine;
 		auto const edge = machine.find(action);
 		if (edge == machine.end()) return false;
-		next_object_state(object_index, edge->second);
+		animator_.act(object_index, action);
 		return true;
 	}
 
@@ -714,13 +663,13 @@ namespace inspector {
 
 		// the pointer may have moved since the last frame
 		update_aim();
-		if (!aimed_ || *aimed_ >= model_.objects.size() || *aimed_ >= storage_.size()) return;
+		if (!aimed_ || *aimed_ >= model_.objects.size() || *aimed_ >= storage().size()) return;
 		options_for_ = aimed_;
 
 		// the highlight, as it is placed now
-		auto const precise = model_.moves(storage_);
+		auto const precise = model_.moves(storage());
 		std::vector<glm::mat4> const moves(precise.begin(), precise.end());
-		auto const nodes = model_.highlighted_nodes(*options_for_, storage_[*options_for_]);
+		auto const nodes = model_.highlighted_nodes(*options_for_, storage()[*options_for_]);
 		auto const box = model_.bounds(moves, nodes);
 		options_at_ = box.empty() ? camera_.target : (box.min + box.max) * 0.5f;
 	}
@@ -860,10 +809,10 @@ namespace inspector {
 		    .tone = tone_map_,
 		};
 
-		for (size_t object_index = 0; object_index < model_.objects.size() && object_index < storage_.size();
+		for (size_t object_index = 0; object_index < model_.objects.size() && object_index < storage().size();
 		     ++object_index) {
 			auto const& object = model_.objects[object_index].object;
-			auto const& storage = storage_[object_index];
+			auto const& storage = animator_.storage()[object_index];
 			for (size_t index = 0; index < object.slots.size() && index < storage.slots.size(); ++index) {
 				auto const& slot = object.slots[index];
 				result.slots.push_back(
