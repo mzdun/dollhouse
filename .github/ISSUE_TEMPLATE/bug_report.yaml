@@ -63,9 +63,9 @@ body:
       label: Version
       description: Which version of dollhouse was used?
       options:
-        - Current (v0.6.0)
-        - Previous (v0.5.0)
-        - Older, than v0.5.0
+        - Current (v0.7.0)
+        - Previous (v0.6.0)
+        - Older, than v0.6.0
         - Other, e.g. main branch
     validations:
       required: true

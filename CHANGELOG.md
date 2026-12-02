@@ -2,6 +2,38 @@
 
 All notable changes to this project will be documented in this file. See [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) and [COMMITS.md](COMMITS.md) for commit guidelines.
 
+## [0.7.0](https://github.com/mzdun/dollhouse/compare/v0.6.0...v0.7.0) (2026-12-02)
+
+### New Features
+
+- **engine**: claim a document for one run at a time ([e74f522](https://github.com/mzdun/dollhouse/commit/e74f522d0c0069a7fbb098c730936493c2b3d0f0))
+- **inspector**: list the wires of each active object ([2baf062](https://github.com/mzdun/dollhouse/commit/2baf062b4b3c27f8f9cb782f087ddf79a424b7ac))
+- **inspector**: bring the run showing a model to the front ([a87b03c](https://github.com/mzdun/dollhouse/commit/a87b03cda192ca8ea787b33268e9f406ace1504c))
+- **interactions**: read, check and write the wires within a model ([857c01e](https://github.com/mzdun/dollhouse/commit/857c01ed5e548cb9502a39c6ad0babe36d1a6c46))
+- **interactions**: resolve the wires of the loaded objects ([944835f](https://github.com/mzdun/dollhouse/commit/944835f785a229bc1566cadbd05d70d971fa6487))
+- **interactions**: run the wires on a tick of their own ([651b42c](https://github.com/mzdun/dollhouse/commit/651b42c5ef8b031c672613dd04e5d976b23e86ca))
+- **interactions**: size the startup phase to the wires of the model ([da669a7](https://github.com/mzdun/dollhouse/commit/da669a7e0dfc4bbb93144fa4aff2d74093a63beb))
+- **interactions**: move a wired variable with the transition of its channel ([ad5388b](https://github.com/mzdun/dollhouse/commit/ad5388bc46921d1105c6c5cacfbe34d1ee588634))
+- **math**: add checked_cast and checked_round for range-checked unit conversions ([5919296](https://github.com/mzdun/dollhouse/commit/5919296bd89ba7b210e200d5b9815daf18c12c96))
+- **sdl3**: bring the window to the front on request ([acfaf73](https://github.com/mzdun/dollhouse/commit/acfaf73de47ea5c650dad11fd0bc3972a9b3d54b))
+- **shapes**: expose the variant of the build as shapes.__variant__ ([0a57532](https://github.com/mzdun/dollhouse/commit/0a57532c4cf9b031a0a08fe5302b59ff1b7c82d3))
+- **verify**: print the wires of each active object ([d2b092b](https://github.com/mzdun/dollhouse/commit/d2b092b9bdb85938c4734e7bb8f914f8673ab6a7))
+
+### Bug Fixes
+
+- **shapes**: reject the model names Windows cannot create ([68a555e](https://github.com/mzdun/dollhouse/commit/68a555e2fd0161a3aab38aa980eb0b02728e6354))
+
+### Documentation
+
+- name the root file of a project consistently ([c6ac564](https://github.com/mzdun/dollhouse/commit/c6ac5641b9576bac1c8dbaad15a66ca5d4544d90))
+- **interactions**: wire the active objects of one model together ([a7db7e8](https://github.com/mzdun/dollhouse/commit/a7db7e8498c1678ab7a8b16d8c8d60a7ebbe40a6))
+- **plans**: set up an external model once for every node placing it ([aa9ef1f](https://github.com/mzdun/dollhouse/commit/aa9ef1f56e3d811072e76dc911c443c80b5adafa))
+- **plans**: hand the house over to the viewer in memory ([eb92eee](https://github.com/mzdun/dollhouse/commit/eb92eee0dba5df32bb9eb9eb40b1df7492984df5))
+- **roadmap**: plan wires within one model ([5abcc7d](https://github.com/mzdun/dollhouse/commit/5abcc7dc117b27c94b407590262220f790ea2187))
+- **roadmap**: hand files over to an already opened viewer ([db277c7](https://github.com/mzdun/dollhouse/commit/db277c77e4a569ca9d12c2dc341049284857c345))
+- **roadmap**: finish the wires within one model ([52c5b74](https://github.com/mzdun/dollhouse/commit/52c5b74d299115127807786ddef4599d53841fe2))
+- **shapes**: advise python -P -m shapes in the help of -d ([8d15b07](https://github.com/mzdun/dollhouse/commit/8d15b0702383064c3a447b10be303fc8253ae9b4))
+
 ## [0.6.0](https://github.com/mzdun/dollhouse/compare/v0.5.0...v0.6.0) (2026-12-02)
 
 ### New Features
