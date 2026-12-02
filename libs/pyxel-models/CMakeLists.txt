@@ -4,6 +4,7 @@
 configure_file(src/version.hpp.in include/pyxel/version.hpp @ONLY)
 
 set(SRCS
+    include/pyxel/base/nofmt.hpp
     include/pyxel/base/str.hpp
     include/pyxel/math.hpp
     include/pyxel/math/aabb.hpp
