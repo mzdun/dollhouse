@@ -229,8 +229,8 @@ namespace pyxel::ui {
 		}
 
 		struct gamepad_key {
-			ImGuiKey key;
-			input::gamepad_button button;
+			ImGuiKey key{};
+			input::gamepad_button button{};
 		};
 
 		constexpr gamepad_key gamepad_buttons[] = {

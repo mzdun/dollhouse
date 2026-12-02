@@ -68,7 +68,7 @@ namespace pyxel::gfx::interactions {
 
 	// An output slot or a variable some state of the object sets.
 	struct slot_channel {
-		size_t slot;  // into loaded_object::slots
+		size_t slot{};  // into loaded_object::slots
 		timing transition{};
 
 		bool operator==(slot_channel const&) const = default;
@@ -90,7 +90,7 @@ namespace pyxel::gfx::interactions {
 	inline constexpr std::ptrdiff_t default_interaction = -1;
 
 	struct loaded_state {
-		state_name name;
+		state_name name{};
 		// The outgoing edges: an index into loaded_object::actions, or
 		// default_interaction, to an index into loaded_object::states. A
 		// state with no outgoing actions has no edges, not even the default
@@ -130,9 +130,9 @@ namespace pyxel::gfx::interactions {
 	// the object to an input slot or a variable of an object of the same
 	// list of loaded objects.
 	struct loaded_wire {
-		size_t from;    // into loaded_object::slots of this object
-		size_t object;  // into the loaded_objects, and loaded_model::objects
-		size_t slot;    // into loaded_object::slots of that object
+		size_t from{};    // into loaded_object::slots of this object
+		size_t object{};  // into the loaded_objects, and loaded_model::objects
+		size_t slot{};    // into loaded_object::slots of that object
 
 		bool operator==(loaded_wire const&) const = default;
 	};
@@ -140,7 +140,7 @@ namespace pyxel::gfx::interactions {
 	// ---- active objects --------------------------------------------------
 
 	struct loaded_object {
-		std::string name;
+		std::string name{};
 		object_kind kind{object_kind::geometry};
 		// as declared, or as synthesized for a light source; every default
 		// value is filled in

@@ -404,10 +404,10 @@ namespace pyxel::sdl3::gpu {
 
 			// every face from an offset D3D12 copies from
 			struct face_copy {
-				Uint32 level;
-				Uint32 face;
-				Uint32 offset;
-				std::span<std::byte const> bytes;
+				Uint32 level{};
+				Uint32 face{};
+				Uint32 offset{};
+				std::span<std::byte const> bytes{};
 			};
 			std::vector<face_copy> faces{};
 			Uint64 size{};

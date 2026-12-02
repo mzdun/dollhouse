@@ -15,12 +15,12 @@
 namespace shapes::glue {
 	// Python name and units of a derived measure, like area or volume
 	struct measure_names {
-		char const* name;
-		char const* doc;
-		char const* base_unit;  // for the docstring of `value`, e.g. "square meters"
-		char const* cm_arg;     // keyword argument and suffix of `to_...`, e.g. "cm2"
-		char const* mm_arg;
-		char const* cm_symbol;  // for __str__, e.g. "cm²"
+		char const* name{};
+		char const* doc{};
+		char const* base_unit{};  // for the docstring of `value`, e.g. "square meters"
+		char const* cm_arg{};     // keyword argument and suffix of `to_...`, e.g. "cm2"
+		char const* mm_arg{};
+		char const* cm_symbol{};  // for __str__, e.g. "cm²"
 	};
 
 	// `Measure` stores the base unit (m², m³), `InCm` and `InMm` are the same

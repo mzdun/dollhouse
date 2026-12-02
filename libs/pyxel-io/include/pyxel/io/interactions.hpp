@@ -17,16 +17,16 @@ namespace pyxel::io::interactions {
 	struct note {
 		enum kind { upgraded, ignored, dropped };
 
-		std::string object;  // the name of the active object, if it has one
-		kind what;
-		std::string reason;  // for the user, e.g. "version 2.0 is not supported"
+		std::string object{};  // the name of the active object, if it has one
+		kind what{};
+		std::string reason{};  // for the user, e.g. "version 2.0 is not supported"
 
 		bool operator==(note const&) const = default;
 	};
 
 	struct parsed {
-		gfx::interactions::active_objects objects;
-		std::vector<note> notes;
+		gfx::interactions::active_objects objects{};
+		std::vector<note> notes{};
 
 		bool operator==(parsed const&) const = default;
 	};

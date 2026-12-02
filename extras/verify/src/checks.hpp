@@ -13,10 +13,10 @@ namespace verify {
 	enum class action { ok, upgraded, partial, left_out };
 
 	struct diagnostic {
-		verify::severity severity;
-		std::string object;  // the active object, if the problem is in one
-		action step;
-		std::string message;
+		verify::severity severity{};
+		std::string object{};  // the active object, if the problem is in one
+		action step{};
+		std::string message{};
 	};
 
 	// What Assimp logged while it read the model, what the importer said

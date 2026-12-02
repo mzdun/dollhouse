@@ -19,8 +19,8 @@ namespace pyxel::io::glb {
 	inline constexpr size_t chunk_header_size = 8;
 
 	struct chunk {
-		std::uint32_t type;
-		std::span<std::byte const> data;
+		std::uint32_t type{};
+		std::span<std::byte const> data{};
 	};
 
 	// true, if `bytes` start with the header of a GLB 2 binary

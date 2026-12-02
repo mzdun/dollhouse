@@ -25,7 +25,7 @@ namespace pyxel::rng::testing {
 
 		// non-negative only: the lattice is indexed with unsigned coordinates
 		struct point {
-			float x, y, z;
+			float x{}, y{}, z{};
 		};
 		constexpr point samples[] = {
 		    {0.5f, 0.5f, 0.5f},    {0.25f, 1.75f, 3.125f}, {10.3f, 2.7f, 0.9f},

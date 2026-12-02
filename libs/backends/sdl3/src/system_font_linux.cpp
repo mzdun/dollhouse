@@ -301,10 +301,10 @@ namespace pyxel::sdl3 {
 		}
 
 		struct matched_font {
-			std::string family;
-			std::filesystem::path file;
+			std::string family{};
+			std::filesystem::path file{};
 			// of the font in a collection
-			std::uint32_t index;
+			std::uint32_t index{};
 		};
 
 		std::optional<matched_font> match(FcConfig* config, fonts::request const& request) {

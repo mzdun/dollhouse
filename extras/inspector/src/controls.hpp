@@ -31,16 +31,16 @@ namespace inspector {
 	// how fast the orbiting camera goes
 	struct orbit_speeds {
 		// radians for a second of a key held, or a stick pushed all the way
-		float turn_per_second;
+		float turn_per_second{};
 		// radians for a move of the mouse across the whole height of the
 		// window
-		float turn_per_window;
+		float turn_per_window{};
 		// e^zoom for a second of a key held, or a trigger pressed all the way
-		float zoom_per_second;
-		float zoom_per_notch;
+		float zoom_per_second{};
+		float zoom_per_notch{};
 		// distances to the origin, for a second of a key held, or a stick
 		// pushed all the way
-		float truck_per_second;
+		float truck_per_second{};
 	};
 
 	// the defaults; a mouse drag of a truck moves the origin with the

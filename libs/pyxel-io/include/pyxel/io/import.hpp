@@ -48,28 +48,28 @@ namespace pyxel::io {
 	struct log_line {
 		enum kind { verbose, debug, info, warning, error };
 
-		kind level;
-		std::string text;
+		kind level{};
+		std::string text{};
 
 		bool operator==(log_line const&) const = default;
 	};
 
 	struct imported_model {
-		gfx::loaded_model model;
+		gfx::loaded_model model{};
 		// what Assimp logged, in the order it was logged
-		std::vector<log_line> log;
+		std::vector<log_line> log{};
 		// what the importer did to the active objects, other than reading
 		// them as they are: the ones it dropped, by a rule or by their
 		// version, and the ones it upgraded or read in part, for the
 		// viewer to tell the user (see The reading side in
 		// docs/model-interactions.md)
-		std::vector<interactions::note> notes;
+		std::vector<interactions::note> notes{};
 		// the files to watch for changes of the model: the model itself
 		// first, then each file Assimp opened or looked for (the buffers of
 		// a `.gltf`, the material library of an `.obj`) and the external
 		// textures of the materials, which Assimp names, but does not
 		// open; each file once, in the order of first use
-		std::vector<source_file> sources;
+		std::vector<source_file> sources{};
 	};
 
 	// Thrown by import_model(), with the files it read or looked for before
@@ -85,7 +85,7 @@ namespace pyxel::io {
 
 	private:
 		// shared, so a copy of the exception does not throw
-		std::shared_ptr<std::vector<source_file> const> sources_;
+		std::shared_ptr<std::vector<source_file> const> sources_{};
 	};
 
 	// Reads a model in any format Assimp reads, with the importer of ours

@@ -51,8 +51,8 @@ namespace pyxel::rng {
 		// continuous across zero and repeats every 256 units. Infinities and
 		// NaN land in cell 0 with a NaN offset, making the noise NaN
 		struct cell {
-			unsigned index;
-			float offset;
+			unsigned index{};
+			float offset{};
 		};
 
 		cell cell_of(float v) noexcept {
