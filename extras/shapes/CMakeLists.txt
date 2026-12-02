@@ -62,11 +62,12 @@ set(SRCS
 
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${SRCS})
 
-pybind11_add_module(shapes SHARED ${SRCS})
+# a module, not a shared library: nothing links to it, so MSVC writes no
+# import library, which would end up in the packages
+pybind11_add_module(shapes MODULE ${SRCS})
 
 set_target_properties(shapes PROPERTIES
     OUTPUT_NAME __init__
-    ARCHIVE_OUTPUT_NAME shapes
     PDB_NAME shapes
     RUNTIME_OUTPUT_DIRECTORY ${SHAPES_PACKAGE_DIR}
     LIBRARY_OUTPUT_DIRECTORY ${SHAPES_PACKAGE_DIR}
