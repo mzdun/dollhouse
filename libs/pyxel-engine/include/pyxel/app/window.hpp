@@ -153,6 +153,10 @@ namespace pyxel::app {
 		virtual void show() = 0;
 		// UTF-8
 		virtual void set_title(std::string const& title) = 0;
+		// Brings the window to the front, restoring it, when it is
+		// minimized. The OS may keep the focus where it is (it does not let
+		// a process steal it), and only make the window ask for it.
+		virtual void raise() {}
 		virtual void set_cursor(cursor shape) { static_cast<void>(shape); }
 		// With an area, the window takes text, sent as text_entered (and,
 		// on some OSes, opens a keyboard on the screen); with none, it

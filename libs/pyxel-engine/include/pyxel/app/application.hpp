@@ -89,6 +89,8 @@ namespace pyxel::app {
 		// window API; reaches the window only while run() is going (from
 		// setup() to shutdown()), does nothing otherwise
 		void set_title(std::string const& title);
+		// see window::raise()
+		void raise_window();
 		// see window::open_file(); without a window, `done` gets nothing at
 		// once
 		void open_file(open_file_options const& options, open_file_callback done);
