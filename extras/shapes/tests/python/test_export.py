@@ -6,6 +6,7 @@ pointing out of the solid, flat across the sharp edges and smooth across the
 ones within the smoothing angle of the group."""
 
 import math
+import re
 from pathlib import Path
 
 import pytest
@@ -252,3 +253,34 @@ def test_model_name_creates_subdirectories(tmp_path: Path, name: str, expected: 
 def test_model_name_cannot_leave_output_directory(name: str):
     with pytest.raises(ValueError, match="leaves the output directory"):
         shapes.library.model(_named_model(name))
+
+
+@pytest.mark.parametrize(
+    "name,message",
+    [
+        ("nul\0byte", "model `nul\\0byte`: the name has a NUL character"),
+        ("c:chair", "has a `:`"),
+        ("chair:stream", "has a `:`"),
+        ("CON", "`CON` is a device name on Windows"),
+        ("nul", "`nul` is a device name on Windows"),
+        ("Aux.chair", "`Aux` is a device name on Windows"),
+        ("prn /chair", "`prn` is a device name on Windows"),
+        ("group/com1", "`com1` is a device name on Windows"),
+        ("lpt0\\chair", "`lpt0` is a device name on Windows"),
+        ("com¹", "`com¹` is a device name on Windows"),
+    ],
+)
+def test_model_name_must_be_portable(name: str, message: str):
+    with pytest.raises(ValueError, match=re.escape(message)):
+        shapes.library.model(_named_model(name))
+
+
+@pytest.mark.parametrize(
+    "name", ["console", "com", "com10", "lpt", "nul-light", "chair.con", "a/connect"]
+)
+def test_model_name_close_to_reserved(tmp_path: Path, name: str):
+    shapes.library.model(_named_model(name))
+    shapes.library.output_directory = tmp_path
+    (path,) = shapes.library.build_models()
+    assert Path(path).resolve() == (tmp_path / f"{name}.obj").resolve()
+    assert Path(path).is_file()

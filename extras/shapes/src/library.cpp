@@ -13,6 +13,8 @@
 #include <utility>
 #include <vector>
 
+using namespace std::literals;
+
 namespace shapes {
 	namespace {
 		using pyxel::io::export_format;
@@ -27,9 +29,51 @@ namespace shapes {
 			return it == formats.end() ? nullptr : &*it;
 		}
 
+		// the device Windows keeps the path element for, whatever its
+		// extension: CON, PRN, AUX, NUL, COM0-9 or LPT0-9, with the
+		// superscript digits 1-3 too, in any case, before the first dot and
+		// the spaces in front of it; empty for any other element
+		std::u8string_view windows_device(std::u8string_view element) {
+			auto stem = element.substr(0, element.find(u8'.'));
+			while (stem.ends_with(u8' '))
+				stem.remove_suffix(1);
+
+			std::string upper{};
+			upper.reserve(stem.size());
+			for (auto const ch : stem) {
+				auto const narrow = static_cast<char>(ch);
+				upper.push_back(narrow >= 'a' && narrow <= 'z' ? static_cast<char>(narrow - 'a' + 'A') : narrow);
+			}
+
+			if (upper == "CON"sv || upper == "PRN"sv || upper == "AUX"sv || upper == "NUL"sv) return stem;
+			if (!upper.starts_with("COM"sv) && !upper.starts_with("LPT"sv)) return {};
+			auto const number = std::string_view{upper}.substr(3);
+			if (number.size() == 1 && number[0] >= '0' && number[0] <= '9') return stem;
+			// U+00B9, U+00B2 and U+00B3, in UTF-8
+			if (number == "\xC2\xB9"sv || number == "\xC2\xB2"sv || number == "\xC2\xB3"sv) return stem;
+			return {};
+		}
+
 		// path of the model file, relative to the output directory; both "/"
 		// and "\\" separate the subdirectories, but the path must stay inside
+		// and be one every platform can create
 		std::filesystem::path model_file(std::string_view name, std::string_view extension) {
+			// a NUL would end the path early, and the message too, so it is
+			// shown as "\0"; a colon names a drive or an alternate data
+			// stream on Windows
+			if (name.find('\0') != std::string_view::npos) {
+				std::string shown{};
+				for (auto const ch : name) {
+					if (ch == '\0')
+						shown.append("\\0"sv);
+					else
+						shown.push_back(ch);
+				}
+				throw std::invalid_argument(std::format("model `{}`: the name has a NUL character", shown));
+			}
+			if (name.find(':') != std::string_view::npos)
+				throw std::invalid_argument(std::format("model `{}`: the name has a `:`", name));
+
 			auto filename = std::format("{}.{}", name, extension);
 			// on POSIX "\\" is a regular character, which lexically_normal()
 			// leaves alone; both separators must mean the same everywhere
@@ -39,6 +83,14 @@ namespace shapes {
 			// removed by lexically_normal() and the path is never empty or "."
 			if (path.has_root_path() || *path.begin() == "..") {
 				throw std::invalid_argument(std::format("model `{}`: the name leaves the output directory", name));
+			}
+			for (auto const& element : path) {
+				auto const text = element.u8string();
+				auto const device = windows_device(text);
+				if (!device.empty()) {
+					throw std::invalid_argument(
+					    std::format("model `{}`: `{}` is a device name on Windows", name, pyxel::as_sv(device)));
+				}
 			}
 			return path;
 		}

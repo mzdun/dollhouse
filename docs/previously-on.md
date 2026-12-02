@@ -26,6 +26,7 @@ The finished stages and items of the [roadmap](./roadmap.md) are kept here, so t
   - [x] Wires and the startup burst move from Stage 4 to the Inspector, which needs them to run a single model
   - [x] A wire into a variable moves it with the transition of its `set` channel, timed on its own; of a state and a wire, the later one takes the slot over
   - [x] `verify` test of the broken wires within one model
+- [x] Model names: reject `\0`, `:` and the reserved names of Windows (`CON`, `NUL`, ...), which still pass the check of the output directory
 
 ## Stage 0: interactions in models
 
