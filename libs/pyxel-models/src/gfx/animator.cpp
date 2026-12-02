@@ -1,10 +1,13 @@
 // Copyright (c) 2026 Marcin Zdun
 // This code is licensed under MIT license (see LICENSE for details)
 
+#include <algorithm>
+#include <optional>
 #include <pyxel/gfx/animator.hpp>
 #include <string_view>
 #include <utility>
 #include <variant>
+#include <vector>
 
 using namespace std::literals;
 
@@ -28,7 +31,127 @@ namespace pyxel::gfx::interactions {
 		}
 
 		bool sends(slot const& declared) noexcept { return declared.direction != direction::input; }
+
+		// the slots of the model as one list, with the wires between them
+		class wire_graph {
+		public:
+			explicit wire_graph(loaded_model const& model) {
+				first_.reserve(model.objects.size());
+				size_t count = 0;
+				for (auto const& active : model.objects) {
+					first_.push_back(count);
+					count += active.object.slots.size();
+				}
+				next_.resize(count);
+				for (size_t object = 0; object < model.objects.size(); ++object) {
+					auto const& loaded = model.objects[object].object;
+					for (auto const& wire : loaded.wires) {
+						if (wire.from >= loaded.slots.size() || wire.object >= model.objects.size() ||
+						    wire.slot >= model.objects[wire.object].object.slots.size())
+							continue;
+						next_[first_[object] + wire.from].push_back(first_[wire.object] + wire.slot);
+					}
+				}
+			}
+
+			size_t size() const noexcept { return next_.size(); }
+			std::vector<size_t> const& wires_of(size_t node) const noexcept { return next_[node]; }
+
+			slot_ref ref_of(size_t node) const noexcept {
+				auto const it = std::ranges::upper_bound(first_, node);
+				auto const object = static_cast<size_t>(it - first_.begin()) - 1;
+				return {.object = object, .slot = node - first_[object]};
+			}
+
+		private:
+			std::vector<size_t> first_{};
+			std::vector<std::vector<size_t>> next_{};
+		};
+
+		// the greedy line: from every slot, the wire with the longest way on
+		class greedy_lines {
+		public:
+			explicit greedy_lines(wire_graph const& graph)
+			    : graph_{graph}, mark_(graph.size(), mark::new_one), depth_(graph.size()), next_(graph.size()) {
+				for (size_t node = 0; node < graph.size(); ++node)
+					visit(node);
+			}
+
+			std::optional<size_t> next(size_t node) const noexcept { return next_[node]; }
+
+		private:
+			enum class mark { new_one, on_the_way, done };
+
+			// depth-first; a wire back to a slot on the way closes a cycle,
+			// longer than any line coming to an end, so the line takes it
+			void visit(size_t node) {
+				if (mark_[node] != mark::new_one) return;
+				mark_[node] = mark::on_the_way;
+				for (auto const target : graph_.wires_of(node)) {
+					visit(target);
+					auto const depth = mark_[target] == mark::on_the_way ? cycle_ : depth_[target] + 1;
+					if (next_[node] && depth <= depth_[node]) continue;
+					depth_[node] = depth;
+					next_[node] = target;
+				}
+				mark_[node] = mark::done;
+			}
+
+			wire_graph const& graph_;
+			// longer than any line with no cycle, which has fewer hops than
+			// there are slots
+			size_t cycle_{graph_.size() + 1};
+			std::vector<mark> mark_;
+			std::vector<size_t> depth_;
+			std::vector<std::optional<size_t>> next_;
+		};
+
+		struct line {
+			size_t length{};
+			std::optional<size_t> met_at{};
+		};
+
+		// Floyd's hare and tortoise along the greedy line from `start`
+		line run_line(greedy_lines const& lines, size_t start) {
+			auto tortoise = start;
+			auto hare = start;
+			size_t hops = 0;
+			for (size_t steps = 1;; ++steps) {
+				for (int leap = 0; leap < 2; ++leap) {
+					auto const next = lines.next(hare);
+					if (!next) return {.length = hops};
+					hare = *next;
+					++hops;
+				}
+				tortoise = *lines.next(tortoise);
+				if (tortoise == hare) return {.length = steps, .met_at = hare};
+			}
+		}
 	}  // namespace
+
+	burst_plan plan_burst(loaded_model const& model) {
+		wire_graph const graph{model};
+		greedy_lines const lines{graph};
+
+		burst_plan result{};
+		std::vector<bool> on_cycle(graph.size(), false);
+		for (size_t node = 0; node < graph.size(); ++node) {
+			// only the output slots and the variables have wires
+			if (graph.wires_of(node).empty()) continue;
+			auto const [length, met_at] = run_line(lines, node);
+			result.ticks = std::max(result.ticks, static_cast<unsigned>(length));
+			if (!met_at || on_cycle[*met_at]) continue;
+
+			// once per cycle, wherever the lines run into it
+			auto at = *met_at;
+			do {
+				on_cycle[at] = true;
+				at = *lines.next(at);
+			} while (at != *met_at);
+			result.cycles.push_back(graph.ref_of(*met_at));
+		}
+		return result;
+	}
 
 	void animator::reset(loaded_model const& model) {
 		storage_.clear();
@@ -45,7 +168,7 @@ namespace pyxel::gfx::interactions {
 		changed_ = false;
 	}
 
-	void animator::start(loaded_model const& model) {
+	burst_plan animator::start(loaded_model const& model) {
 		if (storage_.size() != model.objects.size()) reset(model);
 
 		// the storage may have been restored since reset(): the light
@@ -62,11 +185,13 @@ namespace pyxel::gfx::interactions {
 		remember_slots();
 		register_all(model);
 
+		auto plan = plan_burst(model);
 		immediate_ = true;
-		for (unsigned index = 0; index < burst; ++index)
+		for (unsigned index = 0; index < plan.ticks; ++index)
 			run_tick(model);
 		immediate_ = false;
 		since_tick_ = 0;
+		return plan;
 	}
 
 	bool animator::update(loaded_model const& model, double seconds) {

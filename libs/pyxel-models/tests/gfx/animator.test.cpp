@@ -43,6 +43,30 @@ namespace pyxel::gfx::interactions::testing {
 			return model;
 		}
 
+		loaded_model model_of(active_objects const& objects, strings const& lights = {}) {
+			loaded_model model{};
+			for (auto& object : load(objects, lights))
+				model.objects.push_back({.object = std::move(object)});
+			return model;
+		}
+
+		// a boolean variable passing what it gets on along its wires
+		geo_active_object relay(std::string const& name, std::vector<wire> wires) {
+			return {
+			    .name = name,
+			    .slots = {slot{"enabled", slot_type::boolean, direction::variable}},
+			    .wires = std::move(wires),
+			};
+		}
+
+		geo_active_object button(std::vector<wire> wires) {
+			return {
+			    .name = "button",
+			    .slots = {slot{"enabled", slot_type::boolean, direction::output}},
+			    .wires = std::move(wires),
+			};
+		}
+
 		bool enabled(animator const& runtime, size_t object) {
 			return std::get<bool>(runtime.storage()[object].slots[0]);
 		}
@@ -187,5 +211,54 @@ namespace pyxel::gfx::interactions::testing {
 		EXPECT_FALSE(runtime.set_slot(model, relay_index, 0, factor_t{0.5}));
 		EXPECT_FALSE(runtime.set_slot(model, relay_index, 5, false));
 		EXPECT_FALSE(runtime.set_slot(model, 7, 0, false));
+	}
+
+	// ---- plan_burst ------------------------------------------------------
+
+	TEST(gfx_animator, plan_follows_the_longest_line) {
+		// switch -> relay -> bulb
+		EXPECT_EQ(plan_burst(chain()), (burst_plan{.ticks = 2}));
+
+		// with no wires, one tick takes the restored slots
+		EXPECT_EQ(plan_burst(model_of({button({})})), (burst_plan{.ticks = 1}));
+		EXPECT_EQ(plan_burst(loaded_model{}), (burst_plan{.ticks = 1}));
+
+		// the button reaches the bulb at once, and through three relays
+		auto const fork = model_of(
+		    {
+		        button({{"", "first"}, {"", "bulb"}}),
+		        relay("first", {{"", "second"}}),
+		        relay("second", {{"", "bulb"}}),
+		    },
+		    strings{"bulb"});
+		EXPECT_EQ(plan_burst(fork), (burst_plan{.ticks = 3}));
+	}
+
+	TEST(gfx_animator, plan_finds_the_cycles) {
+		// a <-> b: the hare and the tortoise meet where they started, after
+		// two steps
+		auto const ring = model_of({relay("a", {{"", "b"}}), relay("b", {{"", "a"}, {"", "bulb"}})}, strings{"bulb"});
+		EXPECT_EQ(plan_burst(ring), (burst_plan{.ticks = 2, .cycles = {{.object = 0, .slot = 0}}}));
+
+		// the line from the button runs into the same cycle, and they
+		// meet on b; the lines of a and b find it again
+		auto const lead_in = model_of(
+		    {button({{"", "a"}}), relay("a", {{"", "b"}}), relay("b", {{"", "a"}, {"", "bulb"}})}, strings{"bulb"});
+		EXPECT_EQ(plan_burst(lead_in), (burst_plan{.ticks = 2, .cycles = {{.object = 2, .slot = 0}}}));
+
+		// the wire back wins over the one coming to an end, whichever
+		// comes first
+		auto const tie = model_of({relay("a", {{"", "b"}}), relay("b", {{"", "bulb"}, {"", "a"}})}, strings{"bulb"});
+		EXPECT_EQ(plan_burst(tie), (burst_plan{.ticks = 2, .cycles = {{.object = 0, .slot = 0}}}));
+
+		// a variable wired to itself
+		auto const loop = model_of({relay("self", {{"", "self"}})});
+		EXPECT_EQ(plan_burst(loop), (burst_plan{.ticks = 1, .cycles = {{.object = 0, .slot = 0}}}));
+
+		// the startup phase takes the plan, and a cycle stops it, as there
+		// is nothing in it to change
+		animator runtime{};
+		runtime.reset(ring);
+		EXPECT_EQ(runtime.start(ring), plan_burst(ring));
 	}
 }  // namespace pyxel::gfx::interactions::testing

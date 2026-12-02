@@ -20,13 +20,40 @@
 // are taken on it, too. The transitions follow the clock of the viewer, as
 // it comes in update(), so they move smoothly between the ticks.
 namespace pyxel::gfx::interactions {
+	// A slot of an active object of the model.
+	struct slot_ref {
+		size_t object{};  // into loaded_model::objects
+		size_t slot{};    // into loaded_object::slots of that object
+
+		bool operator==(slot_ref const&) const = default;
+	};
+
+	// The size of the startup phase of the model.
+	struct burst_plan {
+		// at least one, so the ticks take the restored slots
+		unsigned ticks{1};
+		// one slot of every cycle the lines ran into, where the hare and
+		// the tortoise first met on it, in the order of the lines
+		std::vector<slot_ref> cycles{};
+
+		bool operator==(burst_plan const&) const = default;
+	};
+
+	// Sizes the startup phase to the wires of the model (see Startup phase),
+	// as the longest of the lines the signals take: one from every output
+	// slot and variable with wires, as the first tick sends all of them. A
+	// line goes on greedily, from each slot to the one of its wires with the
+	// longest way on after it, a wire back into the slots already on the
+	// way taken before any other, as a cycle never ends. The hare (two hops a step) and the
+	// tortoise (one hop a step) run along it: a line the hare runs to the
+	// end of is as long as its hops, one where they meet, as many steps as
+	// it took them, and the slot they met at goes to the cycles.
+	burst_plan plan_burst(loaded_model const& model);
+
 	class animator {
 	public:
 		// the time between two ticks, in seconds
 		static constexpr double tick = 1.0 / 20;
-		// the ticks of the startup phase; a chain of wires longer than this
-		// gets its signal on the clock
-		static constexpr unsigned burst = 5;
 		// the ticks update() takes at most, however long the frame was; the
 		// rest of the time is dropped, so a stalled frame does not bring a
 		// flood of ticks after it
@@ -38,10 +65,12 @@ namespace pyxel::gfx::interactions {
 		// for example restored from a kept one, before start().
 		void reset(loaded_model const& model);
 
-		// The startup phase: `burst` ticks with no clock, the first one
-		// sending the value of every output slot and variable along its
-		// wires, with every transition immediate.
-		void start(loaded_model const& model);
+		// The startup phase: the ticks of plan_burst(), with no clock, the
+		// first one sending the value of every output slot and variable
+		// along its wires, with every transition immediate. Returns the
+		// plan it took; a signal still on its way after it, as in a cycle,
+		// goes on on the clock.
+		burst_plan start(loaded_model const& model);
 
 		// Advances the transitions by `seconds`, and takes every tick that
 		// passed since the last one. Returns true, if any channel of the

@@ -507,7 +507,15 @@ namespace inspector {
 			animator_.reset(model_);
 			if (kept_) restore_slots(kept_->slots);
 			// the wires settle the objects before the model is shown
-			animator_.start(model_);
+			auto const plan = animator_.start(model_);
+			log_.note(std::format("[Wires] {} startup tick(s)", plan.ticks));
+			for (auto const& [object, slot] : plan.cycles) {
+				auto const& loaded = model_.objects[object].object;
+				log_.warning(
+				    std::format("[Wires] The wires run in a cycle through `{}.{}`; its signals go on after "
+				                "the startup",
+				                loaded.name, loaded.slots[slot].name));
+			}
 
 			update_title();
 			if (scene_) {
