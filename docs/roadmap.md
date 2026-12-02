@@ -34,10 +34,10 @@ Independent of stages 1 and 2; a library, tested without UI.
 - [ ] Synthesize nodes for openings with models
 - [ ] Assign faces to rooms and walls
 - [ ] Paint materials, with room defaults and face overrides
-- [ ] Merge touching coplanar faces with the same material
+- [ ] Merge coplanar faces, as described in [Materials](./plans-schema.md#materials)
 - [ ] Read the sky box and the sun
 - [ ] Support `transform` on YAML nodes
-- [ ] Hand the house over to the viewer (decide: glb through `pyxel-io`, or in memory), keeping rooms and the openings between them for portal culling
+- [ ] Build the house model in memory and hand it over to the viewer, keeping rooms and the openings between them for portal culling
 
 ## Stage 4: Dollhouse MVP
 
