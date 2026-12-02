@@ -16,6 +16,7 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+#include "nofmt.hpp"
 
 // examples/models/rule_breakers.gltf: active objects breaking the rules of
 // docs/model-interactions.md, each with a cube of its own, whose `object`
@@ -91,10 +92,14 @@ namespace pyxel::io::testing {
 				EXPECT_FALSE(notes.contains(object));
 			} else if (expect.starts_with("Left out: "sv)) {
 				EXPECT_FALSE(kept.contains(object));
-				EXPECT_TRUE(notes[object].contains(expect));
+				EXPECT_TRUE(notes[object].contains(expect))
+				    << "  Expect: " << expect << "\n"
+				    << "   Notes:\n - " << std::format("{}", nofmt::join(notes[object], "\n - "sv));
 			} else if (expect.starts_with("Read in part: "sv)) {
 				EXPECT_TRUE(kept.contains(object) || lights.contains(object));
-				EXPECT_TRUE(notes[object].contains(expect));
+				EXPECT_TRUE(notes[object].contains(expect))
+				    << "  Expect: " << expect << "\n"
+				    << "   Notes:\n - " << std::format("{}", nofmt::join(notes[object], "\n - "sv));
 			} else {
 				// a problem of the model, which leaves no object to drop: the
 				// importer logs it
