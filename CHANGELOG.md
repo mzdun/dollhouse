@@ -2,6 +2,76 @@
 
 All notable changes to this project will be documented in this file. See [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) and [COMMITS.md](COMMITS.md) for commit guidelines.
 
+## [0.6.0](https://github.com/mzdun/dollhouse/compare/v0.5.0...v0.6.0) (2026-12-02)
+
+### New Features
+
+- keep the window and Inspector settings between runs ([2a9dc34](https://github.com/mzdun/dollhouse/commit/2a9dc34bb5a1a9a0ca8ed626aca71aff5a2f08bd))
+- watch the files with ReadDirectoryChangesW on Windows ([8d04908](https://github.com/mzdun/dollhouse/commit/8d04908c5adc86e0333d36217bf8ceb0d6d038b6))
+- watch the files with inotify on Linux ([330ed33](https://github.com/mzdun/dollhouse/commit/330ed3336c52fedcdab13403304882781ec401c0))
+- light the scene with the lights of the model ([2f8c848](https://github.com/mzdun/dollhouse/commit/2f8c848bc88c2c413c52e5d905a8bdaa0bf0d51f))
+- light the scene with the area lights of the model ([0042320](https://github.com/mzdun/dollhouse/commit/00423201dc4b6b93a8f15aab644943c3ef706222))
+- blend the semi-transparent meshes before the tone map ([33cb7d4](https://github.com/mzdun/dollhouse/commit/33cb7d4bfbfcedf2b80a18bfd95ffeea08c4f424))
+- split camera and sun settings, add log view ([b8a1ccc](https://github.com/mzdun/dollhouse/commit/b8a1ccc9d709b43cc37a83ee04604a94e4da40ed))
+- show the import log by verbosity level ([cce067c](https://github.com/mzdun/dollhouse/commit/cce067c2d9c105932bc5301ddb0d93b36c39a2fa))
+- start the import and emulation reports with a capital letter ([7a0eb12](https://github.com/mzdun/dollhouse/commit/7a0eb12747a9873cfb7c9b650e2815cff75a7a7f))
+- **engine**: cast a ray from the camera through the image ([46c7ece](https://github.com/mzdun/dollhouse/commit/46c7ece3193bfa34bfa4f6cbd804b100ea2a2dc6))
+- **engine**: keep the node of every draw item ([df6405a](https://github.com/mzdun/dollhouse/commit/df6405a77ed93a2f116ff285b4e5aae4a5c28b06))
+- **engine**: map many inputs to one command at once ([200f41c](https://github.com/mzdun/dollhouse/commit/200f41ca67d10e466b1f5588ce268e7f4ebb053a))
+- **engine**: map double clicks of the mouse buttons ([5e0f351](https://github.com/mzdun/dollhouse/commit/5e0f3511761851d00786ed9b1ef3fbaeb779e308))
+- **engine**: show the file dialog of the OS for opening a file ([c5abaef](https://github.com/mzdun/dollhouse/commit/c5abaefb78deb670ddc8488ef8f980c5ec318b66))
+- **inspector**: set the models in a studio ([4f25d68](https://github.com/mzdun/dollhouse/commit/4f25d68edbf504b3c5396eb4d7aeec74b15e325b))
+- **inspector**: dock the panels on the first run ([9825ce3](https://github.com/mzdun/dollhouse/commit/9825ce312c633f609644392d06109e3bd1d55ff2))
+- **inspector**: switch the VSync from the GPU Perf panel ([768aa06](https://github.com/mzdun/dollhouse/commit/768aa0624ec092b7a99e246f725a0fe2a0bba54e))
+- **inspector**: smooth the edges with FXAA or TAA ([a67a3dd](https://github.com/mzdun/dollhouse/commit/a67a3dd1950e84c10c5d488ea5919d703213d746))
+- **inspector**: set the anisotropic filtering and frames in flight ([e4165d7](https://github.com/mzdun/dollhouse/commit/e4165d7e5619f5304f7aba8c27a51c670fab0c53))
+- **inspector**: show the scene in HDR ([ea5393e](https://github.com/mzdun/dollhouse/commit/ea5393eb305d0c65bca8dbb6fdff07dab04cb8b5))
+- **inspector**: switch active objects between their states ([d47dc7f](https://github.com/mzdun/dollhouse/commit/d47dc7f92df9f8314a80ff276e2a272f7f45b6a0))
+- **inspector**: animate the actions and the light slots ([446cd16](https://github.com/mzdun/dollhouse/commit/446cd1684280e9ea6d1410e9cb01815b35a9cfba))
+- **inspector**: show the active object under the mouse pointer ([e529e09](https://github.com/mzdun/dollhouse/commit/e529e090f6bd6bc2ecd48f64de8f782ad8e5c023))
+- **inspector**: outline, activate and offer the actions of the aimed object ([d1a6be7](https://github.com/mzdun/dollhouse/commit/d1a6be788e41dd8a5a63b688426291c0c08af49e))
+- **inspector**: activate and offer the actions on a double click ([308d22f](https://github.com/mzdun/dollhouse/commit/308d22f27ef012403f2fa1d474d075ce10b415ca))
+- **inspector**: edit the float, angle, length and offset slots ([00f91d0](https://github.com/mzdun/dollhouse/commit/00f91d001f592214cf21987f6f03438b38302a91))
+- **inspector**: show the channels of the objects ([abe1b6b](https://github.com/mzdun/dollhouse/commit/abe1b6bde71f86fdd0d23376f9e52d74a330541b))
+- **inspector**: go to the object from its options popup ([f67235c](https://github.com/mzdun/dollhouse/commit/f67235c2bd67e2828ded89d67b6360c4209ff441))
+- **inspector**: send the edited slot value once the edit ends ([7389aa9](https://github.com/mzdun/dollhouse/commit/7389aa97b06a1856def7a6048d92697b7ebdcbb1))
+- **inspector**: show lengths in centimeters and drop trailing zeros ([93f32d1](https://github.com/mzdun/dollhouse/commit/93f32d19e17025cff99c70ddc0234185b2810b5d))
+- **inspector**: open another model with Ctrl+O ([ef5e955](https://github.com/mzdun/dollhouse/commit/ef5e9551750eae7f37d13257f4f1cea6f433d170))
+- **inspector**: show the warnings of the import in the log ([6fd782f](https://github.com/mzdun/dollhouse/commit/6fd782fdf4eece2009d7516d6b29887ea800107f))
+- **inspector**: keep the aimed object line, with "(nothing)" when idle ([d8e7504](https://github.com/mzdun/dollhouse/commit/d8e75046cfd8d04ab4c0e1d11a8a2329384e58ca))
+- **io**: keep what Assimp logs while it reads a model ([b271154](https://github.com/mzdun/dollhouse/commit/b271154af7a4c6f24cb627a6d050914874ff0cb6))
+- **models**: move the nodes by the stored channel values ([349cf1d](https://github.com/mzdun/dollhouse/commit/349cf1d822a981e2d55041b76ad200a7216d29e7))
+- **models**: play back the changes of state ([c8dfb61](https://github.com/mzdun/dollhouse/commit/c8dfb61937692277c77b877904072df8464b2ea4))
+- **models**: ease the transitions along their curves ([06bb90e](https://github.com/mzdun/dollhouse/commit/06bb90e740d5263268a01046f0ef597fbf5f5684))
+- **models**: find the active object a ray aims at ([c575964](https://github.com/mzdun/dollhouse/commit/c575964193f2cc14b79e8376227437dbd2b1bcec))
+- **models**: find the nodes an object highlights and their bounds ([b5f310e](https://github.com/mzdun/dollhouse/commit/b5f310ee99f1d8ec9a0f5f935d8fe5c017108220))
+- **models**: shade the exported meshes smooth within a smoothing angle ([1e4b9b3](https://github.com/mzdun/dollhouse/commit/1e4b9b3ee645d0c9848ab333e32fbd38d0c26794))
+- **sdl3-gpu**: outline the highlighted meshes ([278593b](https://github.com/mzdun/dollhouse/commit/278593b7d37bc5352b76fe3072aaebca93958b99))
+- **ui**: draw with the UI font of the desktop on Linux ([24c76fc](https://github.com/mzdun/dollhouse/commit/24c76fc38c527c6e2f0d82d984913e43baae8713))
+- **verify**: report what Assimp logged while it read the model ([f4895ed](https://github.com/mzdun/dollhouse/commit/f4895ed02df187009125821fdd90f3c6a5a0ad94))
+
+### Bug Fixes
+
+- work around Assimp 5.4.3 stat()/exists issue ([7ffbcad](https://github.com/mzdun/dollhouse/commit/7ffbcad61d83ad911cb13344cfcf7f59f82f278d))
+- **models**: add up the light over the shape of an area light ([0221fe3](https://github.com/mzdun/dollhouse/commit/0221fe36a2b668876d19d8d208a4715b882d7aab))
+- **ui**: save the layout when another dock tab is chosen ([9767ac6](https://github.com/mzdun/dollhouse/commit/9767ac660678f990af8133d3f175ae388428c799))
+
+### Documentation
+
+- tick the engine events and the OS font on the roadmap ([02a383c](https://github.com/mzdun/dollhouse/commit/02a383c770e5a6816c9a8ab81091f70ba7ef4402))
+- update the roadmap ([645aa06](https://github.com/mzdun/dollhouse/commit/645aa063eaa510fdd55680af99927eec248ad528))
+- tick the light sources from the model in the roadmap ([7cb7eee](https://github.com/mzdun/dollhouse/commit/7cb7eee64ad4ead14a9d8be4184a9c7be310e76c))
+- tick the floating-point color target in the roadmap ([f37caf0](https://github.com/mzdun/dollhouse/commit/f37caf0d2bc25096c148324007a3f70fd0bcd1a7))
+- postpone advanced glTF import steps ([6dde2ed](https://github.com/mzdun/dollhouse/commit/6dde2ed373e465edcb9de81ff494298dbb6cf714))
+- **interactions**: fail the import of lights sharing a name ([87f6f8b](https://github.com/mzdun/dollhouse/commit/87f6f8b5e3044bd059cc2d23b9474af8eb8e2f8d))
+- **roadmap**: tick off the interactions of the inspector ([2f3029b](https://github.com/mzdun/dollhouse/commit/2f3029b514480eed6d082b36097c00914f35206c))
+- **roadmap**: tick off the runtime and the UI controls of the inspector ([ee5dd19](https://github.com/mzdun/dollhouse/commit/ee5dd19b954c86245e05e438350e1318a2a43c43))
+- **roadmap**: tick off the controls for the inputs of the inspector ([f7afbe3](https://github.com/mzdun/dollhouse/commit/f7afbe380d61bfba07fdb149e8dad0721500fbf7))
+- **roadmap**: add the exact normals from the solid generators ([b2cef04](https://github.com/mzdun/dollhouse/commit/b2cef043d8014f3d41b6b249c362bbf7ab621897))
+- **roadmap**: add the cone angles of spot lights as synthesized inputs ([f0cb7c6](https://github.com/mzdun/dollhouse/commit/f0cb7c6f8635cf776af4a74f2a798888c15071ac))
+- **roadmap**: tick off the log view and the reports of the model checks ([57dce35](https://github.com/mzdun/dollhouse/commit/57dce35db6fdcfb455c546f44f8963c246ed722b))
+- **roadmap**: tick off the model checks of the stage 2 ([de29abb](https://github.com/mzdun/dollhouse/commit/de29abb73fa54dae5c7cec1db37e9b37e8ddc7cc))
+
 ## [0.5.0](https://github.com/mzdun/dollhouse/compare/v0.4.0...v0.5.0) (2026-11-29)
 
 ### New Features
