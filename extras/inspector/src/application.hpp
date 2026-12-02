@@ -8,7 +8,7 @@
 #include <optional>
 #include <pyxel/app/application.hpp>
 #include <pyxel/camera.hpp>
-#include <pyxel/gfx/animation.hpp>
+#include <pyxel/gfx/animator.hpp>
 #include <pyxel/gfx/loaded_model.hpp>
 #include <pyxel/handoff.hpp>
 #include <pyxel/io/interactions.hpp>
@@ -114,15 +114,17 @@ namespace inspector {
 		void set_levels(std::optional<pyxel::app::hdr_levels> const& levels);
 		pyxel::gfx::loaded_model const& model() const noexcept { return model_; }
 		// one per model().objects: the values of its slots and channels
-		std::vector<pyxel::gfx::interactions::storage> const& storage() const noexcept { return storage_; }
-		// sets an input slot or a variable of the object; for a light
-		// source, also starts the transition of its intensity factor, which
-		// update() plays back; ignores the output slots, a value of another
-		// type and the indices out of range
+		std::vector<pyxel::gfx::interactions::storage> const& storage() const noexcept { return animator_.storage(); }
+		// sets an input slot or a variable of the object, which the next
+		// tick of the animator sends along its wires and, for a light
+		// source, turns into a transition of its intensity factor; ignores
+		// the output slots, a value of another type and the indices out of
+		// range
 		void next_slot_value(size_t object, size_t slot, pyxel::gfx::interactions::slot_value const& next);
-		// starts the transition of the object to the state, which update()
-		// plays back, interrupting the one running; ignores the objects with
-		// no current state and the indices out of range
+		// requests the state of the object, for the next tick of the
+		// animator, which starts the transition to it, interrupting the one
+		// running; ignores the objects with no current state and the
+		// indices out of range
 		void next_object_state(size_t object, size_t state);
 		// the active object under the mouse pointer, into model().objects;
 		// empty while the pointer is over a panel or outside of the window
@@ -209,9 +211,9 @@ namespace inspector {
 
 		options options_{};
 		pyxel::gfx::loaded_model model_{};
-		std::vector<pyxel::gfx::interactions::storage> storage_{};
-		// one per storage_, the transition each object runs
-		std::vector<pyxel::gfx::interactions::animation> animations_{};
+		// the storage of the active objects, their transitions and the
+		// signals along the wires of the model
+		pyxel::gfx::interactions::animator animator_{};
 		pyxel::orbit orbit_{};
 		orbit_speeds speeds_{default_orbit_speeds()};
 		// what the orbit looks like now
