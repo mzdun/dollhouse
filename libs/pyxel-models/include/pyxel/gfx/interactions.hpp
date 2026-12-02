@@ -33,7 +33,7 @@ namespace pyxel::gfx::interactions {
 	// separate channels for the transitions; their missing items are
 	// filled with the default value of the channel.
 	struct translate_axis {  // translate.x, translate.y, translate.z
-		axis on;
+		axis on{};
 		length by{};
 
 		bool operator==(translate_axis const&) const = default;
@@ -122,8 +122,8 @@ namespace pyxel::gfx::interactions {
 
 	struct slot {
 		slot_name name;
-		slot_type type;
-		interactions::direction direction;
+		slot_type type{};
+		interactions::direction direction{};
 		// "default" in JSON; std::nullopt for the default-initialized value
 		// of the type
 		std::optional<slot_value> default_value{};
@@ -140,7 +140,7 @@ namespace pyxel::gfx::interactions {
 	};
 
 	struct slot_transformation {
-		slot_value set;
+		slot_value set{};
 
 		bool operator==(slot_transformation const&) const = default;
 	};
@@ -180,8 +180,8 @@ namespace pyxel::gfx::interactions {
 
 	struct action {
 		std::string label;
-		std::vector<state_name> when;  // a single name is read as a list of one
-		state_name then;
+		std::vector<state_name> when{};  // a single name is read as a list of one
+		state_name then{};
 
 		action(std::string label, std::vector<state_name> when, state_name then)
 		    : label{std::move(label)}, when{std::move(when)}, then{std::move(then)} {}
@@ -232,8 +232,8 @@ namespace pyxel::gfx::interactions {
 	// "<object>.<slot>", or "<object>" for the slot of the same name. In
 	// JSON, the wires of one slot share a key, keeping their order.
 	struct wire {
-		slot_name from;
-		std::string to;
+		slot_name from{};
+		std::string to{};
 
 		bool operator==(wire const&) const = default;
 	};

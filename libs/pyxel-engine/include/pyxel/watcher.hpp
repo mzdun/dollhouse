@@ -104,8 +104,8 @@ namespace pyxel {
 
 	private:
 		struct message {
-			std::vector<io::source_file> files;
-			watch_list::mode how;
+			std::vector<io::source_file> files{};
+			watch_list::mode how{};
 		};
 
 		void loop(std::stop_token token);

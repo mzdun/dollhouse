@@ -204,7 +204,7 @@ namespace pyxel::io::gltf2 {
 
 		// lights of one extension, gathered from the nodes
 		struct light_list {
-			char const* extension;
+			char const* extension{};
 			rapidjson::Value lights{rapidjson::kArrayType};
 
 			void add(rapidjson::Value& node, rapidjson::Value light, allocator& alloc) {

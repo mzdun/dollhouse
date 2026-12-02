@@ -267,8 +267,8 @@ namespace pyxel::io {
 		};
 
 		struct face_plane {
-			glm::dvec3 normal;
-			double area;
+			glm::dvec3 normal{};
+			double area{};
 		};
 
 		// Newell's method, on the doubles the sink keeps; counter-clockwise

@@ -44,8 +44,8 @@ namespace pyxel::io::interactions {
 		// ---- versions ------------------------------------------------------
 
 		struct version_t {
-			unsigned major;
-			unsigned minor;
+			unsigned major{};
+			unsigned minor{};
 		};
 
 		constexpr version_t own_version{1, 0};

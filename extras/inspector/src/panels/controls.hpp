@@ -15,9 +15,9 @@ namespace inspector::panels {
 	// the value of a slot while its widget is being edited; the slot gets
 	// it as its next value once the edit ends, not on every frame of a drag
 	struct edited_slot {
-		size_t object;
-		size_t slot;
-		pyxel::gfx::interactions::slot_value value;
+		size_t object{};
+		size_t slot{};
+		pyxel::gfx::interactions::slot_value value{};
 	};
 
 	// the Controls window: the light sources of the loaded model, each in a

@@ -48,7 +48,7 @@ namespace inspector::panels {
 		// the control of a slot, for each type of its value; returns the
 		// value as the user changed it in this frame
 		struct slot_widget {
-			char const* label;
+			char const* label{};
 
 			edit operator()(bool check) const {
 				if (ImGui::Checkbox(label, &check)) return check;

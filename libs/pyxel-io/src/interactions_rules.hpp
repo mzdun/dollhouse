@@ -37,8 +37,8 @@ namespace pyxel::io::interactions {
 	struct problem {
 		// the index of the faulty active object; empty for a problem of the
 		// model itself, such as two lights of the same name
-		std::optional<size_t> object;
-		std::string reason;
+		std::optional<size_t> object{};
+		std::string reason{};
 		// the index of the faulty wire in the `wires` of the object, for a
 		// problem the importer solves by dropping the wire alone
 		std::optional<size_t> wire{};

@@ -23,7 +23,7 @@ namespace pyxel::gfx::interactions {
 		}
 
 		struct mix_transformation {
-			double t;
+			double t{};
 
 			translate_axis operator()(translate_axis const& from, translate_axis const& to) const noexcept {
 				return {.on = to.on, .by = mix(from.by, to.by, t)};
@@ -46,7 +46,7 @@ namespace pyxel::gfx::interactions {
 		};
 
 		struct mix_slot {
-			double t;
+			double t{};
 
 			bool operator()(bool from, bool to) const noexcept { return t < 1.0 ? from : to; }
 			template <typename Tag>

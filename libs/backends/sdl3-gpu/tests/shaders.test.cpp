@@ -12,8 +12,8 @@
 namespace pyxel::sdl3::gpu::testing {
 	namespace {
 		struct named_shader {
-			std::string_view name;
-			compiled_shader const* shader;
+			std::string_view name{};
+			compiled_shader const* shader{};
 		};
 
 		std::string_view as_text(std::span<std::uint8_t const> bytes, size_t length) {
