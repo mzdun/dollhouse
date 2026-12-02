@@ -261,6 +261,32 @@ namespace inspector::panels {
 			}
 		}
 
+		// the connections of the wires of the object, each as its own slot
+		// and the slot of the object it reaches; a click on the object goes
+		// to it. Nothing at all, if the object has no wires
+		void draw_wires(application& app, size_t object_index, std::optional<size_t>& go_to) {
+			auto const& objects = app.model().objects;
+			auto const& object = objects[object_index].object;
+			if (object.wires.empty()) return;
+
+			ImGui::SeparatorText("Wires");
+			for (size_t index = 0; index < object.wires.size(); ++index) {
+				auto const& [from, target, slot] = object.wires[index];
+				if (from >= object.slots.size() || target >= objects.size()) continue;
+				auto const& other = objects[target].object;
+				if (slot >= other.slots.size()) continue;
+
+				ImGui::PushID(static_cast<int>(index));
+				ImGui::Bullet();
+				ImGui::TextUnformatted(std::format("{} ->", object.slots[from].name).c_str());
+				ImGui::SameLine();
+				if (ImGui::TextLink(other.name.c_str())) go_to = target;
+				ImGui::SameLine(0.0f, 0.0f);
+				ImGui::TextUnformatted(std::format(".{}", other.slots[slot].name).c_str());
+				ImGui::PopID();
+			}
+		}
+
 		// a tree node for every light source; the index keeps the IDs apart,
 		// as the names of two objects may be the same
 		void draw_objects(application& app,
@@ -291,6 +317,7 @@ namespace inspector::panels {
 					draw_slots(app, index, direction::output, "Outputs", edited);
 					ImGui::EndDisabled();
 					draw_slots(app, index, direction::variable, "Variables", edited);
+					draw_wires(app, index, go_to);
 					draw_actions(app, index);
 					if (loaded.object.kind == gfx_ia::object_kind::light) draw_glows(loaded);
 					ImGui::BeginDisabled();
