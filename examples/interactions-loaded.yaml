@@ -13,6 +13,8 @@
 # - transitions: resolved per channel, "*" first, then the target entry,
 #   a later item winning; a channel with no transition is "none", that is
 #   0s ease 0s;
+# - wires: every connection of the object's own wires, with the shortened
+#   forms resolved to pairs of slots, in the order of the keys;
 # - storage: the template a placement starts from (see "Instantiation"):
 #   settled in start, progress 1, previous = current = future;
 # - angles in radians (degrees in the comments), times in seconds.
@@ -121,6 +123,8 @@
     rocker: { rotate.x: { duration: 0.05, timing: ease-in, delay: 0 } }
     # a boolean is never interpolated: it flips once 45 ms have passed
     slots: { enabled: { duration: 0, timing: linear, delay: 0.045 } }
+  wires:
+    - { from: enabled, to: light-bulb.enabled }
   storage:
     state: switched-off
     progress: 1
@@ -152,4 +156,6 @@
     channels:
       # the update expression for the default values of the slots
       light: { intensity factor: 1 }
+    # the default values; the startup phase then sends the switch's false
+    # along its wire, and the bulb starts off
     slots: { enabled: true, intensity: 1 }

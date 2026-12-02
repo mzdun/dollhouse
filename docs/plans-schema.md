@@ -657,7 +657,7 @@ The light shines with the intensity declared in its model, multiplied by `intens
 
 ### Wiring objects together
 
-When two nodes in the node tree both place a model, one of them can wire the output slots of its active objects to the input slots of the active objects or lights of the other.
+When two nodes in the node tree both place a model, one of them can wire the output slots of its active objects to the input slots of the active objects or lights of the other. A model may also wire its own objects together (see [Wires within a model](model-interactions.md#wires-within-a-model)); such wires work in every placement of the model, alongside the wires of the project.
 
 An opening with a model counts as such a node, as it is filled by a node of its own: a door or a window may have triggers, too.
 
