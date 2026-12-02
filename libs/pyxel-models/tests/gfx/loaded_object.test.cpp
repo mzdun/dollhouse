@@ -260,6 +260,53 @@ namespace pyxel::gfx::interactions::testing {
 		EXPECT_EQ(loaded[2].kind, object_kind::light);
 	}
 
+	TEST(gfx_loaded_object, wires) {
+		auto wired = rocker_switch();
+		wired.wires = {{"enabled", "light-bulb"}};
+		auto const relay = geo_active_object{
+		    .name = "relay",
+		    .slots = {slot{"enabled", slot_type::boolean, direction::variable},
+		              slot{"intensity", slot_type::floating, direction::output}},
+		    .wires =
+		        {
+		            // every slot: `enabled` reaches both lamps, `intensity` is a
+		            // float, not a factor
+		            {"", "light-bulb"},
+		            {"", "lamp"},
+		            // the same connection again, once
+		            {"enabled", "lamp.enabled"},
+		            // to the object itself: the input side of the variable
+		            {"enabled", "relay"},
+		            // left out: no such object, no such slot, a slot under the
+		            // empty key, a slash, an input on the receiving side
+		            {"enabled", "nothing"},
+		            {"enabled", "lamp.dim"},
+		            {"", "lamp.enabled"},
+		            {"enabled", "a/lamp"},
+		            {"enabled", "switch.enabled"},
+		        },
+		};
+		active_objects const objects{
+		    wired,
+		    relay,
+		    light_active_object{.name = "light-bulb", .light = "50ms ease-out"},
+		};
+		auto const loaded = load(objects, strings{"light-bulb", "lamp"});
+
+		ASSERT_EQ(loaded.size(), 4u);
+		EXPECT_EQ(loaded[0].wires, (std::vector<loaded_wire>{{.from = 0, .object = 2, .slot = 0}}));
+		EXPECT_EQ(loaded[1].wires, (std::vector<loaded_wire>{
+		                               {.from = 0, .object = 2, .slot = 0},
+		                               {.from = 0, .object = 3, .slot = 0},
+		                               {.from = 0, .object = 1, .slot = 0},
+		                           }));
+		EXPECT_TRUE(loaded[2].wires.empty());
+		EXPECT_TRUE(loaded[3].wires.empty());
+
+		// a single object knows no other objects to resolve its wires
+		EXPECT_TRUE(load(wired).wires.empty());
+	}
+
 	// ---- details ---------------------------------------------------------
 
 	TEST(gfx_loaded_object, channel_order) {

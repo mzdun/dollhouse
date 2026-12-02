@@ -123,6 +123,20 @@ namespace pyxel::gfx::interactions {
 		bool operator==(storage const&) const = default;
 	};
 
+	// ---- wires -----------------------------------------------------------
+
+	// One connection of a wire within the model (see Wires within a model),
+	// with the shortened forms resolved: an output slot or a variable of
+	// the object to an input slot or a variable of an object of the same
+	// list of loaded objects.
+	struct loaded_wire {
+		size_t from;    // into loaded_object::slots of this object
+		size_t object;  // into the loaded_objects, and loaded_model::objects
+		size_t slot;    // into loaded_object::slots of that object
+
+		bool operator==(loaded_wire const&) const = default;
+	};
+
 	// ---- active objects --------------------------------------------------
 
 	struct loaded_object {
@@ -142,6 +156,11 @@ namespace pyxel::gfx::interactions {
 		timing light{};
 		// the groups glowing with a light source (see Glowing groups)
 		std::vector<group_name> glows{};
+		// the connections of the wires of the object, in the order of the
+		// declared wires, the ones of the empty key in the order of the
+		// slots; each one once; filled in only by the load() of the whole
+		// list, which knows the other objects
+		std::vector<loaded_wire> wires{};
 		interactions::storage storage{};
 
 		bool operator==(loaded_object const&) const = default;
@@ -164,5 +183,8 @@ namespace pyxel::gfx::interactions {
 	// Every active object, in declared order, followed by a light source for
 	// every named light of the model no object describes, in the order of
 	// `light_names`. A light with an empty name is not an active object.
+	// The wires are resolved against the whole list, so they reach the
+	// light sources added here too; a reference reaches the first object
+	// of its name. A wire which does not fit is left out, as above.
 	loaded_objects load(active_objects const& objects, std::span<std::string const> light_names);
 }  // namespace pyxel::gfx::interactions
