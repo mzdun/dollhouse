@@ -33,6 +33,19 @@ namespace pyxel::io::interactions {
 		};
 		constexpr std::array value_channels{"all"sv, "set"sv};
 
+		// The entries of an unordered map, sorted by their names: the order
+		// of the map itself differs between the standard libraries, and the
+		// problems must be reported the same way everywhere.
+		template <typename Map>
+		std::vector<typename Map::const_pointer> by_name(Map const& map) {
+			std::vector<typename Map::const_pointer> result{};
+			result.reserve(map.size());
+			for (auto const& entry : map)
+				result.push_back(&entry);
+			std::ranges::sort(result, {}, [](auto const* entry) -> auto const& { return entry->first; });
+			return result;
+		}
+
 		// ---- checks --------------------------------------------------------
 
 		class object_checker {
@@ -233,7 +246,8 @@ namespace pyxel::io::interactions {
 				for (auto const& state : states) {
 					if (!seen.insert(state.name).second) report(std::format("declares state `{}` twice", state.name));
 
-					for (auto const& [group, changes] : state.groups) {
+					for (auto const* entry : by_name(state.groups)) {
+						auto const& [group, changes] = *entry;
 						auto const where = std::format("in state `{}`", state.name);
 						check_group(group, where);
 
@@ -252,7 +266,8 @@ namespace pyxel::io::interactions {
 						}
 					}
 
-					for (auto const& [name, changes] : state.slots) {
+					for (auto const* entry : by_name(state.slots)) {
+						auto const& [name, changes] = *entry;
 						auto const where = std::format("in state `{}`", state.name);
 						auto const* slot = changeable_slot(name, where);
 						if (changes.size() > 1) report(std::format("sets slot `{}` {} twice", name, where));
@@ -268,7 +283,8 @@ namespace pyxel::io::interactions {
 
 				// with the whole order known, every list must follow it
 				for (auto const& state : states) {
-					for (auto const& [group, changes] : state.groups) {
+					for (auto const* entry : by_name(state.groups)) {
+						auto const& [group, changes] = *entry;
 						auto const& order = orders[group];
 						size_t last = 0;
 						for (auto const& change : changes) {
@@ -333,11 +349,13 @@ namespace pyxel::io::interactions {
 					auto const result = parse_transition(*rules.defaults);
 					if (!result.error.empty()) report(std::format("has a default transition, which {}", result.error));
 				}
-				for (auto const& [group, rule] : rules.groups) {
+				for (auto const* entry : by_name(rules.groups)) {
+					auto const& [group, rule] = *entry;
 					check_group(group, "in `transitions`"sv);
 					check_rule(std::format("a transition of group `{}`", group), rule, group_channels);
 				}
-				for (auto const& [name, rule] : rules.slots) {
+				for (auto const* entry : by_name(rules.slots)) {
+					auto const& [name, rule] = *entry;
 					changeable_slot(name, "in `transitions`"sv);
 					check_rule(std::format("a transition of slot `{}`", name), rule, value_channels);
 				}
