@@ -145,7 +145,10 @@ See also [Done so far](./previously-on.md#done-so-far) in _Previously on..._
   - [ ] Expose the variant to the module users (`shapes.__variant__`)
 - [ ] Add `pyyaml` to the Python environment of the tests, so `test_listing_is_yaml` is not skipped
 - [ ] Range-checked unit conversions: `value_cast`, `round` and the converting constructor of `pyxel::math::value` have undefined behavior for NaN, infinity and out-of-range values when converting to integral storage (see the comment on [`detail::convert`](../libs/pyxel-models/include/pyxel/math/value.hpp#L65)); decide between throwing, clamping or a checked variant
-- [ ] Wires within one model, still in version 1.0 of the interactions: a bedside lamp with a switch on it wires the `enabled` output of its switch to the bulb inside it in the model itself, not in the floor plan
+- [ ] Wires within one model: a bedside lamp with a switch on it wires the `enabled` output of its switch to the bulb inside it in the model itself, not in the floor plan
+  - [ ] Propose the changes to the [spec](model-interactions.md#wiring): each wire maps an output slot or a variable, `"<object>.<slot>"`, to an input slot or a list of them in the same model, like the `wires` of a [plan node](plans-schema.md#wiring-objects-together) without the node
+  - [ ] Decide where the wires are stored: a separate extension of the model, next to `PYXEL_interactions`, leaving version 1.0 of the active objects as it is; or a `wires` list declared by the object itself, which needs a new minor version
+  - [ ] Wires and the startup burst move from Stage 4 to the Inspector, which needs them to run a single model
 - [ ] Several switches for one light, still in version 1.0 of the interactions: find a way to model two-way (staircase) and intermediate (cross) switches, where flipping any of them toggles the light
 - [ ] MacOS implementation
   - [ ] Shader pipeline: MSL for Metal, once macOS is built (SDL_shadercross from the SPIR-V)
