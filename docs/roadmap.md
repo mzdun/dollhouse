@@ -150,6 +150,7 @@ See also [Done so far](./previously-on.md#done-so-far) in _Previously on..._
   - [ ] Decide where the wires are stored: a separate extension of the model, next to `PYXEL_interactions`, leaving version 1.0 of the active objects as it is; or a `wires` list declared by the object itself, which needs a new minor version
   - [ ] Wires and the startup burst move from Stage 4 to the Inspector, which needs them to run a single model
 - [ ] Several switches for one light, still in version 1.0 of the interactions: find a way to model two-way (staircase) and intermediate (cross) switches, where flipping any of them toggles the light
+- [ ] Hand files over to an already opened viewer: on start, the Inspector and Dollhouse look for a running instance with the same file loaded; if one is found, they bring it to the front and exit. Files are compared by their canonical paths; for Dollhouse, that is the path of the main project file, not of its directory
 - [ ] MacOS implementation
   - [ ] Shader pipeline: MSL for Metal, once macOS is built (SDL_shadercross from the SPIR-V)
   - [ ] Native file watcher backends base on FSEvents
