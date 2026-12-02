@@ -547,7 +547,7 @@ Wiring is not kept: it is read again from the scene and its models, which may ha
 
 Some applications may let two runs show the same scene at the same time. Depending on how such an application keeps the storage of a scene, the runs may conflict over the stored data. This specification warns about such cases, but gives no advice on how to resolve them.
 
-Internal suggestion: both Inspector and Dollhouse keep the storage between runs. When run again with the same model path (Inspector) or floor plan path (Dollhouse), both should bring the window already open to the front. For Dollhouse, "the same path" means the path of the root include file.
+Internal suggestion: both Inspector and Dollhouse keep the storage between runs. When run again with the same model path (Inspector) or floor plan path (Dollhouse), both should bring the window already open to the front. For Dollhouse, "the same path" means the path of the root file.
 
 ## Changing states
 
