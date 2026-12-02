@@ -33,6 +33,9 @@ The finished stages and items of the [roadmap](./roadmap.md) are kept here, so t
   - [x] Leave the MSVC import library (`shapes.lib`) out of the packages: the module is built as a `MODULE` library, which has none
   - [x] `dirty` in `__init__.variant.json` ignores the untracked files (`git status --porcelain --untracked-files=no`)
   - [x] Expose the variant to the module users (`shapes.__variant__`), read from the file next to the binary on import; typed, not valued, in the stubs
+- [x] Range-checked unit conversions: `value_cast`, `round` and the converting constructor of `pyxel::math::value` have undefined behavior for NaN, infinity and out-of-range values when converting to integral storage, and for an overflow towards a finer integral unit
+  - [x] A checked variant: `checked_cast` and `checked_round` return an empty `std::optional` for a value the target cannot hold; `format_dyn` uses `checked_round` in place of its own check
+  - [x] The unchecked ones stay `noexcept` and assert on the range in Debug builds; at compile time, a value out of range does not compile
 
 ## Stage 0: interactions in models
 

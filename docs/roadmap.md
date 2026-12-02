@@ -137,7 +137,6 @@ See also [Done so far](./previously-on.md#done-so-far) in _Previously on..._
   - [ ] Available in Conan
 - [ ] Python tests: add docstrings and factor the repeated model building into a `conftest.py` helper, then re-enable the `missing-*-docstring` and `duplicate-code` checks in `.github/linters/.python-lint`
 - [ ] Add `pyyaml` to the Python environment of the tests, so `test_listing_is_yaml` is not skipped
-- [ ] Range-checked unit conversions: `value_cast`, `round` and the converting constructor of `pyxel::math::value` have undefined behavior for NaN, infinity and out-of-range values when converting to integral storage (see the comment on [`detail::convert`](../libs/pyxel-models/include/pyxel/math/value.hpp#L65)); decide between throwing, clamping or a checked variant
 - [ ] Several switches for one light, still in version 1.0 of the interactions: find a way to model two-way (staircase) and intermediate (cross) switches, where flipping any of them toggles the light
 - [ ] Bring an already opened model or project to the front: on start, the Inspector and Dollhouse look for a running instance showing the same file, bring its window to the front and exit, so that two runs do not conflict over the [storage kept between runs](./model-interactions.md#keeping-the-storage-between-runs). Files are compared by their canonical paths; a Dollhouse project opened from a directory is compared by its [root file](./plans-schema.md#general-notes)
 - [ ] MacOS implementation
