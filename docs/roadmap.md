@@ -59,8 +59,8 @@ Independent of stages 1 and 2; a library, tested without UI.
 - [ ] Spectator camera
   - [ ] Jump between the project cameras
 - [ ] Pick the active object under the crosshair
-- [ ] Move the runtime into the libraries and run the full tick: wires, changed outputs, queued actions, lights per tick and the startup burst
-- [ ] Wire nodes together
+- [x] Move the runtime into the libraries and run the full tick of one placement: wires, changed outputs, queued actions, lights per tick and the startup burst
+- [ ] Wire nodes (distinct placed models) together, with one tick and one startup burst over all the placements
 - [ ] Project verifier, hard warnings: read the external models and check model files, active objects, slots and slot types
 - [ ] Show errors and warnings in the log view
 - [ ] Extend the window state with per-project session data: slot values, variables, the last selected camera (if any), the current camera type and its setup
@@ -145,10 +145,6 @@ See also [Done so far](./previously-on.md#done-so-far) in _Previously on..._
   - [ ] Expose the variant to the module users (`shapes.__variant__`)
 - [ ] Add `pyyaml` to the Python environment of the tests, so `test_listing_is_yaml` is not skipped
 - [ ] Range-checked unit conversions: `value_cast`, `round` and the converting constructor of `pyxel::math::value` have undefined behavior for NaN, infinity and out-of-range values when converting to integral storage (see the comment on [`detail::convert`](../libs/pyxel-models/include/pyxel/math/value.hpp#L65)); decide between throwing, clamping or a checked variant
-- [ ] Wires within one model: a bedside lamp with a switch on it wires the `enabled` output of its switch to the bulb inside it in the model itself, not in the floor plan
-  - [x] Propose the changes to the [spec](model-interactions.md#wires-within-a-model): `wires` of a geometry-based object in `PYXEL_interactions`, from its own output slots to `"<object>.<slot>"` of the same model, still in version 1.0
-  - [x] Read and write `wires` in `pyxel-models`, `pyxel-io` and `shapes` (`add_active_object(wires=[...])`), checked on export; on import, a broken wire is dropped alone
-  - [ ] Wires and the startup burst move from Stage 4 to the Inspector, which needs them to run a single model
 - [ ] Several switches for one light, still in version 1.0 of the interactions: find a way to model two-way (staircase) and intermediate (cross) switches, where flipping any of them toggles the light
 - [ ] Bring an already opened model or project to the front: on start, the Inspector and Dollhouse look for a running instance showing the same file, bring its window to the front and exit, so that two runs do not conflict over the [storage kept between runs](./model-interactions.md#keeping-the-storage-between-runs). Files are compared by their canonical paths; a Dollhouse project opened from a directory is compared by its [root file](./plans-schema.md#general-notes)
 - [ ] MacOS implementation

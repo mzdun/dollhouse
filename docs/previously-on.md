@@ -20,6 +20,12 @@ The finished stages and items of the [roadmap](./roadmap.md) are kept here, so t
   - [x] `DynModulesInstall` skips a module whose option is off, and still fails when an enabled module is missing
   - [x] `.*/extras/.*` in `FILTER_REGEX_INCLUDE` of `linter.yml`
   - [x] Paths in `.flow/config.yml`, the docs and `AGENTS.md`
+- [x] Wires within one model: a bedside lamp with a switch on it wires the `enabled` output of its switch to the bulb inside it in the model itself, not in the floor plan
+  - [x] Propose the changes to the [spec](model-interactions.md#wires-within-a-model): `wires` of a geometry-based object in `PYXEL_interactions`, from its own output slots to `"<object>.<slot>"` of the same model, still in version 1.0
+  - [x] Read and write `wires` in `pyxel-models`, `pyxel-io` and `shapes` (`add_active_object(wires=[...])`), checked on export; on import, a broken wire is dropped alone
+  - [x] Wires and the startup burst move from Stage 4 to the Inspector, which needs them to run a single model
+  - [x] A wire into a variable moves it with the transition of its `set` channel, timed on its own; of a state and a wire, the later one takes the slot over
+  - [x] `verify` test of the broken wires within one model
 
 ## Stage 0: interactions in models
 
