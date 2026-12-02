@@ -157,6 +157,6 @@ namespace pyxel::gfx {
 		// a surface with no area is a point, shining along its direction
 		auto const surface = area.surface().count();
 		if (!(surface > 0.0)) return glm::dot(direction(), to_point) > 0.0 ? falloff : 0.0f;
-		return area_illuminance(*this, to_point, intensity / surface);
+		return area_illuminance(*this, to_point, static_cast<double>(intensity) / surface);
 	}
 }  // namespace pyxel::gfx

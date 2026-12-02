@@ -103,7 +103,7 @@ namespace pyxel::sdl3 {
 
 	std::string platform::clipboard() const {
 		std::string result{};
-		if (auto* text = static_cast<char*>(SDL_GetClipboardText())) {
+		if (auto text = SDL_GetClipboardText()) {
 			result = text;
 			SDL_free(text);
 		}
