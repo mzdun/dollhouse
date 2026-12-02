@@ -135,6 +135,10 @@ namespace pyxel::app {
 		if (window_) window_->set_title(title);
 	}
 
+	void application::raise_window() {
+		if (window_) window_->raise();
+	}
+
 	void application::open_file(open_file_options const& options, open_file_callback done) {
 		if (!window_) {
 			done(std::nullopt);

@@ -152,6 +152,16 @@ namespace pyxel::sdl3 {
 		if (!SDL_SetWindowTitle(ptr_.get(), title.c_str())) throw_error("SDL_SetWindowTitle");
 	}
 
+	// best effort: a system, which does not let the window come to the front,
+	// is no error
+	void window::raise() {
+		auto* const native = ptr_.get();
+		if ((SDL_GetWindowFlags(native) & SDL_WINDOW_MINIMIZED) != 0) SDL_RestoreWindow(native);
+		SDL_RaiseWindow(native);
+		// stops at once, or never starts, when the window has the focus
+		SDL_FlashWindow(native, SDL_FLASH_UNTIL_FOCUSED);
+	}
+
 	// SDL has one cursor for the whole application; with one window, it is
 	// the cursor of that window. A cursor SDL cannot make leaves the one
 	// shown before.

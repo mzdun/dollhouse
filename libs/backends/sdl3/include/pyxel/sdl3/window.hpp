@@ -29,6 +29,9 @@ namespace pyxel::sdl3 {
 		bool minimized() const noexcept override;
 		void show() override;
 		void set_title(std::string const& title) override;
+		// SDL_RaiseWindow(), then SDL_FlashWindow() until it has the focus,
+		// for the systems, which keep the focus where it was
+		void raise() override;
 		void set_cursor(app::cursor shape) override;
 		void text_input(std::optional<app::text_area> const& area) override;
 		std::optional<app::window_state> state() const override { return state_; }
