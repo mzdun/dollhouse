@@ -8,9 +8,9 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
-#include <iterator>
 #include <memory>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -366,7 +366,11 @@ namespace pyxel::sdl3 {
 		std::optional<std::string> read_text(std::filesystem::path const& path) {
 			std::ifstream file{path, std::ios::binary};
 			if (!file) return std::nullopt;
-			return std::string{std::istreambuf_iterator<char>{file}, {}};
+			// not through std::istreambuf_iterator: inlined at -O2 and up, it
+			// trips GCC's -Wnull-dereference inside <streambuf>
+			std::ostringstream buffer{};
+			buffer << file.rdbuf();
+			return std::move(buffer).str();
 		}
 
 		std::optional<fonts::request> from_kdeglobals() {

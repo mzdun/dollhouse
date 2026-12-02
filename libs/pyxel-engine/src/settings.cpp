@@ -8,6 +8,7 @@
 #include <iterator>
 #include <pyxel/app/settings.hpp>
 #include <random>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -260,7 +261,11 @@ namespace pyxel::app {
 	std::optional<std::string> read_text(std::filesystem::path const& path) {
 		std::ifstream in{path, std::ios::binary};
 		if (!in) return std::nullopt;
-		return std::string{std::istreambuf_iterator<char>{in}, std::istreambuf_iterator<char>{}};
+		// not through std::istreambuf_iterator: inlined at -O2 and up, it
+		// trips GCC's -Wnull-dereference inside <streambuf>
+		std::ostringstream buffer{};
+		buffer << in.rdbuf();
+		return std::move(buffer).str();
 	}
 
 	bool write_text(std::filesystem::path const& path, std::string_view text) {
