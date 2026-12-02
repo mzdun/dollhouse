@@ -38,7 +38,9 @@ namespace inspector {
 	bool application::init(::args::args_view const& args) {
 		options_ = parse_options(args, title());
 
-		// TODO: check other runs for the model path
+		// another run shows the model and came to the front: nothing more
+		// to do here
+		if (options_.model_path && !claim_model(*options_.model_path)) return false;
 
 		if (options_.model_path) {
 			loader_.open(*options_.model_path);
@@ -135,6 +137,12 @@ namespace inspector {
 	}
 
 	void application::update(pyxel::app::seconds elapsed) {
+		// another run was started on the model shown here, or on the one on
+		// its way
+		auto const shown = claim_.take_activation();
+		auto const pending = pending_claim_ ? pending_claim_->take_activation() : std::nullopt;
+		if (shown || pending) raise_window();
+
 		if (auto chosen = chosen_->take()) {
 			choosing_ = false;
 			if (*chosen) open_model(**chosen);
@@ -395,11 +403,40 @@ namespace inspector {
 		// the model shown keeps its entry, as it is now, before another
 		// one takes its place in the settings
 		write_settings();
+
+		if (path == shown_path_) {
+			// back to the model shown after a failed load: this run holds it
+			// already, and lets the one, which failed, go
+			pending_claim_.reset();
+		} else if (!claim_model(path)) {
+			// another run shows it; this one keeps its model
+			log_.note(std::format("[Load] {} is open in another {}", pyxel::as_str(path.u8string()), title()));
+			return;
+		}
+
 		options_.model_path = std::move(path);
 		read_kept(current_settings());
 		point_sun();
 		loader_.open(*options_.model_path);
 		loader_.reload();
+	}
+
+	bool application::claim_model(std::filesystem::path const& path) {
+		using pyxel::app::claim_status;
+
+		auto next = pyxel::app::document_claim::claim(name(), path);
+		if (next.status() == claim_status::activated) return false;
+
+		if (next.status() == claim_status::unanswered) {
+			log_.warning(
+			    std::format("[Load] {} is open in another {}, which does not answer; what is set here is not "
+			                "kept for the next run",
+			                pyxel::as_str(path.u8string()), title()));
+		}
+		// the claim on the model shown stays, until this one loads; one
+		// pending before lets its model go
+		pending_claim_ = std::move(next);
+		return true;
 	}
 
 	void application::report_error(std::string_view message) { pyxel::dialogs::report_issue(title(), message); }
@@ -499,6 +536,12 @@ namespace inspector {
 		if (auto* next = std::get_if<loaded>(&result)) {
 			model_ = std::move(next->model);
 			shown_path_ = std::move(next->path);
+			// the model shown now is the one claimed last; a reload of the
+			// same model has no claim pending
+			if (pending_claim_) {
+				claim_ = std::move(*pending_claim_);
+				pending_claim_.reset();
+			}
 			aim_changed_ = true;
 			log_loaded(next->log, next->notes);
 
@@ -847,7 +890,8 @@ namespace inspector {
 
 		// before the first load, the entry stays as the last run left it
 		// (and kept_, read from it, is written back after the load)
-		if (shown_path_) {
+		// a model, which another run holds, keeps the entry that run writes
+		if (shown_path_ && claim_.status() != pyxel::app::claim_status::unanswered) {
 			auto const key = key_of(*shown_path_);
 			auto* entry = models.find(key);
 			if (!entry) entry = &models.entries.emplace_back(pyxel::app::setting{.key = key});

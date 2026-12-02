@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <pyxel/app/application.hpp>
+#include <pyxel/app/claim.hpp>
 #include <pyxel/camera.hpp>
 #include <pyxel/gfx/animator.hpp>
 #include <pyxel/gfx/loaded_model.hpp>
@@ -159,6 +160,10 @@ namespace inspector {
 		// `path`, starting it over, with what the settings kept of it; only
 		// loads it again, if it is the one opened already
 		void open_model(std::filesystem::path const& path);
+		// Claims the model for this run, as pending_claim_, until it loads;
+		// false, if another run shows it already, which was asked to come
+		// to the front instead (see pyxel::app::document_claim).
+		bool claim_model(std::filesystem::path const& path);
 		// what the settings keep of the model opened now; nothing, if they
 		// keep nothing of it
 		void read_kept(pyxel::app::settings const& file);
@@ -269,6 +274,13 @@ namespace inspector {
 		// the path of model_, once one is loaded: the settings keep the
 		// model under it, even while another one is on its way
 		std::optional<std::filesystem::path> shown_path_{};
+		// The claim on the model of shown_path_, and the one on the model of
+		// options_, until it loads (it may still load after a failure, once
+		// the file changes); the requests of other runs on either come to
+		// update(). An unanswered claim on the model shown leaves its entry
+		// in the settings to the run, which holds it.
+		pyxel::app::document_claim claim_{};
+		std::optional<pyxel::app::document_claim> pending_claim_{};
 		// the answer of the dialog of choose_model(), which may come on
 		// another thread, even after the application is gone
 		std::shared_ptr<pyxel::handoff<std::optional<std::filesystem::path>>> chosen_{
