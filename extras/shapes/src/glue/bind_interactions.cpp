@@ -240,11 +240,24 @@ namespace shapes::glue {
 			return list_repr(result);
 		}
 
+		std::string wire_repr(ia::wire const& self) {
+			return std::format("({}, {})", str_repr(self.from), str_repr(self.to));
+		}
+
+		// the wires as Python sees them: pairs of the slot and the reference
+		std::vector<std::pair<std::string, std::string>> wire_pairs(ia::geo_active_object const& self) {
+			std::vector<std::pair<std::string, std::string>> result{};
+			result.reserve(self.wires.size());
+			for (auto const& [from, to] : self.wires)
+				result.emplace_back(from, to);
+			return result;
+		}
+
 		std::string geo_repr(ia::geo_active_object const& self) {
-			return std::format("geo_active_object(name={}, slots={}, states={}, actions={}, transitions={})",
+			return std::format("geo_active_object(name={}, slots={}, states={}, actions={}, transitions={}, wires={})",
 			                   str_repr(self.name), items_repr(self.slots, slot_repr),
 			                   items_repr(self.states, state_repr), items_repr(self.actions, action_repr),
-			                   transitions_repr(self.transitions));
+			                   transitions_repr(self.transitions), items_repr(self.wires, wire_repr));
 		}
 
 		std::string light_object_repr(ia::light_active_object const& self) {
@@ -524,6 +537,9 @@ namespace shapes::glue {
 			        .def_property_readonly("states", copy_member(&ia::geo_active_object::states))
 			        .def_property_readonly("actions", copy_member(&ia::geo_active_object::actions))
 			        .def_property_readonly("transitions", copy_member(&ia::geo_active_object::transitions))
+			        .def_property_readonly("wires", &wire_pairs,
+			                               "Pairs of an output slot or a variable of this object and a reference "
+			                               "to a slot of the model, in the order they were declared.")
 			        .def("__repr__", &geo_repr);
 			def_value_eq<ia::geo_active_object>(geo);
 

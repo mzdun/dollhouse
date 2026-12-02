@@ -367,6 +367,133 @@ namespace pyxel::io::interactions {
 			std::vector<decl::slot> const* slots_{};
 			std::vector<std::string> reported_{};
 		};
+
+		// ---- wires ---------------------------------------------------------
+
+		std::string_view name_of(decl::slot_type type) noexcept {
+			switch (type) {
+				case decl::slot_type::factor:
+					return "factor"sv;
+				case decl::slot_type::boolean:
+					return "boolean"sv;
+				case decl::slot_type::angle:
+					return "angle"sv;
+				case decl::slot_type::length:
+					return "length"sv;
+				case decl::slot_type::offset:
+					return "offset"sv;
+				case decl::slot_type::floating:
+					break;
+			}
+			return "float"sv;
+		}
+
+		// the input slots every named light has (see Light sources)
+		std::vector<decl::slot> const& light_slots() {
+			static std::vector<decl::slot> const slots{
+			    decl::slot{"enabled", decl::slot_type::boolean, decl::direction::input},
+			    decl::slot{"intensity", decl::slot_type::factor, decl::direction::input},
+			};
+			return slots;
+		}
+
+		decl::slot const* find_slot(std::vector<decl::slot> const& slots, std::string_view name) {
+			auto const it = std::ranges::find(slots, name, &decl::slot::name);
+			return it == slots.end() ? nullptr : &*it;
+		}
+
+		// "<object>.<slot>" or "<object>", with no other dot and no slash
+		struct reference {
+			std::string_view object;
+			std::optional<std::string_view> slot;
+
+			static std::optional<reference> parse(std::string_view text) {
+				if (text.find('/') != std::string_view::npos) return std::nullopt;
+				auto const dot = text.find('.');
+				if (dot == std::string_view::npos) {
+					if (text.empty()) return std::nullopt;
+					return reference{.object = text, .slot = std::nullopt};
+				}
+				auto const object = text.substr(0, dot);
+				auto const slot = text.substr(dot + 1);
+				if (object.empty() || slot.empty() || slot.find('.') != std::string_view::npos) return std::nullopt;
+				return reference{.object = object, .slot = slot};
+			}
+		};
+
+		class wire_checker {
+		public:
+			wire_checker(decl::active_objects const& objects, model_names const& model) : model_{model} {
+				// a name shared by several objects reaches the first of them
+				for (auto const& item : objects) {
+					if (auto const* geo = std::get_if<decl::geo_active_object>(&item))
+						objects_.try_emplace(geo->name, &geo->slots);
+				}
+			}
+
+			void check(decl::geo_active_object const& item, size_t index, std::vector<problem>& out) const {
+				for (size_t wire = 0; wire < item.wires.size(); ++wire) {
+					auto const& [from, to] = item.wires[wire];
+					auto const what = from.empty() ? std::format("has a wire of every slot to `{}`", to)
+					                               : std::format("has a wire from `{}` to `{}`", from, to);
+					auto reason = check(item.slots, from, to);
+					if (!reason.empty())
+						out.push_back({.object = index, .reason = std::format("{}, {}", what, reason), .wire = wire});
+				}
+			}
+
+		private:
+			// the reason the wire is broken, or nothing
+			std::string check(std::vector<decl::slot> const& own,
+			                  std::string const& from,
+			                  std::string const& to) const {
+				auto const ref = reference::parse(to);
+				if (!ref) return "which is not a reference to a slot"s;
+
+				auto const* target = slots_of(ref->object);
+				if (!target)
+					return std::format("which names `{}`, neither an active object nor a light of the model",
+					                   ref->object);
+
+				if (from.empty()) {
+					if (ref->slot) return "which names a slot, where only `<object>` is allowed"s;
+					auto connected = false;
+					for (auto const& slot : own) {
+						if (slot.direction == decl::direction::input) continue;
+						auto const* other = find_slot(*target, slot.name);
+						connected = connected ||
+						            (other && other->direction != decl::direction::output && other->type == slot.type);
+					}
+					return connected ? std::string{} : "which connects no slot"s;
+				}
+
+				auto const* source = find_slot(own, from);
+				if (!source) return std::format("from slot `{}`, which it does not declare", from);
+				if (source->direction == decl::direction::input)
+					return std::format("from slot `{}`, which is an input", from);
+
+				auto const name = ref->slot.value_or(std::string_view{from});
+				auto const* other = find_slot(*target, name);
+				if (!other)
+					return std::format("which names slot `{}` of `{}`, which it does not have", name, ref->object);
+				if (other->direction == decl::direction::output)
+					return std::format("which names slot `{}` of `{}`, which is an output", name, ref->object);
+				if (other->type != source->type) {
+					return std::format("which names slot `{}` of `{}`, which is a {}, not a {}", name, ref->object,
+					                   name_of(other->type), name_of(source->type));
+				}
+				return {};
+			}
+
+			std::vector<decl::slot> const* slots_of(std::string_view name) const {
+				if (auto const it = objects_.find(name); it != objects_.end()) return it->second;
+				if (model_.lights.contains(name)) return &light_slots();
+				return nullptr;
+			}
+
+			model_names const& model_;
+			std::map<std::string_view, std::vector<decl::slot> const*> objects_{};
+		};
 	}  // namespace
 
 	std::vector<problem> check(gfx::interactions::active_objects const& objects, model_names const& model) {
@@ -383,9 +510,12 @@ namespace pyxel::io::interactions {
 			if (auto const* light = std::get_if<decl::light_active_object>(&item)) ++described[light->name];
 		}
 
+		wire_checker const wires{objects, model};
 		for (size_t index = 0; index < objects.size(); ++index) {
 			object_checker checker{model, result, index};
 			std::visit([&](auto const& item) { checker.check(item); }, objects[index]);
+			if (auto const* geo = std::get_if<decl::geo_active_object>(&objects[index]))
+				wires.check(*geo, index, result);
 
 			if (auto const* light = std::get_if<decl::light_active_object>(&objects[index])) {
 				if (auto const it = model.lights.find(light->name); it != model.lights.end() && it->second > 1)

@@ -165,7 +165,8 @@ namespace shapes::glue {
 		        "add_active_object",
 		        [](group& self, std::string name, std::vector<ia::slot> slots,
 		           std::vector<std::reference_wrapper<ia::state const>> const& states, std::vector<ia::action> actions,
-		           ia::transitions const& transitions) -> group& {
+		           ia::transitions const& transitions,
+		           std::vector<std::pair<std::string, std::string>> wires) -> group& {
 			        // slots and actions are immutable, states and transitions
 			        // are copied under their own critical sections
 			        ia::geo_active_object declaration{
@@ -174,6 +175,9 @@ namespace shapes::glue {
 			            .actions = std::move(actions),
 			            .transitions = copy_of(transitions),
 			        };
+			        declaration.wires.reserve(wires.size());
+			        for (auto& [from, to] : wires)
+				        declaration.wires.push_back({.from = std::move(from), .to = std::move(to)});
 			        declaration.states.reserve(states.size());
 			        for (auto const& state : states)
 				        declaration.states.push_back(copy_of(state.get()));
@@ -182,10 +186,14 @@ namespace shapes::glue {
 		        py::kw_only(), "name"_a, py::arg_v("slots", std::vector<ia::slot>{}, "[]"),
 		        py::arg_v("states", std::vector<std::reference_wrapper<ia::state const>>{}, "[]"),
 		        py::arg_v("actions", std::vector<ia::action>{}, "[]"),
-		        py::arg_v("transitions", ia::transitions{}, "transitions()"), ref,
-		        "Declares a geometry-based active object, keeping a copy of it; returns the group. Nothing is "
-		        "checked here: the groups and slots it names are checked when the model is exported, which "
-		        "fails, if the declaration breaks the rules of docs/model-interactions.md.")
+		        py::arg_v("transitions", ia::transitions{}, "transitions()"),
+		        py::arg_v("wires", std::vector<std::pair<std::string, std::string>>{}, "[]"), ref,
+		        "Declares a geometry-based active object, keeping a copy of it; returns the group. `wires` "
+		        "connect slots within the model, each a pair of an output slot or a variable of this object "
+		        "(`\"\"` for every one of them) and a reference, `\"<object>.<slot>\"` or `\"<object>\"` for the "
+		        "slot of the same name. Nothing is checked here: the groups, slots and wires it names are "
+		        "checked when the model is exported, which fails, if the declaration breaks the rules of "
+		        "docs/model-interactions.md.")
 		    .def(
 		        "set_light_transition",
 		        [](group& self, std::string name, std::string rule) -> group& {

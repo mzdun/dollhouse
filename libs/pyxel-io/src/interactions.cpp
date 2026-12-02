@@ -257,6 +257,33 @@ namespace pyxel::io::interactions {
 			}
 		}
 
+		// One key per slot, in the order the slots first appear; a single
+		// reference as a string, more as a list in their order.
+		void wires(writer_t& out, std::vector<decl::wire> const& items) {
+			if (items.empty()) return;
+			key(out, "wires"sv);
+			json_object in{out};
+
+			std::vector<std::pair<std::string_view, std::vector<std::string_view>>> by_slot{};
+			for (auto const& [from, to] : items) {
+				auto it =
+				    std::ranges::find(by_slot, std::string_view{from}, [](auto const& entry) { return entry.first; });
+				if (it == by_slot.end()) it = by_slot.insert(by_slot.end(), {from, {}});
+				it->second.push_back(to);
+			}
+
+			for (auto const& [from, targets] : by_slot) {
+				key(out, from);
+				if (targets.size() == 1) {
+					string(out, targets.front());
+					continue;
+				}
+				json_array list{out};
+				for (auto const& target : targets)
+					string(out, target);
+			}
+		}
+
 		void header(writer_t& out, std::string const& name) {
 			key(out, "name"sv);
 			string(out, name);
@@ -271,6 +298,7 @@ namespace pyxel::io::interactions {
 			states(out, item.states);
 			actions(out, item.actions);
 			transitions(out, item.transitions);
+			wires(out, item.wires);
 		}
 
 		void object(writer_t& out, decl::light_active_object const& item) {

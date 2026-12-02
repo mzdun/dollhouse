@@ -294,7 +294,7 @@ class TestInteractions:
         assert len(found) == 1
         text = found[0]
         assert text.startswith("geo_active_object(name='box', slots=[slot(")
-        assert "transitions=transitions().for_all('linear 1s'))" in text
+        assert "transitions=transitions().for_all('linear 1s'), wires=[])" in text
 
 
 class TestGroup:

@@ -4,6 +4,7 @@
 #include "interactions_rules.hpp"
 #include <gtest/gtest.h>
 #include <filesystem>
+#include <format>
 #include <limits>
 #include <pyxel/gfx/group.hpp>
 #include <pyxel/gfx/interactions.hpp>
@@ -12,6 +13,7 @@
 #include <pyxel/io/export.hpp>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace pyxel::io::testing {
@@ -59,8 +61,8 @@ namespace pyxel::io::testing {
 		// the reasons given for the first object
 		strings reasons(active_objects const& objects, model_names const& names = model()) {
 			strings result{};
-			for (auto const& [object, reason] : check(objects, names)) {
-				if (object == 0u) result.push_back(reason);
+			for (auto const& item : check(objects, names)) {
+				if (item.object == 0u) result.push_back(item.reason);
 			}
 			return result;
 		}
@@ -277,6 +279,62 @@ namespace pyxel::io::testing {
 		                               "has a transition of group `hinge`, which has `1`, which is not a channel, a "
 		                               "timing function or a time",
 		                           }));
+	}
+
+	TEST(interactions_rules, wires) {
+		auto object = window();
+		object.slots.push_back(slot{"level-out", slot_type::factor, direction::variable});
+		auto const relay = geo_active_object{
+		    .name = "relay",
+		    .slots = {slot{"open", slot_type::boolean, direction::input},
+		              slot{"level", slot_type::factor, direction::output},
+		              slot{"level-out", slot_type::factor, direction::input}},
+		};
+		auto const wired = [&](std::string from, std::string to) {
+			auto copy = object;
+			copy.wires = {{std::move(from), std::move(to)}};
+			return check({copy, relay}, model());
+		};
+		auto const broken = [](std::string reason) {
+			return std::vector<problem>{{.object = 0, .reason = std::move(reason), .wire = 0}};
+		};
+		auto const none = std::vector<problem>{};
+
+		// to an object, a light or the object itself, by name or in full
+		EXPECT_EQ(wired("open", "relay.open"), none);
+		EXPECT_EQ(wired("open", "relay"), none);
+		EXPECT_EQ(wired("open", "lamp.enabled"), none);
+		EXPECT_EQ(wired("level-out", "lamp.intensity"), none);
+		EXPECT_EQ(wired("level-out", "window.level"), none);
+		EXPECT_EQ(wired("open", "window.open"),
+		          broken("has a wire from `open` to `window.open`, which names slot `open` of `window`, which is "
+		                 "an output"));
+
+		// every slot connects the ones of the same name and type
+		EXPECT_EQ(wired("", "relay"), none);
+		EXPECT_EQ(wired("", "lamp"), broken("has a wire of every slot to `lamp`, which connects no slot"));
+		EXPECT_EQ(wired("", "relay.open"),
+		          broken("has a wire of every slot to `relay.open`, which names a slot, where only `<object>` is "
+		                 "allowed"));
+
+		EXPECT_EQ(wired("open", "nothing"),
+		          broken("has a wire from `open` to `nothing`, which names `nothing`, neither an active object nor "
+		                 "a light of the model"));
+		EXPECT_EQ(wired("shut", "relay"),
+		          broken("has a wire from `shut` to `relay`, from slot `shut`, which it does not declare"));
+		EXPECT_EQ(wired("level", "relay"),
+		          broken("has a wire from `level` to `relay`, from slot `level`, which is an input"));
+		EXPECT_EQ(wired("open", "relay.level-in"),
+		          broken("has a wire from `open` to `relay.level-in`, which names slot `level-in` of `relay`, which "
+		                 "it does not have"));
+		EXPECT_EQ(wired("open", "relay.level-out"),
+		          broken("has a wire from `open` to `relay.level-out`, which names slot `level-out` of `relay`, "
+		                 "which is a factor, not a boolean"));
+		for (auto const* to : {"", ".open", "relay.", "a.b.c", "relay/open"}) {
+			EXPECT_EQ(wired("open", to),
+			          broken(std::format("has a wire from `open` to `{}`, which is not a reference to a slot", to)))
+			    << to;
+		}
 	}
 
 	TEST(interactions_rules, export_fails_on_problems) {

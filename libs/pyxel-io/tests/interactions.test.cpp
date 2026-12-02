@@ -105,6 +105,10 @@ namespace pyxel::io::testing {
 			return {.object = std::move(object), .what = note::dropped, .reason = std::move(reason)};
 		}
 
+		note ignored(std::string object, std::string reason) {
+			return {.object = std::move(object), .what = note::ignored, .reason = std::move(reason)};
+		}
+
 		geo_active_object door() {
 			return {
 			    .name = "door",
@@ -169,6 +173,15 @@ namespace pyxel::io::testing {
 		    R"("actions":[{"label":"Turn on","when":"switched-off","then":"switched-on"},)"
 		    R"({"label":"Turn off","when":"switched-on","then":"switched-off"}],)"
 		    R"("transitions":{"rocker":"rotate.x 50ms","$enabled":"0ms linear 45ms"}}])");
+	}
+
+	TEST(interactions_serialize, wires_share_the_key_of_their_slot) {
+		auto const declaration = geo_active_object{
+		    .name = "switch",
+		    .wires = {{"enabled", "bulb.enabled"}, {"", "lamp"}, {"enabled", "lamp"}},
+		};
+		EXPECT_EQ(serialize({declaration}),
+		          R"([{"name":"switch","version":"1.0","wires":{"enabled":["bulb.enabled","lamp"],"":"lamp"}}])");
 	}
 
 	TEST(interactions_serialize, states_keep_their_order) {
@@ -336,6 +349,7 @@ namespace pyxel::io::testing {
 		                           .for_group("rocker", "rotate.x 50ms")
 		                           .for_slot("enabled", "0ms linear 45ms")
 		                           .for_slot("$odd", "1s"),
+		        .wires = {{"enabled", "lamp"}, {"enabled", "x.y"}, {"", "lamp"}},
 		    },
 		    geo_active_object{.name = "empty"},
 		    light_active_object{.name = "lamp", .light = "150ms", .glows = {"base", "rocker"}},
@@ -488,7 +502,12 @@ namespace pyxel::io::testing {
 			{"name": "lamp", "version": "1.0", "glows": "bulb"},
 			{"name": "lamp", "version": "1.0", "glows": ["bulb", 1]},
 			{"name": "lamp", "version": "1.0", "glows": [""]},
-			{"name": "glowing", "version": "1.0", "glows": ["bulb"]}
+			{"name": "glowing", "version": "1.0", "glows": ["bulb"]},
+			{"name": "lamp", "version": "1.0", "wires": {}},
+			{"name": "wires", "version": "1.0", "wires": ["lamp"]},
+			{"name": "target", "version": "1.0", "wires": {"on": 1}},
+			{"name": "targets", "version": "1.0", "wires": {"on": ["lamp", 1]}},
+			{"name": "empty", "version": "1.0", "wires": {"on": []}}
 		])",
 		                          lights);
 
@@ -507,6 +526,11 @@ namespace pyxel::io::testing {
 		                            dropped("lamp", "has `glows` with an entry, which is not a name"),
 		                            dropped("lamp", "has `glows` with an entry, which is not a name"),
 		                            dropped("glowing", "has `glows`, but describes no light"),
+		                            dropped("lamp", "describes a light, but has `wires`"),
+		                            dropped("wires", "has `wires`, which are not a mapping"),
+		                            dropped("target", "has a wire of `on`, which is not a reference to a slot"),
+		                            dropped("targets", "has a wire of `on`, which is not a reference to a slot"),
+		                            dropped("empty", "has an empty list of wires of `on`"),
 		                        }));
 	}
 
@@ -858,6 +882,55 @@ namespace pyxel::io::testing {
 		              dropped("slow",
 		                      "has a default transition, which has `forever`, which is not a channel, a "
 		                      "timing function or a time"),
+		          }));
+	}
+
+	// a broken wire leaves its object; a wire to a dropped object breaks
+	// once the object is dropped
+	TEST(interactions_import, broken_wires_are_dropped) {
+		auto const path = temp_file("wires.gltf");
+		write_text(path, R"({
+	"asset": {"version": "2.0"},
+	"extensionsUsed": ["KHR_lights_punctual"],
+	"extensions": {"KHR_lights_punctual": {"lights": [{"type": "point"}]}},
+	"scenes": [{"nodes": [0]}],
+	"nodes": [
+		{"name": "root", "children": [1], "extras": {"PYXEL_interactions": [
+			{"name": "switch", "version": "1.0",
+			 "slots": [{"name": "enabled", "type": "boolean", "direction": "output"}],
+			 "wires": {"enabled": ["lamp", "lamp.intensity", "broken"], "": "nothing"}},
+			{"name": "broken", "version": "1.0",
+			 "slots": [{"name": "enabled", "type": "boolean", "direction": "input"}],
+			 "transitions": {"*": "forever"}}
+		]}},
+		{"name": "lamp", "extensions": {"KHR_lights_punctual": {"light": 0}}}
+	]
+})");
+
+		Assimp::Importer importer{};
+		gltf2::register_importer(importer);
+		auto const* scene = importer.ReadFile(as_str(path.u8string()), 0u);
+		ASSERT_NE(scene, nullptr) << importer.GetErrorString();
+
+		auto const* result = gltf2::interactions_of(importer, scene);
+		ASSERT_NE(result, nullptr);
+		EXPECT_EQ(result->objects, (active_objects{geo_active_object{
+		                               .name = "switch",
+		                               .slots = {slot{"enabled", slot_type::boolean, direction::output}},
+		                               .wires = {{"enabled", "lamp"}},
+		                           }}));
+		EXPECT_EQ(result->notes,
+		          (std::vector<note>{
+		              ignored("switch",
+		                      "left out: has a wire from `enabled` to `lamp.intensity`, which names slot `intensity` "
+		                      "of `lamp`, which is a factor, not a boolean; has a wire of every slot to `nothing`, "
+		                      "which names `nothing`, neither an active object nor a light of the model"),
+		              dropped("broken",
+		                      "has a default transition, which has `forever`, which is not a channel, a timing "
+		                      "function or a time"),
+		              ignored("switch",
+		                      "left out: has a wire from `enabled` to `broken`, which names `broken`, neither an "
+		                      "active object nor a light of the model"),
 		          }));
 	}
 

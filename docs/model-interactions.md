@@ -429,7 +429,7 @@ A geometry-based object declares these wires in `wires`, a map in the shape of t
 Both sides can be shortened:
 
 - **Automatic wiring.** A reference without the slot, written as `"<object>"`, connects the slot of the key to the slot of the same name and type of that object.
-- **Every slot.** The empty key, `""`, wires every output slot and variable of this object. Its references must be automatic: each slot of this object is connected to the slot of the same name and type of each referenced object, if it has one. Such a key that connects no slot at all is broken.
+- **Every slot.** The empty key, `""`, wires every output slot and variable of this object. Its references must be automatic: each slot of this object is connected to the slot of the same name and type of each referenced object, if it has one. A reference of such a key that connects no slot at all is broken.
 
 ```yaml
 - name: switch
@@ -681,7 +681,7 @@ The exporter fails on a violation of any of these rules. The importer checks tho
 | The channels of a group keep one order across all states of the object. | yes | [States](#states) |
 | Every state named in `when` or `then` is declared, and every action has a non-empty `label`. | yes | [Actions](#actions) |
 | Every target in `transitions` is one the object can change, and every transition value parses. | yes | [Transitions](#transitions) |
-| Every key of `wires` is a declared output slot or variable of its object, or the empty key, which takes automatic references only and connects at least one slot. | the wire | [Wires within a model](#wires-within-a-model) |
+| Every key of `wires` is a declared output slot or variable of its object, or the empty key, whose every reference is automatic and connects at least one slot. | the wire | [Wires within a model](#wires-within-a-model) |
 | Every reference in `wires` names an active object or a named light of the model, and an input slot or variable of it of the same type as the slot of the key. | the wire | [Wires within a model](#wires-within-a-model) |
 | A model with active objects is exported to `gltf2` or `glb2` only. | not applicable | [File persistence](#file-persistence) |
 
@@ -809,17 +809,14 @@ namespace pyxel::gfx::interactions {
 
     // ---- wires ---------------------------------------------------------
 
-    // One reference of a wire: "<object>.<slot>", or "<object>" with an
-    // empty slot, for the slot of the same name.
-    struct wire_target {
-        std::string object;  // an active object or a named light of the model
-        slot_name slot{};
-    };
-
-    // One key of the JSON mapping, in the order of the keys.
+    // One wire: an output slot or a variable of the declaring object, or
+    // empty for every one of them ("" in JSON), to a reference as written,
+    // "<object>.<slot>", or "<object>" for the slot of the same name. In
+    // JSON, the wires of one slot share a key, a single reference written
+    // as a string, more as a list; a list is read as one wire per item.
     struct wire {
-        slot_name slot{};  // empty: every output slot and variable ("")
-        std::vector<wire_target> to;  // a single reference is read as a list of one
+        slot_name from;
+        std::string to;
     };
 
     // ---- states --------------------------------------------------------
