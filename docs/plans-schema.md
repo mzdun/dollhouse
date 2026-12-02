@@ -1019,7 +1019,7 @@ A viewer may warn about these, but shows the project anyway.
   - a tile `texture` gives the deliberately distinct material,
   - a `bumps` picture leaves the tile flat,
   - a sky box picture makes the sky box behave as if it was not given.
-- A path whose case differs from the name of the file on disk, on a system that ignores case but preserves them. The project would not open on a system that does not.
+- A path whose case differs from the name of the file on disk, on a system that ignores case but preserves it. The project would not open on a system that does not.
 - An active object written for an older version of [Model interactions](model-interactions.md#versions) and upgraded when read. A viewer must tell the user about this one, naming the model and the object, as the object may behave differently from what its author tested.
 - A room without a `name`, as nothing can be placed in it.
 - A room whose `touches` and `avoids` select no area.
