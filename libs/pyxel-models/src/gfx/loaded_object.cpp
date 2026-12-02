@@ -4,9 +4,11 @@
 #include <algorithm>
 #include <array>
 #include <map>
+#include <optional>
 #include <pyxel/gfx/loaded_object.hpp>
 #include <set>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -229,6 +231,68 @@ namespace pyxel::gfx::interactions {
 			// the declaration of each loaded state
 			std::vector<state const*> declarations_{};
 		};
+
+		// ---- wires ---------------------------------------------------------
+
+		std::optional<size_t> find_slot(loaded_object const& object, std::string_view name) {
+			auto const it = std::ranges::find(object.slots, name, &slot::name);
+			if (it == object.slots.end()) return std::nullopt;
+			return static_cast<size_t>(it - object.slots.begin());
+		}
+
+		std::optional<size_t> find_object(loaded_objects const& objects, std::string_view name) {
+			auto const it = std::ranges::find(objects, name, &loaded_object::name);
+			if (it == objects.end()) return std::nullopt;
+			return static_cast<size_t>(it - objects.begin());
+		}
+
+		// the output slot or variable `from` of the object, wired to the
+		// input slot or variable `to` of the other object, if they fit
+		std::optional<loaded_wire> connect(loaded_objects const& objects,
+		                                   size_t index,
+		                                   size_t from,
+		                                   size_t target,
+		                                   std::string_view to) {
+			auto const& source = objects[index].slots[from];
+			auto const slot = find_slot(objects[target], to);
+			if (source.direction == direction::input || !slot) return std::nullopt;
+			auto const& other = objects[target].slots[*slot];
+			if (other.direction == direction::output || other.type != source.type) return std::nullopt;
+			return loaded_wire{.from = from, .object = target, .slot = *slot};
+		}
+
+		std::vector<loaded_wire> resolve_wires(std::vector<wire> const& wires,
+		                                       size_t index,
+		                                       loaded_objects const& objects) {
+			std::vector<loaded_wire> result{};
+			auto const add = [&](std::optional<loaded_wire> const& connection) {
+				if (connection && std::ranges::find(result, *connection) == result.end()) result.push_back(*connection);
+			};
+
+			auto const& object = objects[index];
+			for (auto const& [from, to] : wires) {
+				// "<object>.<slot>" or "<object>"; anything else is left out
+				if (to.find('/') != std::string::npos) continue;
+				auto const dot = to.find('.');
+				auto const target_name = std::string_view{to}.substr(0, dot);
+				auto const slot_name =
+				    dot == std::string::npos ? std::optional<std::string_view>{} : std::string_view{to}.substr(dot + 1);
+				auto const target = find_object(objects, target_name);
+				if (!target) continue;
+
+				if (from.empty()) {
+					if (slot_name) continue;
+					for (size_t slot = 0; slot < object.slots.size(); ++slot)
+						add(connect(objects, index, slot, *target, object.slots[slot].name));
+					continue;
+				}
+
+				auto const source = find_slot(object, from);
+				if (!source) continue;
+				add(connect(objects, index, *source, *target, slot_name.value_or(std::string_view{from})));
+			}
+			return result;
+		}
 	}  // namespace
 
 	group_channel channel_of(group_transformation const& change) noexcept {
@@ -340,6 +404,11 @@ namespace pyxel::gfx::interactions {
 		for (auto const& name : light_names) {
 			if (name.empty() || counts[name] > 1 || described.contains(name)) continue;
 			result.push_back(load(light_active_object{.name = name}));
+		}
+
+		for (size_t index = 0; index < objects.size(); ++index) {
+			if (auto const* geo = std::get_if<geo_active_object>(&objects[index]))
+				result[index].wires = resolve_wires(geo->wires, index, result);
 		}
 		return result;
 	}
