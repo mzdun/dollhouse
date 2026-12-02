@@ -52,6 +52,10 @@ Independent of stages 1 and 2; a library, tested without UI.
 - [ ] Show the house built by Plans
 - [ ] Frustum culling of rooms and nodes
 - [ ] Place nodes with external models, in their starting states
+- [ ] Set up each external model once, for every node placing it, as [specified](plans-schema.md#model-setup): a `models` entry with a `file` and a `transform`, placed through a synthesized node, invisible when locating active objects
+  - [x] Propose the shape of a `models` entry in the [plans schema](plans-schema.md#external-models) and in [house.schema.json](../schemas/house.schema.json)
+  - [ ] Read the setup with the project
+  - [ ] Build the setup matrix once per model and draw each placed copy with the matrix of its node times the setup matrix, in place of a synthesized node
 - [ ] Spectator camera
   - [ ] Jump between the project cameras
 - [ ] Pick the active object under the crosshair
