@@ -4,6 +4,7 @@
 set(SRCS
     include/pyxel/app/application.hpp
     include/pyxel/app/backends.hpp
+    include/pyxel/app/claim.hpp
     include/pyxel/app/driver.hpp
     include/pyxel/app/event.hpp
     include/pyxel/app/main_impl.hpp
@@ -24,6 +25,8 @@ set(SRCS
     src/application.cpp
     src/bindings.cpp
     src/camera.cpp
+    src/claim.cpp
+    src/claim.hpp
     src/orbit.cpp
     src/scene.cpp
     src/sky.cpp
@@ -36,11 +39,11 @@ set(SRCS
 )
 
 if (WIN32)
-    list(APPEND SRCS src/notifier_win32.cpp)
+    list(APPEND SRCS src/claim_win32.cpp src/notifier_win32.cpp)
 elseif (LINUX)
-    list(APPEND SRCS src/notifier_inotify.cpp)
+    list(APPEND SRCS src/claim_linux.cpp src/notifier_inotify.cpp)
 else()
-    list(APPEND SRCS src/notifier_poll.cpp)
+    list(APPEND SRCS src/claim_none.cpp src/notifier_poll.cpp)
 endif()
 
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${SRCS})
@@ -63,6 +66,7 @@ if(DOLLHOUSE_TESTING)
     set(TEST_SRCS
         tests/bindings.test.cpp
         tests/camera.test.cpp
+        tests/claim.test.cpp
         tests/fakes.hpp
         tests/handles.test.cpp
         tests/handoff.test.cpp
