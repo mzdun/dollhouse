@@ -163,6 +163,28 @@ namespace pyxel::io::testing {
 		EXPECT_EQ(scene->mLights[0]->mType, aiLightSource_SPOT);
 	}
 
+	TEST_P(gltf2_round_trip, small_moves_of_nodes_are_kept) {
+		// Assimp takes any matrix closer than a centimeter to the identity
+		// for one, unless told otherwise
+		auto const& format = GetParam();
+		auto const path = temp_file(format == "glb2" ? "moved.glb" : "moved.gltf");
+		gfx::sink out{};
+		{
+			auto const scope =
+			    out.scope("lamp", {}, gfx::translate(gfx::identity_matrix, gfx::offset::at_z(gfx::mm(6))));
+			out.add_light({.type = light_type::point}, glm::dmat4{1.0});
+		}
+		export_scene("moved", out, gfx::materials{}, format, path);
+
+		Assimp::Importer importer{};
+		auto const* scene = import(importer, path);
+		ASSERT_NE(scene, nullptr);
+		auto const& lamp = node_of(*scene, "lamp").mTransformation;
+		EXPECT_FLOAT_EQ(lamp.a4, 0.0f);
+		EXPECT_FLOAT_EQ(lamp.b4, 0.0f);
+		EXPECT_FLOAT_EQ(lamp.c4, 0.006f);
+	}
+
 	INSTANTIATE_TEST_SUITE_P(formats, gltf2_round_trip, ::testing::Values("glb2", "gltf2"));
 
 	TEST(gltf2_importer, replaces_assimp_importer_once) {
