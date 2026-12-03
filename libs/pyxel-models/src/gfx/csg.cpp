@@ -55,14 +55,27 @@ namespace pyxel::gfx {
 		struct polygon {
 			std::vector<glm::dvec3> vertices{};
 			plane surface{};
+			// one per vertex, or empty, if not known
+			std::vector<glm::dvec3> normals{};
 
 			void flip() {
 				std::ranges::reverse(vertices);
+				std::ranges::reverse(normals);
+				for (auto& normal : normals)
+					normal = -normal;
 				surface.flip();
 			}
 		};
 
 		using polygons = std::vector<polygon>;
+
+		// between two unit normals, at `t` of the way, normalized; the
+		// first one, if they cancel out
+		glm::dvec3 interpolate(glm::dvec3 const& from, glm::dvec3 const& to, double t) {
+			auto const mixed = glm::mix(from, to, t);
+			auto const length = glm::length(mixed);
+			return length > 0.0 ? mixed / length : from;
+		}
 
 		enum side : unsigned { coplanar = 0, front = 1, back = 2, spanning = front | back };
 
@@ -97,8 +110,9 @@ namespace pyxel::gfx {
 					in_back.push_back(poly);
 					break;
 				default: {
-					std::vector<glm::dvec3> front_part{};
-					std::vector<glm::dvec3> back_part{};
+					polygon front_part{.surface = poly.surface};
+					polygon back_part{.surface = poly.surface};
+					auto const has_normals = poly.normals.size() == poly.vertices.size();
 					auto const count = poly.vertices.size();
 					for (size_t index = 0; index < count; ++index) {
 						auto const next = (index + 1) % count;
@@ -107,18 +121,30 @@ namespace pyxel::gfx {
 						auto const& vertex_i = poly.vertices[index];
 						auto const& vertex_j = poly.vertices[next];
 
-						if (side_i != back) front_part.push_back(vertex_i);
-						if (side_i != front) back_part.push_back(vertex_i);
+						if (side_i != back) {
+							front_part.vertices.push_back(vertex_i);
+							if (has_normals) front_part.normals.push_back(poly.normals[index]);
+						}
+						if (side_i != front) {
+							back_part.vertices.push_back(vertex_i);
+							if (has_normals) back_part.normals.push_back(poly.normals[index]);
+						}
 						if ((side_i | side_j) == spanning) {
 							auto const t =
 							    (by.w - glm::dot(by.normal, vertex_i)) / glm::dot(by.normal, vertex_j - vertex_i);
 							auto const cut = glm::mix(vertex_i, vertex_j, t);
-							front_part.push_back(cut);
-							back_part.push_back(cut);
+							front_part.vertices.push_back(cut);
+							back_part.vertices.push_back(cut);
+							if (has_normals) {
+								// along the edge, as the shading would go
+								auto const normal = interpolate(poly.normals[index], poly.normals[next], t);
+								front_part.normals.push_back(normal);
+								back_part.normals.push_back(normal);
+							}
 						}
 					}
-					if (front_part.size() >= 3) in_front.push_back({std::move(front_part), poly.surface});
-					if (back_part.size() >= 3) in_back.push_back({std::move(back_part), poly.surface});
+					if (front_part.vertices.size() >= 3) in_front.push_back(std::move(front_part));
+					if (back_part.vertices.size() >= 3) in_back.push_back(std::move(back_part));
 					break;
 				}
 			}
@@ -274,7 +300,8 @@ namespace pyxel::gfx {
 
 			polygons result{};
 			result.reserve(obj.faces().size());
-			for (auto const& face : obj.faces()) {
+			for (size_t face_index = 0; face_index < obj.faces().size(); ++face_index) {
+				auto const& face = obj.faces()[face_index];
 				if (face.size() < 3) continue;
 				if (std::ranges::any_of(face, past_the_end)) continue;
 
@@ -283,7 +310,12 @@ namespace pyxel::gfx {
 				for (auto const index : face)
 					points.push_back(vertices[index].to_glm());
 
-				if (auto const surface = plane::from(points)) result.push_back({std::move(points), *surface});
+				auto const surface = plane::from(points);
+				if (!surface) continue;
+				std::vector<glm::dvec3> normals{};
+				if (face_index < obj.normals().size() && obj.normals()[face_index].size() == face.size())
+					normals = obj.normals()[face_index];
+				result.push_back({std::move(points), *surface, std::move(normals)});
 			}
 			return result;
 		}
@@ -291,15 +323,22 @@ namespace pyxel::gfx {
 		solid to_solid(polygons const& list) {
 			solid result{};
 			for (auto const& poly : list) {
+				auto const has_normals = poly.normals.size() == poly.vertices.size();
 				std::vector<size_t> face{};
+				solid::corner_normals normals{};
 				face.reserve(poly.vertices.size());
-				for (auto const& vertex : poly.vertices) {
-					auto const index = result.add_vert(offset::from(vertex));
+				for (size_t corner = 0; corner < poly.vertices.size(); ++corner) {
+					auto const index = result.add_vert(offset::from(poly.vertices[corner]));
 					// neighbors may collapse into one vertex
-					if (face.empty() || face.back() != index) face.push_back(index);
+					if (!face.empty() && face.back() == index) continue;
+					face.push_back(index);
+					if (has_normals) normals.push_back(poly.normals[corner]);
 				}
-				if (face.size() > 1 && face.front() == face.back()) face.pop_back();
-				if (face.size() >= 3) result.add_face(face);
+				if (face.size() > 1 && face.front() == face.back()) {
+					face.pop_back();
+					if (has_normals) normals.pop_back();
+				}
+				if (face.size() >= 3) result.add_face(face, std::move(normals));
 			}
 			return result;
 		}

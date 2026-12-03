@@ -121,6 +121,7 @@ if(DOLLHOUSE_TESTING)
         tests/gfx/light_object.test.cpp
         tests/gfx/loaded_model.test.cpp
         tests/gfx/loaded_object.test.cpp
+        tests/gfx/normals.test.cpp
         tests/gfx/revolve.test.cpp
         tests/gfx/sink.test.cpp
         tests/gfx/sized.test.cpp

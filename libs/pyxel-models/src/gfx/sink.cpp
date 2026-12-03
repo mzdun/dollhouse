@@ -2,6 +2,7 @@
 // This code is licensed under MIT license (see LICENSE for details)
 
 #include <algorithm>
+#include <cmath>
 #include <optional>
 #include <pyxel/gfx/sink.hpp>
 #include <stdexcept>
@@ -119,31 +120,56 @@ namespace pyxel::gfx {
 		// winding to keep them facing outwards
 		auto const mirrored = glm::determinant(matrix) < 0.0;
 
+		// the normals stay at right angle to the surface with the inverse
+		// transpose; a flattening matrix has none, and the normals are lost
+		auto const linear = glm::dmat3{matrix};
+		auto const determinant = glm::determinant(linear);
+		std::optional<glm::dmat3> const turn = determinant != 0.0 && std::isfinite(determinant)
+		                                           ? std::optional{glm::transpose(glm::inverse(linear))}
+		                                           : std::nullopt;
+
 		auto const solid_index = solids_++;
 		faces_.reserve(faces_.size() + obj.faces().size());
 		shading_.reserve(shading_.size() + obj.faces().size());
-		for (auto const& src_face : obj.faces()) {
+		normals_.reserve(normals_.size() + obj.faces().size());
+		for (size_t face_index = 0; face_index < obj.faces().size(); ++face_index) {
+			auto const& src_face = obj.faces()[face_index];
+			auto const* src_normals =
+			    face_index < obj.normals().size() && obj.normals()[face_index].size() == src_face.size() && turn
+			        ? &obj.normals()[face_index]
+			        : nullptr;
+
 			face_t face{};
+			solid::corner_normals normals{};
 			face.reserve(src_face.size());
 			auto valid = true;
-			for (auto const index : src_face) {
+			for (size_t corner = 0; corner < src_face.size(); ++corner) {
+				auto const index = src_face[corner];
 				if (index >= remap.size()) {
 					valid = false;
 					break;
 				}
 				auto const mapped = remap[index];
 				// merged vertices may produce repeated corners
-				if (face.empty() || face.back() != mapped) face.push_back(mapped);
+				if (!face.empty() && face.back() == mapped) continue;
+				face.push_back(mapped);
+				if (src_normals) normals.push_back(glm::normalize(*turn * (*src_normals)[corner]));
 			}
 			if (!valid) continue;
 
-			while (face.size() > 1 && face.front() == face.back())
+			while (face.size() > 1 && face.front() == face.back()) {
 				face.pop_back();
+				if (src_normals) normals.pop_back();
+			}
 			if (face.size() < 3) continue;
 
-			if (mirrored) std::reverse(face.begin(), face.end());
+			if (mirrored) {
+				std::reverse(face.begin(), face.end());
+				std::reverse(normals.begin(), normals.end());
+			}
 			faces_.push_back(std::move(face));
 			shading_.push_back({.solid = solid_index, .smoothing = smoothing});
+			normals_.push_back(std::move(normals));
 		}
 	}
 }  // namespace pyxel::gfx

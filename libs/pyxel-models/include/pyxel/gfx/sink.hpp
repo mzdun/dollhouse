@@ -48,11 +48,17 @@ namespace pyxel::gfx {
 			using face_t = std::vector<size_t>;
 			using faces_t = std::vector<face_t>;
 
-			// How the exporter shades a face: at each vertex, its normal is
-			// averaged with the ones of the faces of the same solid meeting
-			// it there at `smoothing` or less (the smaller angle of the two
-			// faces); 0 keeps the face flat. The solids are told apart by
-			// the order they were added in, as their vertices are merged.
+			// How the exporter shades a face. A corner with a known normal
+			// (see normals()) keeps it, unless the face meets a neighbor
+			// across an edge at more than `smoothing`, the neighbor having
+			// the same normal at that corner, being on the same curved
+			// surface: then the corner is flat. A corner with no known
+			// normal has the normal of its face averaged with the ones of
+			// the faces of the same solid with no known normals, meeting it
+			// there at `smoothing` or less (the smaller angle of the two
+			// faces). So 0 keeps the face flat in both cases. The solids are
+			// told apart by the order they were added in, as their vertices
+			// are merged.
 			struct face_shading {
 				size_t solid{};
 				angle smoothing{};
@@ -64,6 +70,9 @@ namespace pyxel::gfx {
 			faces_t const& faces() const noexcept { return faces_; }
 			// one per face
 			std::vector<face_shading> const& shading() const noexcept { return shading_; }
+			// one per face, baked with the solid: the normals of the corners,
+			// or empty, if not known (see solid::corner_normals)
+			std::vector<solid::corner_normals> const& normals() const noexcept { return normals_; }
 
 			void add_solid(solid const& obj, glm::dmat4 const& matrix, angle smoothing = default_smoothing);
 
@@ -82,6 +91,7 @@ namespace pyxel::gfx {
 			std::map<glm::dvec3, size_t, dvec3_less> lookup_{};
 			faces_t faces_{};
 			std::vector<face_shading> shading_{};
+			std::vector<solid::corner_normals> normals_{};
 			size_t solids_{};
 		};
 
