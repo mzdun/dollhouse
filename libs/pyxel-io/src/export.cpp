@@ -9,9 +9,11 @@
 #include <cstdint>
 #include <format>
 #include <functional>
+#include <limits>
 #include <map>
 #include <memory>
 #include <numbers>
+#include <numeric>
 #include <optional>
 #include <pyxel/base/str.hpp>
 #include <pyxel/io/export.hpp>
@@ -336,6 +338,93 @@ namespace pyxel::io {
 		// The corners with the same position and the same normal share
 		// a vertex of the mesh, so a smooth surface keeps its vertices
 		// together, and a sharp edge gets one copy for each side.
+		// Splits the face into triangles, as indices of its corners, three for
+		// each triangle, wound as the face. Assimp's own triangulation works
+		// in floats, and drops triangles of the long, narrow faces the solid
+		// operations cut, and of the faces with corners on a straight line,
+		// which cleanup leaves to close the T-junctions. This one works in
+		// doubles, on the plane of the face, and cuts off ears: corners,
+		// which are strictly convex, with no other corner in or on the
+		// triangle. A corner on a straight line is never an ear, so it stays
+		// a corner of the triangles next to it. If no corner is an ear, as in
+		// a face, which is not simple, the most convex one is cut off anyway,
+		// so nothing of the face is lost; triangles with no area are left
+		// out.
+		std::vector<size_t> triangulate(std::vector<glm::dvec3> const& vertices,
+		                                sink::glm_solid::face_t const& face,
+		                                glm::dvec3 const& normal) {
+			if (face.size() == 3) return {0, 1, 2};
+
+			// u, v and the normal are right-handed, so a face going
+			// counter-clockwise around its normal goes counter-clockwise in
+			// (u, v), too
+			auto const u = glm::normalize(std::abs(normal.x) > .9 ? glm::cross(normal, glm::dvec3{0, 1, 0})
+			                                                      : glm::cross(normal, glm::dvec3{1, 0, 0}));
+			auto const v = glm::cross(normal, u);
+			auto const& origin = vertices[face[0]];
+			std::vector<glm::dvec2> points{};
+			points.reserve(face.size());
+			double extent = 0.0;
+			for (auto const vertex : face) {
+				auto const offset = vertices[vertex] - origin;
+				points.push_back({glm::dot(offset, u), glm::dot(offset, v)});
+				extent = std::max(extent, glm::length(offset));
+			}
+			// for the cross products of the edges, which are areas
+			auto const epsilon = 1e-12 * extent * extent;
+
+			auto const turn = [&](size_t a, size_t b, size_t c) {
+				auto const ab = points[b] - points[a];
+				auto const ac = points[c] - points[a];
+				return ab.x * ac.y - ab.y * ac.x;
+			};
+			auto const same_place = [&](size_t a, size_t b) {
+				return glm::distance(points[a], points[b]) <= 1e-9 * extent;
+			};
+
+			std::vector<size_t> left(face.size());
+			std::iota(left.begin(), left.end(), size_t{0});
+			std::vector<size_t> result{};
+			result.reserve(3 * (face.size() - 2));
+
+			auto const add = [&](size_t a, size_t b, size_t c) {
+				if (turn(a, b, c) > epsilon) result.insert(result.end(), {a, b, c});
+			};
+
+			while (left.size() > 3) {
+				auto const count = left.size();
+				std::optional<size_t> ear{};
+				size_t most_convex = 0;
+				auto most_turn = -std::numeric_limits<double>::infinity();
+
+				for (size_t pos = 0; pos < count && !ear; ++pos) {
+					auto const prev = left[(pos + count - 1) % count];
+					auto const here = left[pos];
+					auto const next = left[(pos + 1) % count];
+					auto const area = turn(prev, here, next);
+					if (area > most_turn) {
+						most_turn = area;
+						most_convex = pos;
+					}
+					if (area <= epsilon) continue;
+
+					auto const blocked = std::ranges::any_of(left, [&](size_t other) {
+						if (other == prev || other == here || other == next) return false;
+						if (same_place(other, prev) || same_place(other, here) || same_place(other, next)) return false;
+						return turn(prev, here, other) >= -epsilon && turn(here, next, other) >= -epsilon &&
+						       turn(next, prev, other) >= -epsilon;
+					});
+					if (!blocked) ear = pos;
+				}
+
+				auto const pos = ear.value_or(most_convex);
+				add(left[(pos + count - 1) % count], left[pos], left[(pos + 1) % count]);
+				left.erase(left.begin() + static_cast<std::ptrdiff_t>(pos));
+			}
+			add(left[0], left[1], left[2]);
+			return result;
+		}
+
 		// for unit normals: closer than ~0.08 degree is the same normal
 		constexpr double same_normal = 1e-6;
 
@@ -434,15 +523,14 @@ namespace pyxel::io {
 			std::vector<aiVector3D> positions{};
 			std::vector<aiVector3D> normals{};
 
-			mesh->mNumFaces = static_cast<unsigned>(faces.size());
-			mesh->mFaces = new aiFace[faces.size()];
+			// three indices into positions for each triangle
+			std::vector<unsigned> triangles{};
+			std::vector<unsigned> mapped{};
 
 			for (size_t index = 0; index < faces.size(); ++index) {
 				auto const& face = faces[index];
 				auto const& corners = *face.corners;
-				auto& dst = mesh->mFaces[index];
-				dst.mNumIndices = static_cast<unsigned>(corners.size());
-				dst.mIndices = new unsigned[corners.size()];
+				mapped.resize(corners.size());
 
 				for (size_t corner = 0; corner < corners.size(); ++corner) {
 					auto const vertex = corners[corner];
@@ -472,12 +560,23 @@ namespace pyxel::io {
 						positions.push_back({r(v.x), r(v.y), r(v.z)});
 						normals.push_back({r(normal.x), r(normal.y), r(normal.z)});
 					}
-					dst.mIndices[corner] = it->second;
+					mapped[corner] = it->second;
 				}
-				// aiPrimitiveType is a plain enum, which would be promoted to int
-				mesh->mPrimitiveTypes |=
-				    std::to_underlying(corners.size() == 3 ? aiPrimitiveType_TRIANGLE : aiPrimitiveType_POLYGON);
+
+				for (auto const corner : triangulate(vertices, corners, face.normal))
+					triangles.push_back(mapped[corner]);
 			}
+
+			mesh->mNumFaces = static_cast<unsigned>(triangles.size() / 3);
+			mesh->mFaces = new aiFace[mesh->mNumFaces];
+			for (unsigned index = 0; index < mesh->mNumFaces; ++index) {
+				auto& dst = mesh->mFaces[index];
+				dst.mNumIndices = 3;
+				dst.mIndices = new unsigned[3];
+				std::copy_n(triangles.begin() + 3 * index, 3, dst.mIndices);
+			}
+			// aiPrimitiveType is a plain enum, which would be promoted to int
+			mesh->mPrimitiveTypes = std::to_underlying(aiPrimitiveType_TRIANGLE);
 
 			mesh->mNumVertices = static_cast<unsigned>(positions.size());
 			mesh->mVertices = new aiVector3D[positions.size()];

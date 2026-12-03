@@ -205,6 +205,51 @@ def test_drilled_hole_is_smooth(tmp_path: Path):
     assert walls > 0
 
 
+def face_area(shape: solid, face: list[int]) -> float:
+    points = [shape.vertices[index] for index in face]
+    corners: list[Vec] = [(p.x.value, p.y.value, p.z.value) for p in points]
+    total: Vec = (0.0, 0.0, 0.0)
+    for index, corner in enumerate(corners):
+        total = tuple(  # type: ignore
+            a + b
+            for a, b in zip(total, cross(corner, corners[(index + 1) % len(corners)]))
+        )
+    return math.sqrt(dot(total, total)) / 2
+
+
+@pytest.mark.parametrize("tidy", [False, True], ids=["raw", "cleanup"])
+def test_operations_export_every_triangle(tmp_path: Path, tidy: bool):
+    # two rings on a rod: the operations cut the walls of the rings into
+    # long, narrow faces, and cleanup leaves corners on straight lines in
+    # them, both of which Assimp's triangulation used to drop
+    def ring(z: float, outer: float, inner: float) -> solid:
+        body = solid.prism(cm(1.2), cm(outer), 20)
+        punch = solid.prism(cm(2.4), cm(inner), 20).transform(
+            I.translate(cm(0), cm(-0.6), cm(0))
+        )
+        return (body - punch).transform(
+            I.rotate_z(deg(90)).translate(cm(0.6), cm(-11.3), cm(z))
+        )
+
+    profile = [(cm(0), cm(0)), (cm(2.3), cm(0)), (cm(0.45), cm(-4))]
+    profile += [(cm(0.45), cm(-11.3)), (cm(0), cm(-11.3))]
+    shape = solid.revolve(profile, 20) | ring(3.575, 1.7, 1.3) | ring(-3.575, 1.4, 1)
+    if tidy:
+        shape = shapes.cleanup(shape)
+
+    expected = sum(face_area(shape, face) for face in shape.faces)
+    exported = 0.0
+    for face in read_obj(export_obj(tmp_path, lambda root: root.add(shape))):
+        (a, _), (b, _), (c, _) = face
+        # b - a and c - a: the edges from a
+        # pylint: disable-next=arguments-out-of-order
+        winding = cross(sub(b, a), sub(c, a))
+        exported += math.sqrt(dot(winding, winding)) / 2
+        # wound as the face, which the normals point out of
+        assert all(dot(winding, normal) > 0 for _, normal in face)
+    assert exported == pytest.approx(expected, rel=1e-5)
+
+
 @pytest.mark.parametrize("value", [deg(-1), deg(181)], ids=["negative", "over-180"])
 def test_smoothing_out_of_range_raises(tmp_path: Path, value):
     raised: list[BaseException] = []
