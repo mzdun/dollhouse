@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Marcin Zdun
 // This code is licensed under MIT license (see LICENSE for details)
 
+#include <assimp/config.h>
 #include <assimp/postprocess.h>
 #include <assimp/scene.h>
 #include <algorithm>
@@ -960,6 +961,10 @@ namespace pyxel::io {
 		auto const objects = collect_active_objects(out, lights);
 
 		Assimp::ExportProperties properties{};
+		// a node's matrix closer to the identity than this is left out; the
+		// default, 10e-3, drops moves of up to a centimeter, so a micrometer
+		// is used instead
+		properties.SetPropertyFloat(AI_CONFIG_CHECK_IDENTITY_MATRIX_EPSILON, 1e-6f);
 		if (!objects.empty()) {
 			check_active_objects(name, objects, out, lights);
 			properties.SetPropertyString(gltf2::interactions_property, interactions::serialize(objects));
