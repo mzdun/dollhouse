@@ -47,11 +47,32 @@ namespace pyxel::gfx {
 			return plane{normal / length, glm::dot(normal / length, points[face[0]])};
 		}
 
-		// drops repeated neighbors, including the last and the first
-		void drop_repeats(face_t& face) {
-			face.erase(std::unique(face.begin(), face.end()), face.end());
-			while (face.size() > 1 && face.front() == face.back())
-				face.pop_back();
+		using normals_t = solid::corner_normals;
+
+		// drops repeated neighbors, including the last and the first, with
+		// their normals, if there are any
+		void drop_repeats(face_t& face, normals_t& normals) {
+			auto const has_normals = normals.size() == face.size();
+			face_t kept{};
+			normals_t kept_normals{};
+			for (size_t index = 0; index < face.size(); ++index) {
+				if (!kept.empty() && kept.back() == face[index]) continue;
+				kept.push_back(face[index]);
+				if (has_normals) kept_normals.push_back(normals[index]);
+			}
+			while (kept.size() > 1 && kept.front() == kept.back()) {
+				kept.pop_back();
+				if (has_normals) kept_normals.pop_back();
+			}
+			face = std::move(kept);
+			normals = std::move(kept_normals);
+		}
+
+		// the face has the normal of its plane in every corner, or none known
+		bool is_flat(normals_t const& normals, plane const& surface) {
+			return std::ranges::all_of(normals, [&](glm::dvec3 const& normal) {
+				return glm::distance(normal, surface.normal) <= normal_tolerance;
+			});
 		}
 
 		// ---- 1. welding ----------------------------------------------------
@@ -59,6 +80,8 @@ namespace pyxel::gfx {
 		struct mesh {
 			std::vector<glm::dvec3> points{};
 			faces_t faces{};
+			// one list per face: one normal per corner, or empty
+			std::vector<normals_t> normals{};
 		};
 
 		mesh weld(solid const& obj) {
@@ -88,14 +111,21 @@ namespace pyxel::gfx {
 			}
 
 			auto const past_the_end = [&](size_t index) { return index >= vertices.size(); };
-			for (auto const& face : obj.faces()) {
+			for (size_t face_index = 0; face_index < obj.faces().size(); ++face_index) {
+				auto const& face = obj.faces()[face_index];
 				if (std::ranges::any_of(face, past_the_end)) continue;
 				face_t mapped{};
 				mapped.reserve(face.size());
 				for (auto const index : face)
 					mapped.push_back(remap[index]);
-				drop_repeats(mapped);
-				if (mapped.size() >= 3 && plane_of(result.points, mapped)) result.faces.push_back(std::move(mapped));
+				normals_t normals{};
+				if (face_index < obj.normals().size() && obj.normals()[face_index].size() == face.size())
+					normals = obj.normals()[face_index];
+				drop_repeats(mapped, normals);
+				if (mapped.size() >= 3 && plane_of(result.points, mapped)) {
+					result.faces.push_back(std::move(mapped));
+					result.normals.push_back(std::move(normals));
+				}
 			}
 			return result;
 		}
@@ -107,12 +137,18 @@ namespace pyxel::gfx {
 			std::iota(by_x.begin(), by_x.end(), size_t{0});
 			std::ranges::sort(by_x, [&](size_t lhs, size_t rhs) { return data.points[lhs].x < data.points[rhs].x; });
 
-			for (auto& face : data.faces) {
+			for (size_t face_index = 0; face_index < data.faces.size(); ++face_index) {
+				auto& face = data.faces[face_index];
+				auto& normals = data.normals[face_index];
+				auto const has_normals = normals.size() == face.size();
 				face_t result{};
+				normals_t result_normals{};
 				for (size_t index = 0; index < face.size(); ++index) {
+					auto const next = (index + 1) % face.size();
 					auto const from = face[index];
-					auto const to = face[(index + 1) % face.size()];
+					auto const to = face[next];
 					result.push_back(from);
+					if (has_normals) result_normals.push_back(normals[index]);
 
 					auto const& start = data.points[from];
 					auto const& end = data.points[to];
@@ -136,11 +172,19 @@ namespace pyxel::gfx {
 							inside.emplace_back(along, candidate);
 					}
 					std::ranges::sort(inside);
-					for (auto const& [_, candidate] : inside)
+					for (auto const& [distance, candidate] : inside) {
 						result.push_back(candidate);
+						if (has_normals) {
+							// along the edge, as the shading would go
+							auto const mixed = glm::mix(normals[index], normals[next], distance / length);
+							auto const mixed_length = glm::length(mixed);
+							result_normals.push_back(mixed_length > 0.0 ? mixed / mixed_length : normals[index]);
+						}
+					}
 				}
-				drop_repeats(result);
+				drop_repeats(result, result_normals);
 				face = std::move(result);
+				normals = std::move(result_normals);
 			}
 		}
 
@@ -190,31 +234,56 @@ namespace pyxel::gfx {
 			return loops;
 		}
 
+		// Only the flat faces are merged: the ones with no normals known with
+		// each other, and the ones with the normal of their plane in every
+		// corner with each other. A face of a curved surface, which happens
+		// to lie in the plane of its neighbors, keeps its normals, and stays
+		// as it is.
 		void merge_coplanar(mesh& data) {
 			struct group {
 				plane surface;
+				// no normals known; false for the curved faces, too
+				bool unknown{};
+				bool flat{};
 				faces_t faces{};
+				std::vector<normals_t> normals{};
 			};
 
 			std::vector<group> groups{};
-			for (auto& face : data.faces) {
+			for (size_t index = 0; index < data.faces.size(); ++index) {
+				auto& face = data.faces[index];
+				auto& normals = data.normals[index];
 				auto const surface = *plane_of(data.points, face);
-				auto const same = std::ranges::find_if(groups, [&](group const& known) {
-					return glm::distance(known.surface.normal, surface.normal) <= normal_tolerance &&
-					       std::abs(known.surface.w - surface.w) <= tolerance;
+				auto const unknown = normals.empty();
+				auto const flat = is_flat(normals, surface);
+				auto const same = std::ranges::find_if(groups, [&](group const& other) {
+					return flat && other.flat && other.unknown == unknown &&
+					       glm::distance(other.surface.normal, surface.normal) <= normal_tolerance &&
+					       std::abs(other.surface.w - surface.w) <= tolerance;
 				});
-				if (same == groups.end())
-					groups.push_back({surface, {std::move(face)}});
-				else
+				if (same == groups.end()) {
+					groups.push_back({surface, unknown, flat, {std::move(face)}, {std::move(normals)}});
+				} else {
 					same->faces.push_back(std::move(face));
+					same->normals.push_back(std::move(normals));
+				}
 			}
 
 			data.faces.clear();
-			for (auto& [surface, faces] : groups) {
+			data.normals.clear();
+			for (auto& [surface, unknown, flat, faces, normals] : groups) {
 				auto merged = faces.size() > 1 ? merge(data.points, surface, faces) : std::nullopt;
-				auto& kept = merged ? *merged : faces;
-				data.faces.insert(data.faces.end(), std::make_move_iterator(kept.begin()),
-				                  std::make_move_iterator(kept.end()));
+				if (!merged) {
+					data.faces.insert(data.faces.end(), std::make_move_iterator(faces.begin()),
+					                  std::make_move_iterator(faces.end()));
+					data.normals.insert(data.normals.end(), std::make_move_iterator(normals.begin()),
+					                    std::make_move_iterator(normals.end()));
+					continue;
+				}
+				for (auto& loop : *merged) {
+					data.normals.push_back(unknown ? normals_t{} : normals_t(loop.size(), surface.normal));
+					data.faces.push_back(std::move(loop));
+				}
 			}
 		}
 
@@ -231,33 +300,52 @@ namespace pyxel::gfx {
 		}
 
 		void drop_straight(mesh& data) {
-			// a vertex stays, if it is a corner of at least one face
+			// a vertex stays, if it is a corner of at least one face, or if
+			// it is on a face of a curved surface, where it has a normal of
+			// its own
 			std::vector<bool> corner(data.points.size(), false);
-			for (auto const& face : data.faces) {
+			for (size_t face_index = 0; face_index < data.faces.size(); ++face_index) {
+				auto const& face = data.faces[face_index];
+				auto const surface = plane_of(data.points, face);
+				auto const curved = surface && !is_flat(data.normals[face_index], *surface);
 				for (size_t index = 0; index < face.size(); ++index) {
 					auto const prev = face[(index + face.size() - 1) % face.size()];
 					auto const next = face[(index + 1) % face.size()];
-					if (!is_straight(data.points, prev, face[index], next)) corner[face[index]] = true;
+					if (curved || !is_straight(data.points, prev, face[index], next)) corner[face[index]] = true;
 				}
 			}
 
 			faces_t kept{};
-			for (auto& face : data.faces) {
-				std::erase_if(face, [&](size_t index) { return !corner[index]; });
-				if (face.size() >= 3) kept.push_back(std::move(face));
+			std::vector<normals_t> kept_normals{};
+			for (size_t face_index = 0; face_index < data.faces.size(); ++face_index) {
+				auto const& face = data.faces[face_index];
+				auto const& normals = data.normals[face_index];
+				face_t face_left{};
+				normals_t normals_left{};
+				for (size_t index = 0; index < face.size(); ++index) {
+					if (!corner[face[index]]) continue;
+					face_left.push_back(face[index]);
+					if (!normals.empty()) normals_left.push_back(normals[index]);
+				}
+				if (face_left.size() >= 3) {
+					kept.push_back(std::move(face_left));
+					kept_normals.push_back(std::move(normals_left));
+				}
 			}
 			data.faces = std::move(kept);
+			data.normals = std::move(kept_normals);
 		}
 
 		// only the vertices used by the faces, in the order of first use
 		solid to_solid(mesh const& data) {
 			solid result{};
-			for (auto const& face : data.faces) {
+			for (size_t face_index = 0; face_index < data.faces.size(); ++face_index) {
+				auto const& face = data.faces[face_index];
 				face_t mapped{};
 				mapped.reserve(face.size());
 				for (auto const index : face)
 					mapped.push_back(result.add_vert(offset::from(data.points[index])));
-				result.add_face(mapped);
+				result.add_face(mapped, data.normals[face_index]);
 			}
 			return result;
 		}

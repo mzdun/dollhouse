@@ -166,6 +166,45 @@ def test_rounded_box_keeps_flat_front(tmp_path: Path):
         assert dot(normal, (0.0, 0.0, 1.0)) > math.cos(math.radians(0.5))
 
 
+def solid_corners(tmp_path: Path, shape: solid) -> list[tuple[Vec, Vec]]:
+    """Corners of the exported solid, as (position, unit normal)."""
+    faces = read_obj(export_obj(tmp_path, lambda root: root.add(shape)))
+    return [(p, unit(n)) for face in faces for p, n in face]
+
+
+@pytest.mark.parametrize("longitudes", [10, 32])
+def test_sphere_normals_point_away_from_center(tmp_path: Path, longitudes: int):
+    # the solid knows them; 10 meridians meet at 36 degrees, within the
+    # default of 40, so the sphere is still smooth
+    for position, normal in solid_corners(tmp_path, solid.sphere(cm(10), longitudes)):
+        assert dot(unit(position), normal) == pytest.approx(1.0, abs=1e-5)
+
+
+def test_coarse_sphere_stays_faceted(tmp_path: Path):
+    # 8 meridians meet at 45 degrees, above the default of 40; the
+    # triangles around the poles are only 17 degrees apart, and smooth
+    for position, normal in solid_corners(tmp_path, solid.sphere(cm(10), 8)):
+        if math.hypot(position[0], position[2]) < 1e-6:
+            continue
+        assert dot(unit(position), normal) < 1.0 - 1e-4
+
+
+def test_drilled_hole_is_smooth(tmp_path: Path):
+    # the wall of the hole is the side of the prism, turned inside out
+    block = solid.cube(cm(20), cm(10), cm(20)).transform(
+        I.translate(cm(-10), cm(0), cm(-10))
+    )
+    drill = solid.prism(cm(30), cm(3), 24).transform(I.translate(cm(0), cm(-10), cm(0)))
+    walls = 0
+    for position, normal in solid_corners(tmp_path, shapes.cleanup(block - drill)):
+        if abs(normal[1]) > 0.5 or math.hypot(position[0], position[2]) > 0.031:
+            continue
+        walls += 1
+        inwards = radial(position)
+        assert dot(inwards, normal) == pytest.approx(-1.0, abs=1e-5)
+    assert walls > 0
+
+
 @pytest.mark.parametrize("value", [deg(-1), deg(181)], ids=["negative", "over-180"])
 def test_smoothing_out_of_range_raises(tmp_path: Path, value):
     raised: list[BaseException] = []

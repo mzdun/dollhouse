@@ -18,12 +18,30 @@ namespace pyxel::gfx {
 	struct solid {
 		// (x, y) in the XY plane: x is the distance from the Y axis
 		using profile_point = std::pair<length, length>;
+		// (x, y) in the XY plane, pointing outwards; need not be of unit length
+		using profile_normal = glm::dvec2;
+		// The normals of the corners of one face, in the order of the face,
+		// all of unit length; empty, if the normals are not known, and the
+		// exporter has to work them out from the neighboring faces.
+		//
+		// A curved surface, approximated by the faces, has the normal of the
+		// surface in each corner, so the faces meeting there share it, and
+		// are shaded smooth; a sharp edge, like the rim of a prism, has
+		// a different normal on each side.
+		using corner_normals = std::vector<glm::dvec3>;
 
 		solid() = default;
 		// vertices are kept as given, duplicates included, since the faces
 		// refer to their indices; throws std::invalid_argument for a vertex
 		// with a coordinate, which is not finite
 		solid(std::vector<offset> vertices, std::vector<std::vector<size_t>> faces);
+		// the same, with the normals of the corners: one list per face, see
+		// corner_normals; throws std::invalid_argument, if there is not
+		// a list for each face, or if a list is neither empty, nor of the
+		// size of its face, or for a normal, which is zero or not finite
+		solid(std::vector<offset> vertices,
+		      std::vector<std::vector<size_t>> faces,
+		      std::vector<corner_normals> normals);
 
 		// Solid of revolution: the profile, a closed polygon in the XY plane,
 		// is copied `sides` times around the Y axis, and the copies are joined
@@ -40,7 +58,21 @@ namespace pyxel::gfx {
 		// profile gives faces pointing outwards; the profile must not cross
 		// itself. Throws std::invalid_argument, if `sides` is less than 3, if
 		// any x is negative, or if the profile encloses no area.
+		//
+		// Every point of the profile is taken as a corner: the faces made of
+		// a segment have the normal of the segment, turned around the axis,
+		// so the solid is smooth around the axis, and sharp along the
+		// profile. A cap is flat.
 		static solid revolve(std::span<profile_point const> profile, size_t sides);
+
+		// The same, with a normal for each point of the profile, for profiles
+		// following a curve: the faces on both sides of a point share its
+		// normal. The caps stay flat. Throws std::invalid_argument also, if
+		// there is not a normal for each point, or for a normal, which is
+		// zero or not finite.
+		static solid revolve(std::span<profile_point const> profile,
+		                     size_t sides,
+		                     std::span<profile_normal const> normals);
 
 		// Basic solids. The boxes have their minimal corner at the origin, the
 		// prism and the pyramid stand on the XZ plane, with the origin in the
@@ -89,6 +121,9 @@ namespace pyxel::gfx {
 
 		std::vector<std::vector<size_t>> const& faces() const noexcept { return faces_; }
 
+		// one list per face, see corner_normals
+		std::vector<corner_normals> const& normals() const noexcept { return normals_; }
+
 		// returns index of an equal vertex, if there is one already; only the
 		// new vertices are appended; throws std::invalid_argument for NaN or
 		// infinite coordinates, which have no place in the lookup map
@@ -98,16 +133,24 @@ namespace pyxel::gfx {
 		template <std::same_as<size_t>... Index>
 		void add_face(Index... index) {
 			faces_.push_back({index...});
+			normals_.emplace_back();
 		}
 
 		void add_face(std::vector<size_t> const& indexes);
+		// with the normals of the corners, normalized here; throws
+		// std::invalid_argument, if the normals are neither empty, nor of the
+		// size of the face, or for a normal, which is zero or not finite
+		void add_face(std::vector<size_t> const& indexes, corner_normals normals);
 
 		// true, if every face refers only to the vertices added so far; faces
 		// may be added before their vertices, so this can change over time
 		bool is_valid() const noexcept;
 
-		// copy with every vertex transformed as a point; if the matrix
-		// mirrors, the faces are reversed, so they still face outwards
+		// copy with every vertex transformed as a point, and every normal
+		// with the inverse transpose of the matrix, so it stays at right
+		// angle to the surface; if the matrix mirrors, the faces are
+		// reversed, so they still face outwards; a matrix flattening the
+		// solid has no inverse, and the copy has no normals
 		solid transform(glm::dmat4 const& matrix) const;
 
 	private:
@@ -119,6 +162,8 @@ namespace pyxel::gfx {
 
 		std::vector<offset> vertices_{};
 		std::vector<std::vector<size_t>> faces_{};
+		// always as many as faces_
+		std::vector<corner_normals> normals_{};
 		std::map<offset, size_t, offset_less> lookup_{};
 	};
 }  // namespace pyxel::gfx

@@ -306,7 +306,19 @@ namespace pyxel::io {
 			return result;
 		}
 
-		// The normal of every corner (see sink::glm_solid::face_shading):
+		// The normal of every corner (see sink::glm_solid::face_shading).
+		//
+		// A corner with a normal known from the solid keeps it, unless the
+		// face meets a neighbor across one of the two edges at the corner at
+		// more than the smoothing angle, while the neighbor has the same
+		// normal there: the solid made both faces part of one curved
+		// surface, but the faces are too far apart to be shaded as one, so
+		// the corner takes the normal of its face. For a regular solid, it
+		// is the same as averaging the faces at the smoothing angle, only
+		// without the error of the average, and the sharp edges, with
+		// a normal for each side, stay sharp at any angle.
+		//
+		// A corner with no normal known gets
 		// the normals of the faces of the same solid meeting the face at the
 		// vertex at the smoothing angle or less, the face itself included,
 		// each weighted by its angle at the vertex, so splitting a face into
@@ -318,10 +330,15 @@ namespace pyxel::io {
 		// A face with nothing to smooth
 		// with keeps its own normal, so a smoothing angle of 0 shades it
 		// flat. (Assimp's GenNormals would not do it: it is all or nothing.)
+		// Only the faces with no normals known are averaged; the others have
+		// theirs from the solid already.
 		//
 		// The corners with the same position and the same normal share
 		// a vertex of the mesh, so a smooth surface keeps its vertices
 		// together, and a sharp edge gets one copy for each side.
+		// for unit normals: closer than ~0.08 degree is the same normal
+		constexpr double same_normal = 1e-6;
+
 		aiMesh* make_mesh(std::string const& name, sink::glm_solid const& solid, unsigned material) {
 			auto* mesh = new aiMesh{};
 			mesh->mName = name;
@@ -329,6 +346,7 @@ namespace pyxel::io {
 
 			auto const& vertices = solid.vertices();
 			auto const& shading = solid.shading();
+			auto const& known_normals = solid.normals();
 			auto const vertex_count = vertices.size();
 
 			struct shaded_face {
@@ -338,6 +356,8 @@ namespace pyxel::io {
 				size_t solid;
 				// of the smoothing angle: the larger, the sharper
 				double smoothing_cos;
+				// one per corner, or null, if not known
+				gfx::solid::corner_normals const* known;
 			};
 			std::vector<shaded_face> faces{};
 			faces.reserve(solid.faces().size());
@@ -352,12 +372,15 @@ namespace pyxel::io {
 				auto const plane = face_normal(vertices, face);
 				if (!plane) continue;
 				auto const shade = index < shading.size() ? shading[index] : sink::glm_solid::face_shading{};
-				faces.push_back(
-				    {.corners = &face,
-				     .normal = plane->normal,
-				     .area = plane->area,
-				     .solid = shade.solid,
-				     .smoothing_cos = std::cos(std::clamp(shade.smoothing.count(), 0.0, std::numbers::pi))});
+				auto const* known = index < known_normals.size() && known_normals[index].size() == face.size()
+				                        ? &known_normals[index]
+				                        : nullptr;
+				faces.push_back({.corners = &face,
+				                 .normal = plane->normal,
+				                 .area = plane->area,
+				                 .solid = shade.solid,
+				                 .smoothing_cos = std::cos(std::clamp(shade.smoothing.count(), 0.0, std::numbers::pi)),
+				                 .known = known});
 			}
 
 			// the faces meeting at each vertex, as indices into `faces`
@@ -368,6 +391,43 @@ namespace pyxel::io {
 					if (list.empty() || list.back() != index) list.push_back(index);
 				}
 			}
+
+			// the faces along each edge, as indices into `faces`; the smaller
+			// vertex first
+			std::map<std::pair<size_t, size_t>, std::vector<size_t>> along{};
+			auto const edge_of = [](size_t lhs, size_t rhs) {
+				return std::pair{std::min(lhs, rhs), std::max(lhs, rhs)};
+			};
+			for (size_t index = 0; index < faces.size(); ++index) {
+				auto const& corners = *faces[index].corners;
+				if (!faces[index].known) continue;
+				for (size_t corner = 0; corner < corners.size(); ++corner)
+					along[edge_of(corners[corner], corners[(corner + 1) % corners.size()])].push_back(index);
+			}
+
+			// the known normal of the corner, or the normal of the face, if
+			// a neighbor on the same surface is too far apart
+			auto const known_normal = [&](size_t index, size_t corner) {
+				auto const& face = faces[index];
+				auto const& corners = *face.corners;
+				auto const vertex = corners[corner];
+				auto const& normal = (*face.known)[corner];
+				for (auto const neighbor : {corners[(corner + corners.size() - 1) % corners.size()],
+				                            corners[(corner + 1) % corners.size()]}) {
+					auto const it = along.find(edge_of(vertex, neighbor));
+					if (it == along.end()) continue;
+					for (auto const other_index : it->second) {
+						auto const& other = faces[other_index];
+						if (other_index == index || other.solid != face.solid) continue;
+						auto const at = std::ranges::find(*other.corners, vertex) - other.corners->begin();
+						// not the same surface there: a sharp edge
+						if (glm::dot((*other.known)[static_cast<size_t>(at)], normal) < 1.0 - same_normal) continue;
+						auto const limit = std::max(face.smoothing_cos, other.smoothing_cos) - 1e-9;
+						if (glm::dot(face.normal, other.normal) < limit) return face.normal;
+					}
+				}
+				return normal;
+			};
 
 			using corner_key = std::tuple<size_t, ai_real, ai_real, ai_real>;
 			std::map<corner_key, unsigned> shared{};
@@ -387,18 +447,22 @@ namespace pyxel::io {
 				for (size_t corner = 0; corner < corners.size(); ++corner) {
 					auto const vertex = corners[corner];
 
-					glm::dvec3 sum{};
-					for (auto const other_index : around[vertex]) {
-						auto const& other = faces[other_index];
-						if (other.solid != face.solid) continue;
-						// the smaller of the two angles; the face itself is in
-						// even at 0, with some room for the rounding
-						auto const limit = std::max(face.smoothing_cos, other.smoothing_cos) - 1e-9;
-						if (other_index != index && glm::dot(face.normal, other.normal) < limit) continue;
-						sum += other.area * angle_at(vertices, *other.corners, vertex) * other.normal;
-					}
-					auto const length = glm::length(sum);
-					auto const normal = length > 0.0 ? sum / length : face.normal;
+					auto const normal = [&] {
+						if (face.known) return known_normal(index, corner);
+
+						glm::dvec3 sum{};
+						for (auto const other_index : around[vertex]) {
+							auto const& other = faces[other_index];
+							if (other.solid != face.solid || other.known) continue;
+							// the smaller of the two angles; the face itself is
+							// in even at 0, with some room for the rounding
+							auto const limit = std::max(face.smoothing_cos, other.smoothing_cos) - 1e-9;
+							if (other_index != index && glm::dot(face.normal, other.normal) < limit) continue;
+							sum += other.area * angle_at(vertices, *other.corners, vertex) * other.normal;
+						}
+						auto const length = glm::length(sum);
+						return length > 0.0 ? sum / length : face.normal;
+					}();
 
 					auto const r = [](double value) { return static_cast<ai_real>(value); };
 					auto const key = corner_key{vertex, r(normal.x), r(normal.y), r(normal.z)};
