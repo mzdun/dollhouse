@@ -2,12 +2,14 @@
 // This code is licensed under MIT license (see LICENSE for details)
 
 #include <pybind11/stl.h>
+#include <array>
 #include <format>
 #include <optional>
 #include <pyxel/gfx/csg.hpp>
 #include <pyxel/gfx/solid.hpp>
 #include <shapes/glue/glue.hpp>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace shapes::glue {
@@ -16,20 +18,64 @@ namespace shapes::glue {
 	using pyxel::gfx::size;
 	using pyxel::gfx::solid;
 
+	namespace {
+		// directions have no unit, so Python sees them as plain tuples of floats
+		using direction = std::array<double, 3>;
+		using profile_direction = std::array<double, 2>;
+		using face_directions = std::vector<direction>;
+
+		solid::corner_normals to_normals(face_directions const& directions) {
+			solid::corner_normals result{};
+			result.reserve(directions.size());
+			for (auto const& [x, y, z] : directions)
+				result.push_back({x, y, z});
+			return result;
+		}
+
+		py::list from_normals(std::vector<solid::corner_normals> const& normals) {
+			py::list result{};
+			for (auto const& face : normals) {
+				py::list corners{};
+				for (auto const& normal : face)
+					corners.append(py::make_tuple(normal.x, normal.y, normal.z));
+				result.append(std::move(corners));
+			}
+			return result;
+		}
+	}  // namespace
+
 	void bind_solid(py::module_& m) {
 		py::class_<solid>(m, "solid",
 		                  "Polyhedron made of vertices and faces; each face lists the indices of its vertices.")
 		    .def(py::init<>())
-		    .def(py::init<std::vector<offset>, std::vector<std::vector<size_t>>>(), "vertices"_a, "faces"_a,
+		    .def(py::init([](std::vector<offset> vertices, std::vector<std::vector<size_t>> faces,
+		                     std::optional<std::vector<face_directions>> const& normals) {
+			         if (!normals) return solid{std::move(vertices), std::move(faces)};
+			         std::vector<solid::corner_normals> converted{};
+			         converted.reserve(normals->size());
+			         for (auto const& face : *normals)
+				         converted.push_back(to_normals(face));
+			         return solid{std::move(vertices), std::move(faces), std::move(converted)};
+		         }),
+		         "vertices"_a, "faces"_a, "normals"_a = py::none(),
 		         "Both vertices and faces are kept as given, duplicates included; de-duplicate them beforehand, if "
-		         "needed.")
+		         "needed. `normals`, if given, has a list for each face: either empty, for a face the exporter shades "
+		         "from its neighbors, or an (x, y, z) direction for each corner, pointing outwards, e.g. the normal of "
+		         "the curved surface the face is a part of. Raises ValueError, if a list has the wrong size, or for "
+		         "a direction, which is zero or not finite.")
 
 		    .def_static(
 		        "revolve",
-		        [](std::vector<solid::profile_point> const& profile, size_t sides) {
-			        return solid::revolve(profile, sides);
+		        [](std::vector<solid::profile_point> const& profile, size_t sides,
+		           std::optional<std::vector<profile_direction>> const& normals) {
+			        if (!normals) return solid::revolve(profile, sides);
+			        std::vector<solid::profile_normal> converted{};
+			        converted.reserve(normals->size());
+			        for (auto const& [x, y] : *normals)
+				        converted.push_back({x, y});
+			        return solid::revolve(profile, sides, converted);
 		        },
-		        "profile"_a, "sides"_a,
+		        "profile"_a, "sides"_a, "normals"_a = py::none(),
 		        "Solid of revolution: `profile`, a closed polygon of (x, y) pairs of lengths in the XY plane, with x "
 		        "being the distance from the Y axis, is copied `sides` times around the Y axis, and the copies are "
 		        "joined with faces. The last point is joined back to the first one, segments lying on the axis add no "
@@ -39,8 +85,11 @@ namespace shapes::glue {
 		        "axis, like `[(cm(3), cm(0)), (cm(5), cm(0)), (cm(5), cm(30)), (cm(3), cm(30))]`, a tube with a "
 		        "hole. The coordinates are kept as given, so a profile starting at (0, 0) has the origin in the "
 		        "middle of its base. Either direction of the profile gives faces pointing outwards; the profile must "
-		        "not cross itself. Raises ValueError, if `sides` is less than 3, if any x is negative, or if the "
-		        "profile encloses no area.")
+		        "not cross itself. Without `normals`, every point of the profile is a sharp corner, and the solid "
+		        "is smooth around the axis only; for a profile following a curve, `normals` gives an outward (x, y) "
+		        "direction for each point, shared by the faces on both sides of it. The caps stay flat. Raises "
+		        "ValueError, if `sides` is less than 3, if any x is negative, if the profile encloses no area, or "
+		        "if `normals` is not one non-zero, finite direction per point.")
 
 		    // basic solids; the boxes start at the origin, the prism and the
 		    // pyramid have it in the middle of the base, the sphere in the center
@@ -98,6 +147,10 @@ namespace shapes::glue {
 
 		    .def_property_readonly("vertices", &solid::vertices, "Copy of the vertices.")
 		    .def_property_readonly("faces", &solid::faces, "Copy of the faces, each a list of vertex indices.")
+		    .def_property_readonly(
+		        "normals", [](solid const& self) { return from_normals(self.normals()); },
+		        "Copy of the normals of the corners: a list for each face, either empty, if not known, or a unit "
+		        "(x, y, z) direction for each corner.")
 
 		    .def("reserve", &solid::reserve, "vertex_count"_a, "face_count"_a,
 		         "Prepares room for the given number of vertices and faces.")
@@ -112,9 +165,22 @@ namespace shapes::glue {
 		    // the list overload goes first; a call with separate indices
 		    // does not match it and falls through to the variadic one;
 		    // overload_cast cannot skip the template, hence static_cast
-		    .def("add_face", static_cast<void (solid::*)(std::vector<size_t> const&)>(&solid::add_face), "indexes"_a,
-		         "Adds a face from a list of vertex indices. The indices are not checked now, but a face with an "
-		         "index past the last vertex will be silently dropped, when the solid is added to a sink.")
+		    .def(
+		        "add_face",
+		        // the normals are cast here, with conversions: (0, 0, 1) has
+		        // ints, which would need them, and pybind11 would rather call
+		        // the variadic overload with no conversions, than this one
+		        [](solid& self, std::vector<size_t> const& indexes, py::object const& normals) {
+			        if (normals.is_none())
+				        self.add_face(indexes);
+			        else
+				        self.add_face(indexes, to_normals(normals.cast<face_directions>()));
+		        },
+		        "indexes"_a, "normals"_a = py::none(),
+		        "Adds a face from a list of vertex indices, with an optional (x, y, z) normal for each corner (see "
+		        "the constructor). The indices are not checked now, but a face with an index past the last vertex "
+		        "will be silently dropped, when the solid is added to a sink. Raises ValueError, if there are "
+		        "normals, but not one for each corner, or for a normal, which is zero or not finite.")
 		    .def(
 		        "add_face",
 		        [](solid& self, py::args const& indexes) {
@@ -140,8 +206,9 @@ namespace shapes::glue {
 		         "vertices, so the result can change with later calls to `add_vert`.")
 
 		    .def("transform", &solid::transform, "m"_a,
-		         "New solid with every vertex transformed by the matrix `m`; this one is not changed. If `m` "
-		         "mirrors, the faces are reversed, so they still face outwards.")
+		         "New solid with every vertex transformed by the matrix `m`; this one is not changed. The normals "
+		         "are turned to stay at right angle to the surface. If `m` mirrors, the faces are reversed, so they "
+		         "still face outwards; if `m` flattens the solid, the normals are dropped.")
 
 		    // the same operators, as Python's own sets use; no in-place
 		    // variants, so `a |= b` rebinds `a` to a new solid
