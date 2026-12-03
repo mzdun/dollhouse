@@ -208,6 +208,56 @@ class TestSolid:
         with pytest.raises(TypeError, match="`'one'` is not a vertex index"):
             solid().add_face(0, "one", 2)
 
+    def test_add_face_with_normals(self):
+        shape = solid()
+        shape.add_face([0, 1, 2], [(0, 0, 2), (0, 3, 0), (4, 0, 0)])
+        shape.add_face([0, 2, 1])
+        shape.add_face(0, 1, 2)
+        assert shape.normals == [[(0, 0, 1), (0, 1, 0), (1, 0, 0)], [], []]
+
+    @pytest.mark.parametrize(
+        "normals",
+        [
+            [(0, 0, 1)],
+            [(0, 0, 1), (0, 0, 0), (0, 0, 1)],
+            [(0, 0, 1), (0, 0, 1), (math.nan, 0, 1)],
+        ],
+        ids=["too-few", "zero", "nan"],
+    )
+    def test_add_face_with_bad_normals(self, normals):
+        with pytest.raises(ValueError):
+            solid().add_face([0, 1, 2], normals)
+
+    def test_construct_with_normals(self):
+        vertices = [
+            offset(cm(0), cm(0), cm(0)),
+            offset(cm(1), cm(0), cm(0)),
+            offset(cm(0), cm(1), cm(0)),
+        ]
+        shape = solid(vertices, [[0, 1, 2], [0, 2, 1]], [[], [(0, 0, -1)] * 3])
+        assert shape.normals == [[], [(0, 0, -1)] * 3]
+        assert solid(vertices, [[0, 1, 2]]).normals == [[]]
+        with pytest.raises(ValueError):
+            solid(vertices, [[0, 1, 2], [0, 2, 1]], [[]])
+
+    def test_generators_know_their_normals(self):
+        ball = solid.sphere(cm(10), 8)
+        assert len(ball.normals) == len(ball.faces)
+        for face, normals in zip(ball.faces, ball.normals):
+            for index, normal in zip(face, normals):
+                vertex = ball.vertices[index]
+                position = (vertex.x.value, vertex.y.value, vertex.z.value)
+                assert normal == pytest.approx(
+                    tuple(x / 0.1 for x in position), abs=1e-9
+                )
+
+    def test_revolve_with_normals(self):
+        profile = [(cm(0), cm(0)), (cm(10), cm(0)), (cm(0), cm(10))]
+        shape = solid.revolve(profile, 8, [(0, -1), (1, 1), (0, 1)])
+        assert len(shape.normals) == len(shape.faces)
+        with pytest.raises(ValueError):
+            solid.revolve(profile, 8, [(0, -1), (1, 1)])
+
 
 class TestLight:
     @pytest.mark.parametrize(
