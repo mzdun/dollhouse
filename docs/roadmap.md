@@ -126,10 +126,10 @@ See also [Done so far](./previously-on.md#done-so-far) in _Previously on..._
   - [ ] Tests with several threads building models and outputting objects, run on 3.14t in CI
   - [ ] Turn `DOLLHOUSE_FREE_THREADED` on by default, or drop the option
 - [ ] Bundle `shapes` binaries for Python 3.12, 3.13, 3.14 and possibly 3.15 into one archive, once `shapes` has users other than its author
-- [ ] Exact normals from the solid generators, in place of the ones the exporter averages by area and corner angle within the smoothing angle of the group
-  - [ ] `prism`, `revolve`, `sphere` and `rounded_cube` know the true normal of each corner: the sides of a prism radial, a sphere from its center, the rounding of a box from the center of its arc
-  - [ ] Keep the normals through the solid operations (CSG), interpolated on the faces they split
-  - [ ] Mark the edges a generator knows to be sharp, such as the rim of a prism, instead of deciding by the angle
+- [x] Exact normals from the solid generators, in place of the ones the exporter averages by area and corner angle within the smoothing angle of the group
+  - [x] `prism`, `revolve`, `sphere` and `rounded_cube` know the true normal of each corner: the sides of a prism radial, a sphere from its center, the rounding of a box from the center of its arc
+  - [x] Keep the normals through the solid operations (CSG), interpolated on the faces they split
+  - [x] Mark the edges a generator knows to be sharp, such as the rim of a prism, instead of deciding by the angle
 - [ ] Evaluate corefinement libraries (Manifold, CGAL, mcut) to replace the quadratic BSP in solid operations
   - [ ] Speed on dense solids
   - [ ] License compatible with MIT
