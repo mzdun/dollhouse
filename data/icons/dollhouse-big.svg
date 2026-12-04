@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns='http://www.w3.org/2000/svg' width='256px' height='256px' viewBox='0 0 32 32' version='1.1' fill='none'>
+    <title>Dollhouse</title>
+    <desc>
+        The application icon for 16, 24 and 32 px: the blueprint of dollhouse.svg seen from above, filling the
+        icon, with the plan of data/artwork/blueprint.svg reduced to its walls, the doors as gaps, the windows as
+        lighter bars and the entrance marked.
+    </desc>
+    <defs>
+        <linearGradient id="paper" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#3057E1" />
+            <stop offset="1" stop-color="#002882" />
+        </linearGradient>
+    </defs>
+    <g id="sheet">
+        <rect fill="url(#paper)" x="0" y="0" width="32" height="32" rx="2" />
+        <path stroke="#ffffff" stroke-opacity="0.15" stroke-width="1" d="M3.5,0 V32 M0,3.5 H32 M7.5,0 V32 M0,7.5 H32 M11.5,0 V32 M0,11.5 H32 M15.5,0 V32 M0,15.5 H32 M19.5,0 V32 M0,19.5 H32 M23.5,0 V32 M0,23.5 H32 M27.5,0 V32 M0,27.5 H32" />
+    </g>
+    <g id="plan">
+        <rect fill="#ffffff" x="3" y="2" width="26" height="2" />
+        <rect fill="#ffffff" x="3" y="27" width="11" height="2" />
+        <rect fill="#ffffff" x="17" y="27" width="12" height="2" />
+        <rect fill="#ffffff" x="3" y="2" width="2" height="27" />
+        <rect fill="#ffffff" x="27" y="2" width="2" height="27" />
+        <rect fill="#ffffff" x="11" y="2" width="1" height="13" />
+        <rect fill="#ffffff" x="11" y="17" width="1" height="5" />
+        <rect fill="#ffffff" x="11" y="24" width="1" height="4" />
+        <rect fill="#ffffff" x="11" y="13" width="6" height="1" />
+        <rect fill="#ffffff" x="19" y="13" width="1" height="1" />
+        <rect fill="#ffffff" x="19" y="13" width="1" height="7" />
+        <rect fill="#ffffff" x="19" y="23" width="1" height="5" />
+        <rect fill="#ffffff" x="4" y="17" width="8" height="1" />
+        <rect fill="#9fb4f2" x="6" y="2" width="4" height="2" />
+        <rect fill="#9fb4f2" x="18" y="2" width="5" height="2" />
+        <rect fill="#9fb4f2" x="3" y="22" width="2" height="3" />
+        <rect fill="#9fb4f2" x="27" y="5" width="2" height="6" />
+        <rect fill="#9fb4f2" x="27" y="18" width="2" height="5" />
+        <path fill="#ffffff" d="M15.5,29.5 l1.5,2 h-3 z" />
+    </g>
+</svg>

@@ -1,116 +1,271 @@
-<svg xmlns='http://www.w3.org/2000/svg' width='256px' height='256px' viewBox='0 0 48 48' version='1.1' fill="none">
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns='http://www.w3.org/2000/svg' width='256px' height='256px' viewBox='0 0 256 256' version='1.1'>
+    <title>Dollhouse: the flat rising from its blueprint, doors and windows as holes, turned by 30 degrees</title>
+    <desc>
+        A proposal of the application icon: the walls of the flat of data/artwork/blueprint.svg, 320 cm high,
+        rising from the blueprint lying under them, in an isometric view from the front and the left, above the
+        entrance. The ground is the blueprint itself (its furniture, fixtures, doors, dimensions and axes, without
+        the text), drawn through the matrix of the ground plane.
+    </desc>
     <defs>
-        <radialGradient id="gradient-fill" cx="12" cy="15" r="48" gradientUnits="userSpaceOnUse">
+        <linearGradient id="paper" x1="-170" y1="-160" x2="1130" y2="1170" gradientUnits="userSpaceOnUse">
             <stop offset="0" stop-color="#3057E1" />
             <stop offset="1" stop-color="#002882" />
-        </radialGradient>
-        <radialGradient id="gradient-stroke" cx="12" cy="15" r="48" gradientUnits="userSpaceOnUse">
-            <stop offset="0" stop-color="#4a6de5" />
-            <stop offset="1" stop-color="#ced8f7" />
-        </radialGradient>
+        </linearGradient>
         <style>
-            .plan {
-                stroke-linecap: round;
-                stroke-linejoin: round;
-                fill: none;
-            }
-
-            .drop-shadow {
-                fill: url("#gradient-stroke");
-                filter: drop-shadow(1px 1px 1px rgb(0 0 0 / 0.4));
-            }
-
-            .shadow {
-                stroke: none;
-                fill: #111111;
-                opacity: .17;
-            }
-
-            .outline {
-                stroke-width: 3;
-                stroke: #002082;
-            }
-
-            .outline>.partitions {
-                stroke-width: 2;
-            }
-
-            .drawing {
-                stroke-width: 2;
-                stroke: #ffffff;
-            }
-
-
-            .drawing>.partitions {
-                stroke-width: 1;
-            }
+            .line { fill: none; stroke: #ffffff; stroke-linecap: round; stroke-linejoin: round; }
+            .thin { stroke-width: 1; stroke-opacity: 0.85; }
+            .hair { stroke-width: 0.6; stroke-opacity: 0.6; }
+            .faint { stroke-width: 0.75; stroke-opacity: 0.35; }
+            .wall-outline { fill: none; stroke: #ffffff; stroke-width: 3.5; stroke-linejoin: miter; }
+            .wall-outer { fill: url(#hatch); }
+            .wall-main { fill: #6f8ce8; }
+            .wall-detail { fill: #5a7be2; }
+            .glass { fill: #2a50cf; stroke: #ffffff; stroke-width: 0.8; }
+            .furniture { fill: #ffffff; fill-opacity: 0.06; stroke: #ffffff; stroke-width: 1; stroke-opacity: 0.75;
+                stroke-linejoin: round; }
+            .fixture { fill: #ffffff; fill-opacity: 0.1; stroke: #ffffff; stroke-width: 1.1; stroke-linejoin: round; }
+            .dashed { stroke-dasharray: 4 3; }
+            .axis { fill: none; stroke: #ffffff; stroke-width: 0.75; stroke-opacity: 0.35;
+                stroke-dasharray: 14 3 2 3; }
+            .bubble { fill: #1d3fae; stroke: #ffffff; stroke-width: 1.2; }
+            text { fill: #ffffff; font-family: 'Segoe UI', 'DejaVu Sans', 'Helvetica Neue', Arial, sans-serif; }
+            .dim { font-size: 11px; fill-opacity: 0.85; text-anchor: middle; }
+            .room { font-size: 15px; font-weight: 600; letter-spacing: 2px; text-anchor: middle; }
+            .room-no { font-size: 11px; fill-opacity: 0.7; letter-spacing: 1px; text-anchor: middle; }
+            .room-area { font-size: 12px; fill-opacity: 0.8; text-anchor: middle; }
+            .axis-label { font-size: 13px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+            .brand { font-size: 46px; font-weight: 300; letter-spacing: 9px; }
+            .tagline { font-size: 14px; fill-opacity: 0.8; letter-spacing: 1px; }
+            .heading { font-size: 12px; font-weight: 600; letter-spacing: 3px; fill-opacity: 0.9; }
+            .cell-label { font-size: 9px; letter-spacing: 1.5px; fill-opacity: 0.6; }
+            .cell { font-size: 15px; letter-spacing: 1px; }
+            .table { font-size: 12px; fill-opacity: 0.9; }
+            .table-number { font-size: 12px; fill-opacity: 0.9; text-anchor: end; }
+        
+            .wall-edge { stroke-linejoin: round; stroke-width: 0.5; }
         </style>
     </defs>
-    <g transform="translate(5, 1)">
-        <path class="drop-shadow" d="
-            M0,0
-            a3,3 0,0,0 -2,2 v40
-            a3,3 0,0,0 2,2 h38
-            a3,3 0,0,0 2,-2 v-25
-            a4,4 0,0,0 -1.172,-2.828 l-13,-13
-            a4,4 0,0,0 -2.828,-1.172
-            z
-        " />
-        <path fill="url(#gradient-fill)" d="
-            M0,0
-            a2,2 0,0,0 -2,2 v40
-            a2,2 0,0,0 2,2 h38
-            a2,2 0,0,0 2,-2 v-25
-            a3,3 0,0,0 -3,-3 h-8
-            a3,3 0,0,1 -3,-3 v-8
-            a3,3 0,0,0 -3,-3 z
-        " />
-        <g class="plan outline" transform="translate(2,5)">
-            <path stroke-linecap="butt" d="
-                M24,0
-                h-23 a1,1 0,0,0 -1,1
-                v32 a1,1 0,0,0 1,1
-                h1
-                
-                M32,9
-                v24 a1,1 0,0,1 -1,1
-                h-1
-            " />
-            <path d="
-                M2,34 h9.5
-                M30,34 h-9.5
-            " />
-            <path class="partitions" d="
-                M10,0 v21 m0,8 v5
-                M10,14 h11 v7 m0,8 v5
-            " />
+    <g id="sheet" transform="matrix(0.11,0.04,-0.07,0.07,106.49,85.96)">
+        <rect x="-152" y="-138" width="1300" height="1330" fill="#000814" fill-opacity="0.3" />
+        <rect x="-170" y="-160" width="1300" height="1330" fill="url(#paper)" />
+        <path fill="none" stroke="#ffffff" stroke-opacity="0.12" stroke-width="2" d="M-150,-160 V1170 M-100,-160 V1170 M-50,-160 V1170 M0,-160 V1170 M50,-160 V1170 M100,-160 V1170 M150,-160 V1170 M200,-160 V1170 M250,-160 V1170 M300,-160 V1170 M350,-160 V1170 M400,-160 V1170 M450,-160 V1170 M500,-160 V1170 M550,-160 V1170 M600,-160 V1170 M650,-160 V1170 M700,-160 V1170 M750,-160 V1170 M800,-160 V1170 M850,-160 V1170 M900,-160 V1170 M950,-160 V1170 M1000,-160 V1170 M1050,-160 V1170 M1100,-160 V1170 M-170,-150 H1130 M-170,-100 H1130 M-170,-50 H1130 M-170,0 H1130 M-170,50 H1130 M-170,100 H1130 M-170,150 H1130 M-170,200 H1130 M-170,250 H1130 M-170,300 H1130 M-170,350 H1130 M-170,400 H1130 M-170,450 H1130 M-170,500 H1130 M-170,550 H1130 M-170,600 H1130 M-170,650 H1130 M-170,700 H1130 M-170,750 H1130 M-170,800 H1130 M-170,850 H1130 M-170,900 H1130 M-170,950 H1130 M-170,1000 H1130 M-170,1050 H1130 M-170,1100 H1130 M-170,1150 H1130" />
+        <rect x="-145" y="-135" width="1250" height="1280" fill="none" stroke="#ffffff" stroke-opacity="0.6" stroke-width="4" />
+    </g>
+    <g id="ground" transform="matrix(0.15,0.05,-0.09,0.09,95.97,66.05)">
+        <g id="ground-axes"><path class="axis" d="M150,70 V925" />
+        <path class="axis" d="M375,70 V925" />
+        <path class="axis" d="M622.5,70 V925" />
+        <path class="axis" d="M870,70 V925" />
+        <path class="axis" d="M74,140 H890" />
+        <path class="axis" d="M74,455 H890" />
+        <path class="axis" d="M74,590 H890" />
+        <path class="axis" d="M74,905 H890" />
+        <circle class="bubble" cx="150" cy="58" r="12" />
+        <circle class="bubble" cx="375" cy="58" r="12" />
+        <circle class="bubble" cx="622.5" cy="58" r="12" />
+        <circle class="bubble" cx="870" cy="58" r="12" />
+        <circle class="bubble" cx="62" cy="140" r="12" />
+        <circle class="bubble" cx="62" cy="455" r="12" />
+        <circle class="bubble" cx="62" cy="590" r="12" />
+        <circle class="bubble" cx="62" cy="905" r="12" />
         </g>
-        <g class="plan drawing" transform="translate(2,5)">
-            <path stroke-linecap="butt" d="
-                M24,0
-                h-23 a1,1 0,0,0 -1,1
-                v32 a1,1 0,0,0 1,1
-                h1
-                
-                M32,9
-                v24 a1,1 0,0,1 -1,1
-                h-1
-            " />
-            <path d="
-                M2,34 h9.5
-                M30,34 h-9.5
-            " />
-            <path class="partitions" d="
-                M10,0 v21 m0,8 v5
-                M10,14 h11 v7 m0,8 v5
-            " />
-        </g>
-        <path class="shadow" d="
-            M28,14 v1
-            a2,2 0,0,0 2,2 h7
-            a3,3 0,0,1 3,3 v-3
-            a3,3 0,0,0 -3,-3
-            z
-        " />
+        <g id="ground-dimensions"><path class="line thin" d="M150,106 H870 M147,109 L153,103 M150,100 V112 M372,109 L378,103 M375,100 V112 M619.5,109 L625.5,103 M622.5,100 V112 M867,109 L873,103 M870,100 V112" />
+        <path class="line thin" d="M150,86 H870 M147,89 L153,83 M150,80 V92 M867,89 L873,83 M870,80 V92" />
+        <path class="line thin" d="M150,126 H870 M147,129 L153,123 M150,120 V132 M192,129 L198,123 M195,120 V132 M327,129 L333,123 M330,120 V132 M567,129 L573,123 M570,120 V132 M717,129 L723,123 M720,120 V132 M867,129 L873,123 M870,120 V132" />
+        <path class="line thin" d="M124,140 V905 M121,143 L127,137 M118,140 H130 M121,458 L127,452 M118,455 H130 M121,593 L127,587 M118,590 H130 M121,908 L127,902 M118,905 H130" />
+        <path class="line thin" d="M104,140 V905 M101,143 L107,137 M98,140 H110 M101,908 L107,902 M98,905 H110" />
+        <path class="line thin" d="M900,140 V905 M897,143 L903,137 M894,140 H906 M897,218 L903,212 M894,215 H906 M897,398 L903,392 M894,395 H906 M897,593 L903,587 M894,590 H906 M897,743 L903,737 M894,740 H906 M897,908 L903,902 M894,905 H906" />
+        <path class="line thin" d="M150,935 H870 M147,938 L153,932 M150,929 V941 M372,938 L378,932 M375,929 V941 M462,938 L468,932 M465,929 V941 M537,938 L543,932 M540,929 V941 M619.5,938 L625.5,932 M622.5,929 V941 M867,938 L873,932 M870,929 V941" />
+        <path class="line faint" d="M150,120 V80 M375,120 V80 M622.5,120 V80 M870,120 V80 M130,140 H98 M130,455 H98 M130,590 H98 M130,905 H98" />
+    </g>
+        <g id="ground-furniture"><rect class="furniture dashed" x="401.25" y="306.5" width="120" height="77.25" />
+        <rect class="furniture" x="390" y="392.75" width="142.5" height="66" rx="6" />
+        <rect class="furniture" x="397.5" y="392.75" width="127.5" height="15" rx="3" />
+        <rect class="furniture" x="397.5" y="410" width="42" height="41.25" rx="3" />
+        <rect class="furniture" x="440.25" y="410" width="42" height="41.25" rx="3" />
+        <rect class="furniture" x="483" y="410" width="42" height="41.25" rx="3" />
+        <rect class="furniture" x="427.5" y="327.5" width="67.5" height="37.5" rx="3" />
+        <rect class="furniture" x="397.5" y="151.25" width="112.5" height="30" rx="1.5" />
+        <path class="line thin" d="M408.75,186.5 L498.75,186.5" />
+        <rect class="furniture" x="540" y="293.75" width="56.25" height="63.75" rx="7.5" />
+        <rect class="furniture" x="540" y="293.75" width="15" height="63.75" rx="4.5" />
+        <rect class="furniture" x="720" y="282.5" width="105" height="75" rx="3" />
+        <circle class="furniture" cx="738.75" cy="269" r="10.5" />
+        <circle class="furniture" cx="738.75" cy="371" r="10.5" />
+        <circle class="furniture" cx="772.5" cy="269" r="10.5" />
+        <circle class="furniture" cx="772.5" cy="371" r="10.5" />
+        <circle class="furniture" cx="806.25" cy="269" r="10.5" />
+        <circle class="furniture" cx="806.25" cy="371" r="10.5" />
+        <circle class="furniture" cx="706.5" cy="320" r="10.5" />
+        <circle class="furniture" cx="838.5" cy="320" r="10.5" />
+        <circle class="furniture" cx="843.75" cy="170" r="12" />
+        <circle class="furniture" cx="843.75" cy="170" r="6" />
+        <rect class="furniture" x="161.25" y="335" width="150" height="120" rx="3" />
+        <rect class="furniture" x="161.25" y="335" width="30" height="120" rx="3" />
+        <rect class="furniture" x="195" y="344" width="30" height="47.25" rx="6" />
+        <rect class="furniture" x="195" y="398.75" width="30" height="47.25" rx="6" />
+        <path class="line hair" d="M247.5,335 L247.5,455" />
+        <rect class="furniture" x="161.25" y="301.25" width="30" height="30" rx="2.25" />
+        <rect class="furniture" x="161.25" y="458.75" width="30" height="30" rx="2.25" />
+        <rect class="furniture" x="324" y="170" width="45" height="157.5" />
+        <path class="line hair" d="M324,248.75 L369,248.75 M328.5,177.5 L364.5,241.25 M328.5,256.25 L364.5,320" />
+        <rect class="furniture" x="202.5" y="151.25" width="90" height="41.25" rx="1.5" />
+        <circle class="furniture" cx="247.5" cy="213.5" r="16.5" />
+        <rect class="furniture" x="586.5" y="807.5" width="30" height="82.5" />
+        <rect class="furniture" x="380.62" y="815" width="30" height="75" />
+        <circle class="furniture" cx="609" cy="500" r="3.75" />
+        <circle class="furniture" cx="609" cy="530" r="3.75" />
+        <circle class="furniture" cx="609" cy="560" r="3.75" />
+        <circle class="furniture" cx="609" cy="590" r="3.75" />
+        <rect class="furniture" x="682.5" y="560" width="67.5" height="150" rx="3" />
+        <circle class="furniture" cx="667.5" cy="590" r="9.75" />
+        <circle class="furniture" cx="667.5" cy="635" r="9.75" />
+        <circle class="furniture" cx="667.5" cy="680" r="9.75" />
+    </g>
+        <g id="ground-fixtures"><rect class="fixture" x="813.75" y="492.5" width="45" height="356.25" />
+        <rect class="fixture" x="675" y="848.75" width="183.75" height="45" />
+        <rect class="fixture" x="819.75" y="635" width="33" height="60" rx="3" />
+        <rect class="furniture" x="823.5" y="639.5" width="25.5" height="51" rx="2.25" />
+        <circle class="fixture" cx="836.25" cy="665" r="2.25" />
+        <circle class="fixture" cx="735" cy="860" r="6.75" />
+        <circle class="fixture" cx="735" cy="882.5" r="5.25" />
+        <circle class="fixture" cx="757.5" cy="860" r="5.25" />
+        <circle class="fixture" cx="757.5" cy="882.5" r="6.75" />
+        <rect class="furniture dashed" x="721.5" y="851" width="49.5" height="40.5" />
+        <rect class="fixture" x="630" y="845" width="43.5" height="48.75" />
+        <path class="line hair" d="M630,845 L673.5,893.75 M673.5,845 L630,893.75" />
+        <rect class="fixture" x="180" y="593.75" width="33.75" height="13.5" rx="2.25" />
+        <ellipse class="fixture" cx="196.88" cy="627.5" rx="14.25" ry="20.25" />
+        <rect class="fixture" x="240" y="593.75" width="45" height="33.75" rx="4.5" />
+        <ellipse class="furniture" cx="262.5" cy="612.5" rx="16.5" ry="10.5" />
+        <rect class="fixture" x="316.5" y="593.75" width="45" height="45" rx="3" />
+        <circle class="furniture" cx="339" cy="616.25" r="15" />
+        <rect class="fixture" x="161.25" y="837.5" width="127.5" height="56.25" rx="6" />
+        <rect class="furniture" x="168.75" y="845" width="112.5" height="41.25" rx="15" />
+        <circle class="fixture" cx="270" cy="865.62" r="2.25" />
+    </g>
+        <g id="ground-openings"><rect class="glass" x="195" y="128.75" width="135" height="22.5" />
+        <path class="line thin" d="M195,137.75 L330,137.75 M195,142.25 L330,142.25 M191.25,125.75 L333.75,125.75" />
+        <rect class="glass" x="570" y="128.75" width="150" height="22.5" />
+        <path class="line thin" d="M570,137.75 L720,137.75 M570,142.25 L720,142.25 M566.25,125.75 L723.75,125.75" />
+        <rect class="glass" x="138.75" y="725" width="22.5" height="75" />
+        <path class="line thin" d="M147.75,725 L147.75,800 M152.25,725 L152.25,800 M135.75,721.25 L135.75,803.75" />
+        <rect class="glass" x="858.75" y="215" width="22.5" height="180" />
+        <path class="line thin" d="M867.75,215 L867.75,395 M872.25,215 L872.25,395 M884.25,211.25 L884.25,398.75" />
+        <rect class="glass" x="858.75" y="590" width="22.5" height="150" />
+        <path class="line thin" d="M867.75,590 L867.75,740 M872.25,590 L872.25,740 M884.25,586.25 L884.25,743.75" />
+        <path class="line hair dashed" d="M465,818.75 A75,75 0 0 1 540,893.75" />
+        <rect class="fixture" x="465" y="818.75" width="3" height="75" />
+        <path class="line hair dashed" d="M607.5,381.88 A67.5,67.5 0 0 0 540,449.38" />
+        <rect class="fixture" x="604.5" y="381.88" width="3" height="67.5" />
+        <path class="line hair dashed" d="M301.88,560 A67.5,67.5 0 0 1 369.38,492.5" />
+        <rect class="fixture" x="301.88" y="557" width="67.5" height="3" />
+        <path class="line hair dashed" d="M309.38,710 A60,60 0 0 0 369.38,770" />
+        <rect class="fixture" x="309.38" y="710" width="60" height="3" />
+        <path class="line hair dashed" d="M622.5,650 L622.5,755" />
+        <path fill="#ffffff" d="M502.5,917 L511.5,929 L493.5,929 z" />
+    </g>
+    </g>
+    <g id="model">
+        <path class="wall-edge" fill="#ffffff" stroke="#1c3a96" stroke-opacity="0.45" d="M105.77,49.96 L114.33,52.82 L112.35,54.79 L103.79,51.94 z" />
+        <path class="wall-edge" fill="#9fb0e2" stroke="#1c3a96" stroke-opacity="0.45" d="M114.33,87.25 L112.35,89.23 L112.35,54.79 L114.33,52.82 z" />
+        <path class="wall-edge" fill="#d4dcf3" stroke="#1c3a96" stroke-opacity="0.45" d="M103.79,86.37 L112.35,89.23 L112.35,54.79 L103.79,51.94 z" />
+        <path class="wall-edge" fill="#ffffff" stroke="#1c3a96" stroke-opacity="0.45" d="M114.33,79.72 L134.87,86.57 L132.9,88.54 L112.35,81.69 z" />
+        <path class="wall-edge" fill="#9fb0e2" stroke="#1c3a96" stroke-opacity="0.45" d="M134.87,94.1 L132.9,96.07 L132.9,88.54 L134.87,86.57 z" />
+        <path class="wall-edge" fill="#d4dcf3" stroke="#1c3a96" stroke-opacity="0.45" d="M112.35,89.23 L132.9,96.07 L132.9,88.54 L112.35,81.69 z" />
+        <path class="wall-edge" fill="#ffffff" stroke="#1c3a96" stroke-opacity="0.45" d="M114.33,52.82 L134.87,59.67 L132.9,61.64 L112.35,54.79 z" />
+        <path class="wall-edge" fill="#9fb0e2" stroke="#1c3a96" stroke-opacity="0.45" d="M134.87,67.2 L132.9,69.17 L132.9,61.64 L134.87,59.67 z" />
+        <path class="wall-edge" fill="#d4dcf3" stroke="#1c3a96" stroke-opacity="0.45" d="M112.35,62.33 L132.9,69.17 L132.9,61.64 L112.35,54.79 z" />
+        <path class="wall-edge" fill="#ffffff" stroke="#1c3a96" stroke-opacity="0.45" d="M134.87,59.67 L171.39,71.84 L169.42,73.82 L132.9,61.64 z" />
+        <path class="wall-edge" fill="#9fb0e2" stroke="#1c3a96" stroke-opacity="0.45" d="M171.39,106.27 L169.42,108.25 L169.42,73.82 L171.39,71.84 z" />
+        <path class="wall-edge" fill="#d4dcf3" stroke="#1c3a96" stroke-opacity="0.45" d="M132.9,96.07 L169.42,108.25 L169.42,73.82 L132.9,61.64 z" />
+        <path class="wall-edge" fill="#ffffff" stroke="#1c3a96" stroke-opacity="0.45" d="M171.39,98.74 L194.22,106.35 L192.24,108.32 L169.42,100.72 z" />
+        <path class="wall-edge" fill="#9fb0e2" stroke="#1c3a96" stroke-opacity="0.45" d="M194.22,113.88 L192.24,115.86 L192.24,108.32 L194.22,106.35 z" />
+        <path class="wall-edge" fill="#d4dcf3" stroke="#1c3a96" stroke-opacity="0.45" d="M169.42,108.25 L192.24,115.86 L192.24,108.32 L169.42,100.72 z" />
+        <path class="wall-edge" fill="#ffffff" stroke="#1c3a96" stroke-opacity="0.45" d="M103.79,51.94 L107.22,53.08 L56.81,103.49 L53.39,102.35 z" />
+        <path class="wall-edge" fill="#9fb0e2" stroke="#1c3a96" stroke-opacity="0.45" d="M107.22,87.51 L56.81,137.92 L56.81,103.49 L107.22,53.08 z" />
+        <path class="wall-edge" fill="#d4dcf3" stroke="#1c3a96" stroke-opacity="0.45" d="M53.39,136.78 L56.81,137.92 L56.81,103.49 L53.39,102.35 z" />
+        <path class="wall-edge" fill="#ffffff" stroke="#1c3a96" stroke-opacity="0.45" d="M138.89,63.64 L140.6,64.21 L110.62,94.19 L108.91,93.62 z" />
+        <path class="wall-edge" fill="#9fb0e2" stroke="#1c3a96" stroke-opacity="0.45" d="M140.6,98.64 L110.62,128.62 L110.62,94.19 L140.6,64.21 z" />
+        <path class="wall-edge" fill="#d4dcf3" stroke="#1c3a96" stroke-opacity="0.45" d="M108.91,128.05 L110.62,128.62 L110.62,94.19 L108.91,93.62 z" />
+        <path class="wall-edge" fill="#ffffff" stroke="#1c3a96" stroke-opacity="0.45" d="M171.39,71.84 L194.22,79.45 L192.24,81.42 L169.42,73.82 z" />
+        <path class="wall-edge" fill="#9fb0e2" stroke="#1c3a96" stroke-opacity="0.45" d="M194.22,86.98 L192.24,88.96 L192.24,81.42 L194.22,79.45 z" />
+        <path class="wall-edge" fill="#d4dcf3" stroke="#1c3a96" stroke-opacity="0.45" d="M169.42,81.35 L192.24,88.96 L192.24,81.42 L169.42,73.82 z" />
+        <path class="wall-edge" fill="#ffffff" stroke="#1c3a96" stroke-opacity="0.45" d="M194.22,79.45 L218.76,87.63 L216.78,89.6 L192.24,81.42 z" />
+        <path class="wall-edge" fill="#9fb0e2" stroke="#1c3a96" stroke-opacity="0.45" d="M218.76,122.06 L216.78,124.03 L216.78,89.6 L218.76,87.63 z" />
+        <path class="wall-edge" fill="#d4dcf3" stroke="#1c3a96" stroke-opacity="0.45" d="M192.24,115.86 L216.78,124.03 L216.78,89.6 L192.24,81.42 z" />
+        <path class="wall-edge" fill="#ffffff" stroke="#1c3a96" stroke-opacity="0.45" d="M213.36,88.46 L216.78,89.6 L211.18,95.2 L207.75,94.06 z" />
+        <path class="wall-edge" fill="#9fb0e2" stroke="#1c3a96" stroke-opacity="0.45" d="M216.78,124.03 L211.18,129.64 L211.18,95.2 L216.78,89.6 z" />
+        <path class="wall-edge" fill="#d4dcf3" stroke="#1c3a96" stroke-opacity="0.45" d="M207.75,128.49 L211.18,129.64 L211.18,95.2 L207.75,94.06 z" />
+        <path class="wall-edge" fill="#ffffff" stroke="#1c3a96" stroke-opacity="0.45" d="M114.41,90.4 L138.66,98.49 L137.67,99.47 L113.42,91.39 z" />
+        <path class="wall-edge" fill="#9fb0e2" stroke="#1c3a96" stroke-opacity="0.45" d="M138.66,132.92 L137.67,133.91 L137.67,99.47 L138.66,98.49 z" />
+        <path class="wall-edge" fill="#d4dcf3" stroke="#1c3a96" stroke-opacity="0.45" d="M113.42,125.82 L137.67,133.91 L137.67,99.47 L113.42,91.39 z" />
+        <path class="wall-edge" fill="#ffffff" stroke="#1c3a96" stroke-opacity="0.45" d="M207.75,120.96 L211.18,122.1 L195.36,137.92 L191.94,136.78 z" />
+        <path class="wall-edge" fill="#9fb0e2" stroke="#1c3a96" stroke-opacity="0.45" d="M211.18,129.64 L195.36,145.45 L195.36,137.92 L211.18,122.1 z" />
+        <path class="wall-edge" fill="#d4dcf3" stroke="#1c3a96" stroke-opacity="0.45" d="M191.94,144.31 L195.36,145.45 L195.36,137.92 L191.94,136.78 z" />
+        <path class="wall-edge" fill="#ffffff" stroke="#1c3a96" stroke-opacity="0.45" d="M69,91.3 L100.67,101.86 L100.01,102.51 L68.34,91.96 z" />
+        <path class="wall-edge" fill="#9fb0e2" stroke="#1c3a96" stroke-opacity="0.45" d="M100.67,136.29 L100.01,136.95 L100.01,102.51 L100.67,101.86 z" />
+        <path class="wall-edge" fill="#d4dcf3" stroke="#1c3a96" stroke-opacity="0.45" d="M68.34,126.39 L100.01,136.95 L100.01,102.51 L68.34,91.96 z" />
+        <path class="wall-edge" fill="#ffffff" stroke="#1c3a96" stroke-opacity="0.45" d="M53.39,129.25 L56.81,130.39 L50.22,136.98 L46.8,135.84 z" />
+        <path class="wall-edge" fill="#9fb0e2" stroke="#1c3a96" stroke-opacity="0.45" d="M56.81,137.92 L50.22,144.51 L50.22,136.98 L56.81,130.39 z" />
+        <path class="wall-edge" fill="#d4dcf3" stroke="#1c3a96" stroke-opacity="0.45" d="M46.8,143.37 L50.22,144.51 L50.22,136.98 L46.8,135.84 z" />
+        <path class="wall-edge" fill="#ffffff" stroke="#1c3a96" stroke-opacity="0.45" d="M108.91,93.62 L110.62,94.19 L104.69,100.12 L102.98,99.55 z" />
+        <path class="wall-edge" fill="#9fb0e2" stroke="#1c3a96" stroke-opacity="0.45" d="M110.62,104.95 L104.69,110.88 L104.69,100.12 L110.62,94.19 z" />
+        <path class="wall-edge" fill="#d4dcf3" stroke="#1c3a96" stroke-opacity="0.45" d="M102.98,110.31 L104.69,110.88 L104.69,100.12 L102.98,99.55 z" />
+        <path class="wall-edge" fill="#ffffff" stroke="#1c3a96" stroke-opacity="0.45" d="M102.98,99.55 L104.69,100.12 L91.51,113.3 L89.8,112.73 z" />
+        <path class="wall-edge" fill="#9fb0e2" stroke="#1c3a96" stroke-opacity="0.45" d="M104.69,134.55 L91.51,147.73 L91.51,113.3 L104.69,100.12 z" />
+        <path class="wall-edge" fill="#d4dcf3" stroke="#1c3a96" stroke-opacity="0.45" d="M89.8,147.16 L91.51,147.73 L91.51,113.3 L89.8,112.73 z" />
+        <path class="wall-edge" fill="#ffffff" stroke="#1c3a96" stroke-opacity="0.45" d="M138.66,98.49 L148.93,101.91 L147.94,102.9 L137.67,99.47 z" />
+        <path class="wall-edge" fill="#9fb0e2" stroke="#1c3a96" stroke-opacity="0.45" d="M148.93,112.67 L147.94,113.66 L147.94,102.9 L148.93,101.91 z" />
+        <path class="wall-edge" fill="#d4dcf3" stroke="#1c3a96" stroke-opacity="0.45" d="M137.67,110.23 L147.94,113.66 L147.94,102.9 L137.67,99.47 z" />
+        <path class="wall-edge" fill="#ffffff" stroke="#1c3a96" stroke-opacity="0.45" d="M148.93,101.91 L152.07,102.96 L151.08,103.94 L147.94,102.9 z" />
+        <path class="wall-edge" fill="#9fb0e2" stroke="#1c3a96" stroke-opacity="0.45" d="M152.07,137.39 L151.08,138.38 L151.08,103.94 L152.07,102.96 z" />
+        <path class="wall-edge" fill="#d4dcf3" stroke="#1c3a96" stroke-opacity="0.45" d="M147.94,137.33 L151.08,138.38 L151.08,103.94 L147.94,102.9 z" />
+        <path class="wall-edge" fill="#ffffff" stroke="#1c3a96" stroke-opacity="0.45" d="M207.75,94.06 L211.18,95.2 L195.36,111.02 L191.94,109.88 z" />
+        <path class="wall-edge" fill="#9fb0e2" stroke="#1c3a96" stroke-opacity="0.45" d="M211.18,102.74 L195.36,118.55 L195.36,111.02 L211.18,95.2 z" />
+        <path class="wall-edge" fill="#d4dcf3" stroke="#1c3a96" stroke-opacity="0.45" d="M191.94,117.41 L195.36,118.55 L195.36,111.02 L191.94,109.88 z" />
+        <path class="wall-edge" fill="#ffffff" stroke="#1c3a96" stroke-opacity="0.45" d="M149.37,103.37 L151.08,103.94 L134.44,120.58 L132.73,120.01 z" />
+        <path class="wall-edge" fill="#9fb0e2" stroke="#1c3a96" stroke-opacity="0.45" d="M151.08,138.38 L134.44,155.01 L134.44,120.58 L151.08,103.94 z" />
+        <path class="wall-edge" fill="#d4dcf3" stroke="#1c3a96" stroke-opacity="0.45" d="M132.73,154.44 L134.44,155.01 L134.44,120.58 L132.73,120.01 z" />
+        <path class="wall-edge" fill="#ffffff" stroke="#1c3a96" stroke-opacity="0.45" d="M53.39,102.35 L56.81,103.49 L50.22,110.08 L46.8,108.94 z" />
+        <path class="wall-edge" fill="#9fb0e2" stroke="#1c3a96" stroke-opacity="0.45" d="M56.81,111.02 L50.22,117.61 L50.22,110.08 L56.81,103.49 z" />
+        <path class="wall-edge" fill="#d4dcf3" stroke="#1c3a96" stroke-opacity="0.45" d="M46.8,116.47 L50.22,117.61 L50.22,110.08 L46.8,108.94 z" />
+        <path class="wall-edge" fill="#ffffff" stroke="#1c3a96" stroke-opacity="0.45" d="M46.8,108.94 L50.22,110.08 L41.99,118.31 L38.56,117.17 z" />
+        <path class="wall-edge" fill="#9fb0e2" stroke="#1c3a96" stroke-opacity="0.45" d="M50.22,144.51 L41.99,152.75 L41.99,118.31 L50.22,110.08 z" />
+        <path class="wall-edge" fill="#d4dcf3" stroke="#1c3a96" stroke-opacity="0.45" d="M38.56,151.61 L41.99,152.75 L41.99,118.31 L38.56,117.17 z" />
+        <path class="wall-edge" fill="#ffffff" stroke="#1c3a96" stroke-opacity="0.45" d="M191.94,109.88 L195.36,111.02 L178.23,128.15 L174.81,127.01 z" />
+        <path class="wall-edge" fill="#9fb0e2" stroke="#1c3a96" stroke-opacity="0.45" d="M195.36,145.45 L178.23,162.58 L178.23,128.15 L195.36,111.02 z" />
+        <path class="wall-edge" fill="#d4dcf3" stroke="#1c3a96" stroke-opacity="0.45" d="M174.81,161.44 L178.23,162.58 L178.23,128.15 L174.81,127.01 z" />
+        <path class="wall-edge" fill="#ffffff" stroke="#1c3a96" stroke-opacity="0.45" d="M89.8,112.73 L91.51,113.3 L86.24,118.57 L84.53,118 z" />
+        <path class="wall-edge" fill="#9fb0e2" stroke="#1c3a96" stroke-opacity="0.45" d="M91.51,124.06 L86.24,129.33 L86.24,118.57 L91.51,113.3 z" />
+        <path class="wall-edge" fill="#d4dcf3" stroke="#1c3a96" stroke-opacity="0.45" d="M84.53,128.76 L86.24,129.33 L86.24,118.57 L84.53,118 z" />
+        <path class="wall-edge" fill="#ffffff" stroke="#1c3a96" stroke-opacity="0.45" d="M84.53,118 L86.24,118.57 L75.37,129.44 L73.66,128.87 z" />
+        <path class="wall-edge" fill="#9fb0e2" stroke="#1c3a96" stroke-opacity="0.45" d="M86.24,153 L75.37,163.87 L75.37,129.44 L86.24,118.57 z" />
+        <path class="wall-edge" fill="#d4dcf3" stroke="#1c3a96" stroke-opacity="0.45" d="M73.66,163.3 L75.37,163.87 L75.37,129.44 L73.66,128.87 z" />
+        <path class="wall-edge" fill="#ffffff" stroke="#1c3a96" stroke-opacity="0.45" d="M38.56,117.17 L88.21,133.72 L86.23,135.7 L36.58,119.15 z" />
+        <path class="wall-edge" fill="#9fb0e2" stroke="#1c3a96" stroke-opacity="0.45" d="M88.21,168.15 L86.23,170.13 L86.23,135.7 L88.21,133.72 z" />
+        <path class="wall-edge" fill="#d4dcf3" stroke="#1c3a96" stroke-opacity="0.45" d="M36.58,153.58 L86.23,170.13 L86.23,135.7 L36.58,119.15 z" />
+        <path class="wall-edge" fill="#ffffff" stroke="#1c3a96" stroke-opacity="0.45" d="M174.81,153.91 L178.23,155.05 L165.05,168.23 L161.63,167.09 z" />
+        <path class="wall-edge" fill="#9fb0e2" stroke="#1c3a96" stroke-opacity="0.45" d="M178.23,162.58 L165.05,175.76 L165.05,168.23 L178.23,155.05 z" />
+        <path class="wall-edge" fill="#d4dcf3" stroke="#1c3a96" stroke-opacity="0.45" d="M161.63,174.62 L165.05,175.76 L165.05,168.23 L161.63,167.09 z" />
+        <path class="wall-edge" fill="#ffffff" stroke="#1c3a96" stroke-opacity="0.45" d="M132.73,120.01 L134.44,120.58 L125.22,129.81 L123.51,129.24 z" />
+        <path class="wall-edge" fill="#9fb0e2" stroke="#1c3a96" stroke-opacity="0.45" d="M134.44,131.34 L125.22,140.57 L125.22,129.81 L134.44,120.58 z" />
+        <path class="wall-edge" fill="#d4dcf3" stroke="#1c3a96" stroke-opacity="0.45" d="M123.51,140 L125.22,140.57 L125.22,129.81 L123.51,129.24 z" />
+        <path class="wall-edge" fill="#ffffff" stroke="#1c3a96" stroke-opacity="0.45" d="M123.51,129.24 L125.22,129.81 L113.03,142 L111.32,141.43 z" />
+        <path class="wall-edge" fill="#9fb0e2" stroke="#1c3a96" stroke-opacity="0.45" d="M125.22,164.24 L113.03,176.43 L113.03,142 L125.22,129.81 z" />
+        <path class="wall-edge" fill="#d4dcf3" stroke="#1c3a96" stroke-opacity="0.45" d="M111.32,175.86 L113.03,176.43 L113.03,142 L111.32,141.43 z" />
+        <path class="wall-edge" fill="#ffffff" stroke="#1c3a96" stroke-opacity="0.45" d="M174.81,127.01 L178.23,128.15 L165.05,141.33 L161.63,140.19 z" />
+        <path class="wall-edge" fill="#9fb0e2" stroke="#1c3a96" stroke-opacity="0.45" d="M178.23,135.68 L165.05,148.86 L165.05,141.33 L178.23,128.15 z" />
+        <path class="wall-edge" fill="#d4dcf3" stroke="#1c3a96" stroke-opacity="0.45" d="M161.63,147.72 L165.05,148.86 L165.05,141.33 L161.63,140.19 z" />
+        <path class="wall-edge" fill="#ffffff" stroke="#1c3a96" stroke-opacity="0.45" d="M88.21,133.72 L99.62,137.53 L97.64,139.5 L86.23,135.7 z" />
+        <path class="wall-edge" fill="#9fb0e2" stroke="#1c3a96" stroke-opacity="0.45" d="M99.62,148.29 L97.64,150.26 L97.64,139.5 L99.62,137.53 z" />
+        <path class="wall-edge" fill="#d4dcf3" stroke="#1c3a96" stroke-opacity="0.45" d="M86.23,146.46 L97.64,150.26 L97.64,139.5 L86.23,135.7 z" />
+        <path class="wall-edge" fill="#ffffff" stroke="#1c3a96" stroke-opacity="0.45" d="M161.63,140.19 L165.05,141.33 L151.55,154.84 L148.12,153.69 z" />
+        <path class="wall-edge" fill="#9fb0e2" stroke="#1c3a96" stroke-opacity="0.45" d="M165.05,175.76 L151.55,189.27 L151.55,154.84 L165.05,141.33 z" />
+        <path class="wall-edge" fill="#d4dcf3" stroke="#1c3a96" stroke-opacity="0.45" d="M148.12,188.13 L151.55,189.27 L151.55,154.84 L148.12,153.69 z" />
+        <path class="wall-edge" fill="#ffffff" stroke="#1c3a96" stroke-opacity="0.45" d="M99.62,137.53 L151.55,154.84 L149.57,156.81 L97.64,139.5 z" />
+        <path class="wall-edge" fill="#9fb0e2" stroke="#1c3a96" stroke-opacity="0.45" d="M151.55,189.27 L149.57,191.24 L149.57,156.81 L151.55,154.84 z" />
+        <path class="wall-edge" fill="#d4dcf3" stroke="#1c3a96" stroke-opacity="0.45" d="M97.64,173.93 L149.57,191.24 L149.57,156.81 L97.64,139.5 z" />
     </g>
 </svg>
