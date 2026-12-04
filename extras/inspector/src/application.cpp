@@ -152,7 +152,7 @@ namespace inspector {
 		if (animator_.update(model_, elapsed.count())) redraw();
 
 		// the listeners of the axis commands ran before this
-		if (camera_moved_ || pixel_size() != frame_size_) update_camera();
+		if (camera_moved_ || subject_moved_ || pixel_size() != frame_size_) update_camera();
 		update_aim();
 	}
 
@@ -307,12 +307,21 @@ namespace inspector {
 		auto const glows = model_.glow_factors(light_factors);
 		auto const precise = model_.moves(storage());
 		std::vector<glm::mat4> const moves(precise.begin(), precise.end());
+		// the near and far planes around the model as it is posed now
+		orbit_.set_subject(model_.bounds(moves));
+		subject_moved_ = true;
 		draws_ = pyxel::draw_list(model_, moves, glows);
 		scene_->set_draws(draws_);
 		// the outline moves with the meshes
 		update_highlight();
 		scene_->set_lights(pyxel::punctual_lights(model_, moves, light_factors));
 		scene_->set_area_lights(pyxel::area_lights(model_, moves, light_factors));
+	}
+
+	pyxel::AABB application::posed_bounds() const {
+		auto const precise = model_.moves(storage());
+		std::vector<glm::mat4> const moves(precise.begin(), precise.end());
+		return model_.bounds(moves);
 	}
 
 	namespace {
@@ -579,7 +588,7 @@ namespace inspector {
 				settings_changed();
 			} else {
 				// the camera stays where the user left it
-				orbit_.set_subject(model_.bounds());
+				orbit_.set_subject(posed_bounds());
 				camera_moved_ = true;
 			}
 			return;
@@ -680,7 +689,7 @@ namespace inspector {
 	void application::center_camera() {
 		auto const size = pixel_size();
 		auto const aspect = size.height > 0 ? static_cast<float>(size.width) / static_cast<float>(size.height) : 1.0f;
-		orbit_.frame(model_.bounds(), aspect);
+		orbit_.frame(posed_bounds(), aspect);
 		camera_moved_ = true;
 	}
 
@@ -728,7 +737,7 @@ namespace inspector {
 	void application::frame_camera() {
 		auto const size = pixel_size();
 		auto const aspect = size.height > 0 ? static_cast<float>(size.width) / static_cast<float>(size.height) : 1.0f;
-		orbit_ = pyxel::orbit::framing(model_.bounds(), aspect);
+		orbit_ = pyxel::orbit::framing(posed_bounds(), aspect);
 		update_camera();
 	}
 
@@ -736,6 +745,7 @@ namespace inspector {
 		frame_size_ = pixel_size();
 		if (camera_moved_) settings_changed();
 		camera_moved_ = false;
+		subject_moved_ = false;
 		auto const aspect = frame_size_.height > 0
 		                        ? static_cast<float>(frame_size_.width) / static_cast<float>(frame_size_.height)
 		                        : 1.0f;

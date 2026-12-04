@@ -206,8 +206,12 @@ namespace inspector {
 		void update_camera();
 		void update_title();
 		// hands the draws over to the scene, with the groups glowing with
-		// the intensity of their light sources
+		// the intensity of their light sources; the planes of the camera
+		// follow the model as it moves
 		void redraw();
+		// the box around the model, with its active objects in their
+		// current states
+		pyxel::AABB posed_bounds() const;
 		// finds the active object under the pointer again, if the pointer,
 		// the camera or the model moved since the last time
 		void update_aim();
@@ -224,6 +228,9 @@ namespace inspector {
 		// what the orbit looks like now
 		pyxel::camera camera_{};
 		bool camera_moved_{false};
+		// the model moved since the camera was handed over: an open door
+		// may stick out of the box the near and far planes were set for
+		bool subject_moved_{false};
 		// where the mouse pointer is, in screen coordinates (see
 		// pyxel::app::mouse_moved); empty outside of the window
 		std::optional<glm::vec2> pointer_{};
