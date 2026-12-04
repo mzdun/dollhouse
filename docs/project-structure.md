@@ -122,9 +122,11 @@ The reasons behind this split, the libraries considered and the event flow are i
 ## Floor plans
 
 - uses `plans` namespace
-- depends on `pyxel-engine`
+- depends on rapidyaml for the project files, YAML and JSON alike, and on `pyxel-engine`, once it puts the scene together
 - main responsibility is to define the YAML parser and putting the whole scene together
 - finds the root file of a project given as a directory (`plans::root_file()`)
+- reads a project (`read_project`): the root file and its includes, combined into one project as [Combining files](plans-schema.md#general-notes) says; every combined entry keeps the file and the place it came from, for the relative paths and the messages
+- reads the files through `file_system`: the disk, with the case of every name checked, or the memory in the tests
 
 ## Inspector (app)
 

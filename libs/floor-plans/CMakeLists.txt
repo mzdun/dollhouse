@@ -2,8 +2,16 @@
 # This file is licensed under MIT license (see LICENSE for details)
 
 set(SRCS
+    include/plans/diagnostics.hpp
+    include/plans/file_system.hpp
+    include/plans/paths.hpp
+    include/plans/project.hpp
     include/plans/root_file.hpp
 
+    src/diagnostics.cpp
+    src/file_system.cpp
+    src/paths.cpp
+    src/project.cpp
     src/root_file.cpp
 )
 
@@ -18,13 +26,20 @@ target_include_directories(floor-plans
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
-target_link_libraries(floor-plans PUBLIC pyxel-engine)
+# the combined project hands out the nodes of rapidyaml
+target_link_libraries(floor-plans PUBLIC pyxel-engine ryml::ryml)
+set_target_properties(floor-plans PROPERTIES
+    VERSION ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
+)
 
 # #################################################################
 # #  TESTING
 # #################################################################
 if(DOLLHOUSE_TESTING)
     set(TEST_SRCS
+        tests/file_system.test.cpp
+        tests/paths.test.cpp
+        tests/project.test.cpp
         tests/root_file.test.cpp
     )
     source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/tests FILES ${TEST_SRCS})
