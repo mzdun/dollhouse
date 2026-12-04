@@ -33,11 +33,16 @@ namespace house {
 		// the ProgID of the .house files, which an installer may register
 		// for all users one day
 		constexpr auto house_prog_id = "{0A88FB90-B368-4149-975A-35591F410E16}"sv;
+		// the resource ID of house-document.ico in the executable, as
+		// add_win32_icon() in libs/dollhouse/CMakeLists.txt numbers it
+		constexpr int house_document_icon = 101;
 
 		pyxel::app::file_type house_file_type() {
 			return {
-			    .prog_id = std::string{house_prog_id}, .extension = ".house"s, .description = "Dollhouse project"s,
-			    // the icon of the executable, for now
+			    .prog_id = std::string{house_prog_id},
+			    .extension = ".house"s,
+			    .description = "Dollhouse project"s,
+			    .icon_id = house_document_icon,
 			};
 		}
 	}  // namespace

@@ -112,6 +112,18 @@ namespace pyxel::app::testing {
 		EXPECT_EQ(classes.get(std::wstring{prog_id} + L"\\DefaultIcon"), L"C:\\Program Files\\Dollhouse\\house.ico");
 	}
 
+	TEST(file_type, icon_resource) {
+		temp_classes const classes{};
+		auto type = house_type();
+		type.icon_id = 101;
+
+		auto const result = register_file_type(type, classes.key);
+		ASSERT_EQ(result.status, file_type_status::added) << result.message;
+		// by the resource ID, not by the place among the icons
+		EXPECT_EQ(classes.get(std::wstring{prog_id} + L"\\DefaultIcon"),
+		          L"C:\\Program Files\\Dollhouse\\dollhouse.exe,-101");
+	}
+
 	TEST(file_type, running_executable) {
 		temp_classes const classes{};
 		auto type = house_type();

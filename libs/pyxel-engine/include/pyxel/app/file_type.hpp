@@ -4,6 +4,7 @@
 #pragma once
 
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -19,8 +20,11 @@ namespace pyxel::app {
 		std::string description{};
 		// empty: the executable running now
 		std::filesystem::path executable{};
-		// an .ico file; empty: the first icon of the executable
+		// an .ico file; empty: an icon of the executable, see icon_id
 		std::filesystem::path icon{};
+		// the resource ID of the icon in the executable, used when `icon` is
+		// empty; none: the first icon of the executable
+		std::optional<int> icon_id{};
 	};
 
 	enum class file_type_status {
