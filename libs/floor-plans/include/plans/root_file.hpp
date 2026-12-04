@@ -5,6 +5,8 @@
 
 #include <expected>
 #include <filesystem>
+#include <optional>
+#include <span>
 #include <string>
 
 namespace plans {
@@ -23,4 +25,8 @@ namespace plans {
 	// and normalized. The error says what is wrong with `path`, without
 	// naming it.
 	std::expected<std::filesystem::path, std::string> root_file(std::filesystem::path const& path);
+
+	// The rule of root_file() for the names of the regular files of a
+	// directory, in UTF-8: the name of the root file, or nothing.
+	std::optional<std::string> choose_root(std::span<std::string const> names);
 }  // namespace plans

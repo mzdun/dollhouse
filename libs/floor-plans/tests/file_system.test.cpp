@@ -42,25 +42,6 @@ namespace plans::testing {
 		};
 	}  // namespace
 
-	TEST(choose_root, single_house_file) {
-		std::vector<std::string> const names{"walls.yaml", "moi107.house", "index.yaml"};
-		EXPECT_EQ("moi107.house", choose_root(names));
-	}
-
-	TEST(choose_root, index_files_in_order) {
-		EXPECT_EQ("index.house", choose_root(std::vector<std::string>{"a.house", "index.house", "index.yaml"}));
-		EXPECT_EQ("index.yaml", choose_root(std::vector<std::string>{"a.house", "b.house", "index.yaml"}));
-		EXPECT_EQ("index.yml", choose_root(std::vector<std::string>{"index.json", "index.yml"}));
-		EXPECT_EQ("index.json", choose_root(std::vector<std::string>{"index.json", "walls.yaml"}));
-	}
-
-	TEST(choose_root, none) {
-		EXPECT_EQ(std::nullopt, choose_root(std::vector<std::string>{}));
-		EXPECT_EQ(std::nullopt, choose_root(std::vector<std::string>{"a.house", "b.house", "walls.yaml"}));
-		// names are case-sensitive
-		EXPECT_EQ(std::nullopt, choose_root(std::vector<std::string>{"Index.yaml"}));
-	}
-
 	TEST(memory_file_system, read) {
 		memory_file_system files{};
 		files.add("p/a.yaml", "a").add_unreadable("p/b.yaml");
@@ -120,18 +101,5 @@ namespace plans::testing {
 		EXPECT_EQ("Sub", result.actual);
 		EXPECT_EQ(read_status::other_case, files.read(dir_, "Sub/B.yaml").status);
 		EXPECT_EQ(read_status::found, files.read(dir_, "Sub/b.yaml").status);
-	}
-
-	TEST_F(disk, find_root) {
-		EXPECT_EQ(std::nullopt, find_root(dir_));
-		EXPECT_EQ(std::nullopt, find_root(dir_ / "missing"));
-
-		write("index.yaml", "");
-		EXPECT_EQ(dir_ / "index.yaml", find_root(dir_));
-		write("flat.house", "");
-		// a directory is not a file
-		std::filesystem::create_directories(dir_ / "other.house");
-		EXPECT_EQ(dir_ / "flat.house", find_root(dir_));
-		EXPECT_EQ(std::nullopt, find_root(dir_ / "index.yaml"));
 	}
 }  // namespace plans::testing

@@ -5,9 +5,12 @@
 #include <filesystem>
 #include <fstream>
 #include <initializer_list>
+#include <optional>
 #include <plans/root_file.hpp>
+#include <string>
 #include <string_view>
 #include <system_error>
+#include <vector>
 
 namespace plans::testing {
 	namespace fs = std::filesystem;
@@ -37,6 +40,30 @@ namespace plans::testing {
 			}
 		};
 	}  // namespace
+
+	TEST(choose_root, single_house_file) {
+		std::vector<std::string> const names{"walls.yaml", "moi107.house", "index.yaml"};
+		EXPECT_EQ("moi107.house", choose_root(names));
+	}
+
+	TEST(choose_root, index_files_in_order) {
+		EXPECT_EQ("index.house", choose_root(std::vector<std::string>{"a.house", "index.house", "index.yaml"}));
+		EXPECT_EQ("index.yaml", choose_root(std::vector<std::string>{"a.house", "b.house", "index.yaml"}));
+		EXPECT_EQ("index.yml", choose_root(std::vector<std::string>{"index.json", "index.yml"}));
+		EXPECT_EQ("index.json", choose_root(std::vector<std::string>{"index.json", "walls.yaml"}));
+	}
+
+	TEST(choose_root, none) {
+		EXPECT_EQ(std::nullopt, choose_root(std::vector<std::string>{}));
+		EXPECT_EQ(std::nullopt, choose_root(std::vector<std::string>{"a.house", "b.house", "walls.yaml"}));
+		// names are case-sensitive
+		EXPECT_EQ(std::nullopt, choose_root(std::vector<std::string>{"Index.yaml"}));
+	}
+
+	TEST(choose_root, hidden_file_is_not_a_house) {
+		EXPECT_EQ(std::nullopt, choose_root(std::vector<std::string>{".house"}));
+		EXPECT_EQ("flat.house", choose_root(std::vector<std::string>{".house", "flat.house"}));
+	}
 
 	TEST(root_file, file_is_its_own_root) {
 		temp_dir const dir{"file"};

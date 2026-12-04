@@ -2,7 +2,6 @@
 // This code is licensed under MIT license (see LICENSE for details)
 
 #include <algorithm>
-#include <array>
 #include <fstream>
 #include <iterator>
 #include <plans/file_system.hpp>
@@ -35,10 +34,6 @@ namespace plans {
 		}
 
 		std::string key_of(std::filesystem::path const& path) { return generic_utf8(path.lexically_normal()); }
-
-		std::filesystem::path from_utf8(std::string_view text) {
-			return std::filesystem::path{std::u8string{reinterpret_cast<char8_t const*>(text.data()), text.size()}};
-		}
 
 		read_result read_disk_file(std::filesystem::path const& file) {
 			std::error_code ec{};
@@ -132,36 +127,5 @@ namespace plans {
 			};
 		}
 		return {.status = read_status::missing};
-	}
-
-	std::optional<std::string> choose_root(std::span<std::string const> names) {
-		std::string const* house = nullptr;
-		size_t houses = 0;
-		for (auto const& name : names) {
-			if (!name.ends_with(".house")) continue;
-			house = &name;
-			++houses;
-		}
-		if (houses == 1) return *house;
-
-		static constexpr std::array<std::string_view, 4> indices{"index.house", "index.yaml", "index.yml",
-		                                                         "index.json"};
-		for (auto const index : indices) {
-			if (std::ranges::find(names, index) != names.end()) return std::string{index};
-		}
-		return std::nullopt;
-	}
-
-	std::optional<std::filesystem::path> find_root(std::filesystem::path const& dir) {
-		std::error_code ec{};
-		if (!std::filesystem::is_directory(dir, ec)) return std::nullopt;
-
-		std::vector<std::string> names{};
-		for (auto const& item : std::filesystem::directory_iterator{dir, ec}) {
-			if (item.is_regular_file(ec)) names.push_back(generic_utf8(item.path().filename()));
-		}
-		auto const root = choose_root(names);
-		if (!root) return std::nullopt;
-		return dir / from_utf8(*root);
 	}
 }  // namespace plans
