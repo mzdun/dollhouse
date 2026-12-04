@@ -14,7 +14,12 @@ ICONS_PNG = os.path.join(ICONS, "png")
 SIZES = [16, 24, 32, 48, 256]
 # for each size, in the order of SIZES, the alternative sources tried, as
 # "<icon>-<alt>.svg"; of those, which exist, the last one is drawn
-ALTS = [("tiny", "small", "medium"), ("small", "medium"), ("medium",)]
+ALTS = [
+    ("tiny", "small", "medium", "big"),  # 16px
+    ("small", "medium", "big"),  # 24px
+    ("medium", "big"),  # 32px
+    ("big",),  # 48px
+]
 
 
 def prepare_rules(icon_name: str, alts_by_size: list[tuple[str, ...]] = ALTS):
