@@ -123,6 +123,7 @@ The reasons behind this split, the libraries considered and the event flow are i
 - uses `plans` namespace
 - depends on `pyxel-engine`
 - main responsibility is to define the YAML parser and putting the whole scene together
+- finds the root file of a project given as a directory (`plans::root_file()`)
 
 ## Inspector (app)
 
