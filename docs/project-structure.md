@@ -58,6 +58,7 @@ The reasons behind this split, the libraries considered and the event flow are i
 - depends on `pyxel-io`
 - knows no window system, no GPU API and no ImGui
 - allows watching file changes to notify the upper layers to refresh their logic (`pyxel::watcher`)
+- registers the file types of an application with the shell, on Windows in the registry of the user, and takes them back (`pyxel::app::register_file_type()`, `unregister_file_type()`)
 - defines the application lifecycle (`setup`, `update(dt)`, `draw`, `shutdown`), with the backends picked by the application
 - defines its own events and key codes; the backends translate theirs into these
 - defines the input binding engine: buttons, wheels and sticks from the keyboard, mouse and gamepads, mapped to commands; gameplay bindings use scancodes, shortcuts use keycodes

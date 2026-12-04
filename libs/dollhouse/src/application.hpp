@@ -120,6 +120,10 @@ namespace house {
 		// window gets a new size
 		void update_camera();
 		void update_title();
+		// --register: the .house files open with this executable
+		void register_file_type();
+		// --unregister: undoes --register for this user
+		void unregister_file_type();
 
 		options options_{};
 		// what the view looks like now; no project, no cameras of its own

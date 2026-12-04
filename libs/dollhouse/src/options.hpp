@@ -16,6 +16,12 @@ namespace house {
 		std::optional<std::filesystem::path> project_path{};
 		pyxel::app::driver_hints driver{};
 		unsigned verbose{0};
+		// --register: make the shell open the .house files with this
+		// executable, unless an installer or an earlier run did
+		bool register_file_type{false};
+		// --unregister: undo --register for this user; an installer's
+		// registration for all users stays
+		bool unregister_file_type{false};
 	};
 
 	// Reads the command line. Ends the process on --help, on --version and
