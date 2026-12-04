@@ -7,6 +7,7 @@ set(SRCS
     include/pyxel/app/claim.hpp
     include/pyxel/app/driver.hpp
     include/pyxel/app/event.hpp
+    include/pyxel/app/file_type.hpp
     include/pyxel/app/main_impl.hpp
     include/pyxel/app/settings.hpp
     include/pyxel/app/window.hpp
@@ -39,11 +40,23 @@ set(SRCS
 )
 
 if (WIN32)
-    list(APPEND SRCS src/claim_win32.cpp src/notifier_win32.cpp)
+    list(APPEND SRCS
+        src/claim_win32.cpp
+        src/file_type_win32.cpp
+        src/notifier_win32.cpp
+    )
 elseif (LINUX)
-    list(APPEND SRCS src/claim_linux.cpp src/notifier_inotify.cpp)
+    list(APPEND SRCS
+        src/claim_linux.cpp
+        src/file_type_none.cpp
+        src/notifier_inotify.cpp
+    )
 else()
-    list(APPEND SRCS src/claim_none.cpp src/notifier_poll.cpp)
+    list(APPEND SRCS
+        src/claim_none.cpp
+        src/file_type_none.cpp
+        src/notifier_poll.cpp
+    )
 endif()
 
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${SRCS})
@@ -58,6 +71,10 @@ target_include_directories(pyxel-engine
 )
 
 target_link_libraries(pyxel-engine PUBLIC pyxel-io mbits::args)
+if (WIN32)
+    # the registry and the shell, for register_file_type()
+    target_link_libraries(pyxel-engine PRIVATE advapi32 shell32)
+endif()
 
 # #################################################################
 # #  TESTING
@@ -67,6 +84,7 @@ if(DOLLHOUSE_TESTING)
         tests/bindings.test.cpp
         tests/camera.test.cpp
         tests/claim.test.cpp
+        tests/file_type.test.cpp
         tests/fakes.hpp
         tests/handles.test.cpp
         tests/handoff.test.cpp

@@ -11,6 +11,7 @@
 #include <pyxel/version.hpp>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 
 ENUM_TRAITS_BEGIN(pyxel::app::gpu_api)
@@ -49,6 +50,14 @@ namespace house {
 		    .help("show more information: what the backends report and where the camera is, in the GPU Perf panel")
 		    .multi()
 		    .opt();
+		parser.set<std::true_type>(result.register_file_type, "register")
+		    .help(
+		        "make the .house files open with this executable, unless they are registered already, for this user or "
+		        "for all of them (Windows only)")
+		    .opt();
+		parser.set<std::true_type>(result.unregister_file_type, "unregister")
+		    .help("undo --register for this user; a registration for all users stays (Windows only)")
+		    .opt();
 		parser.arg(result.driver.preferred_api, "driver")
 		    .meta("vulkan|native")
 		    .help("selects GPU driver preference")
@@ -61,6 +70,9 @@ namespace house {
 
 		parser.use_answer_file();
 		parser.parse();
+
+		if (result.register_file_type && result.unregister_file_type)
+			parser.error("--register and --unregister cannot be used together");
 
 		if (auto& path = result.project_path) {
 			auto root = plans::root_file(*path);

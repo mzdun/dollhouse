@@ -13,6 +13,7 @@
 #include <numbers>
 #include <optional>
 #include <plans/root_file.hpp>
+#include <pyxel/app/file_type.hpp>
 #include <pyxel/base/str.hpp>
 #include <pyxel/dialogs.hpp>
 #include <pyxel/sdl3/gpu/imgui_stack.hpp>
@@ -27,6 +28,19 @@
 
 namespace house {
 	using namespace std::literals;
+
+	namespace {
+		// the ProgID of the .house files, which an installer may register
+		// for all users one day
+		constexpr auto house_prog_id = "{0A88FB90-B368-4149-975A-35591F410E16}"sv;
+
+		pyxel::app::file_type house_file_type() {
+			return {
+			    .prog_id = std::string{house_prog_id}, .extension = ".house"s, .description = "Dollhouse project"s,
+			    // the icon of the executable, for now
+			};
+		}
+	}  // namespace
 
 	std::string_view application::name() const noexcept { return "dollhouse"sv; }
 
@@ -66,6 +80,55 @@ namespace house {
 		log_.note(std::format("{} {}", title(), PYXEL_VERSION_STR));
 		bind_controls();
 		update_camera();
+		if (options_.register_file_type) register_file_type();
+		if (options_.unregister_file_type) unregister_file_type();
+	}
+
+	void application::register_file_type() {
+		using pyxel::app::file_type_status;
+
+		auto const result = pyxel::app::register_file_type(house_file_type());
+		switch (result.status) {
+			case file_type_status::unsupported:
+				log_.warning("[Register] This only works on Windows"s);
+				break;
+			case file_type_status::machine:
+				log_.note("[Register] The .house files are registered already, for all users"s);
+				break;
+			case file_type_status::user:
+				log_.note("[Register] The .house files are registered already, for this user"s);
+				break;
+			case file_type_status::added:
+				log_.note(std::format("[Register] The .house files open with {} now",
+				                      pyxel::as_str(result.executable.u8string())));
+				break;
+			case file_type_status::failed:
+				log_.error(std::format("[Register] The .house files could not be registered: {}", result.message));
+				break;
+		}
+	}
+
+	void application::unregister_file_type() {
+		using pyxel::app::file_type_removal;
+
+		auto const result = pyxel::app::unregister_file_type(house_file_type());
+		switch (result.status) {
+			case file_type_removal::unsupported:
+				log_.warning("[Unregister] This only works on Windows"s);
+				return;
+			case file_type_removal::removed:
+				log_.note("[Unregister] The .house files are not registered for this user any more"s);
+				break;
+			case file_type_removal::missing:
+				log_.note("[Unregister] The .house files were not registered for this user"s);
+				break;
+			case file_type_removal::failed:
+				log_.error(std::format("[Unregister] The .house files could not be unregistered: {}", result.message));
+				break;
+		}
+		if (result.machine) {
+			log_.note("[Unregister] An installer registered them for all users, so they still open with Dollhouse"s);
+		}
 	}
 
 	pyxel::antialiasing application::antialiasing() const noexcept {
