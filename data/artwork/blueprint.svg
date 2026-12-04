@@ -1,0 +1,384 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="1600" height="1000" viewBox="0 0 1600 1000" version="1.1">
+    <title>Dollhouse blueprint: flat 01, ground floor</title>
+    <desc>
+        A single-storey flat drawn as a blueprint, the source for banners, application icons and document icons.
+
+        The flat follows the plan of the application icon: the outer walls, the partition between the bedroom and
+        the rest (x = 10 of the 32 x 34 icon grid), the one between the hall and the kitchen (x = 21) and the one
+        between the hall and the living room (y = 14), 30 cm a unit. Plan coordinates are in centimeters, drawn at
+        0.75 px a centimeter.
+
+        Every kind of detail is a layer of its own (an Inkscape layer: a top-level group with an id), drawn from the
+        back to the front: background, grid, sheet, axes, dimensions, furniture, fixtures, walls, openings, labels,
+        title-block. To strip the drawing down, hide the layers from the end of that list: walls and openings alone
+        are a floor plan, without the paper around it.
+
+        The layer plan-simple, hidden, is the skeleton of the plan in the style of the icons: the centerlines of the
+        walls, with round caps and the doorways as gaps. Shown alone over the background, it is the start of a new
+        icon.
+    </desc>
+    <defs>
+        <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#3057E1" />
+            <stop offset="1" stop-color="#002882" />
+        </linearGradient>
+        <radialGradient id="vignette" cx="0.45" cy="0.45" r="0.75">
+            <stop offset="0.55" stop-color="#000814" stop-opacity="0" />
+            <stop offset="1" stop-color="#000814" stop-opacity="0.45" />
+        </radialGradient>
+        <pattern id="grid-minor" width="7.5" height="7.5" patternUnits="userSpaceOnUse">
+            <path d="M7.5,0 V7.5 H0" fill="none" stroke="#ffffff" stroke-opacity="0.05" stroke-width="0.5" />
+        </pattern>
+        <pattern id="grid-major" width="75" height="75" patternUnits="userSpaceOnUse" x="0" y="0">
+            <rect width="75" height="75" fill="url(#grid-minor)" />
+            <path d="M75,0 V75 H0" fill="none" stroke="#ffffff" stroke-opacity="0.12" stroke-width="0.75" />
+        </pattern>
+        <pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="6" height="6" fill="#1f45b8" />
+            <path d="M0,0 V6" stroke="#ffffff" stroke-opacity="0.55" stroke-width="1" />
+        </pattern>
+        <style>
+            .line { fill: none; stroke: #ffffff; stroke-linecap: round; stroke-linejoin: round; }
+            .thin { stroke-width: 1; stroke-opacity: 0.85; }
+            .hair { stroke-width: 0.6; stroke-opacity: 0.6; }
+            .faint { stroke-width: 0.75; stroke-opacity: 0.35; }
+            .wall-outline { fill: none; stroke: #ffffff; stroke-width: 3.5; stroke-linejoin: miter; }
+            .wall-outer { fill: url(#hatch); }
+            .wall-main { fill: #6f8ce8; }
+            .wall-detail { fill: #5a7be2; }
+            .glass { fill: #2a50cf; stroke: #ffffff; stroke-width: 0.8; }
+            .furniture { fill: #ffffff; fill-opacity: 0.06; stroke: #ffffff; stroke-width: 1; stroke-opacity: 0.75;
+                stroke-linejoin: round; }
+            .fixture { fill: #ffffff; fill-opacity: 0.1; stroke: #ffffff; stroke-width: 1.1; stroke-linejoin: round; }
+            .dashed { stroke-dasharray: 4 3; }
+            .axis { fill: none; stroke: #ffffff; stroke-width: 0.75; stroke-opacity: 0.35;
+                stroke-dasharray: 14 3 2 3; }
+            .bubble { fill: #1d3fae; stroke: #ffffff; stroke-width: 1.2; }
+            text { fill: #ffffff; font-family: 'Segoe UI', 'DejaVu Sans', 'Helvetica Neue', Arial, sans-serif; }
+            .dim { font-size: 11px; fill-opacity: 0.85; text-anchor: middle; }
+            .room { font-size: 15px; font-weight: 600; letter-spacing: 2px; text-anchor: middle; }
+            .room-no { font-size: 11px; fill-opacity: 0.7; letter-spacing: 1px; text-anchor: middle; }
+            .room-area { font-size: 12px; fill-opacity: 0.8; text-anchor: middle; }
+            .axis-label { font-size: 13px; font-weight: 600; text-anchor: middle; dominant-baseline: central; }
+            .brand { font-size: 46px; font-weight: 300; letter-spacing: 9px; }
+            .tagline { font-size: 14px; fill-opacity: 0.8; letter-spacing: 1px; }
+            .heading { font-size: 12px; font-weight: 600; letter-spacing: 3px; fill-opacity: 0.9; }
+            .cell-label { font-size: 9px; letter-spacing: 1.5px; fill-opacity: 0.6; }
+            .cell { font-size: 15px; letter-spacing: 1px; }
+            .table { font-size: 12px; fill-opacity: 0.9; }
+            .table-number { font-size: 12px; fill-opacity: 0.9; text-anchor: end; }
+        </style>
+    </defs>
+    <g id="background" inkscape:groupmode="layer" inkscape:label="Background">
+        <rect width="1600" height="1000" fill="url(#paper)" />
+        <rect width="1600" height="1000" fill="url(#vignette)" />
+    </g>
+    <g id="grid" inkscape:groupmode="layer" inkscape:label="Grid">
+        <rect width="1600" height="1000" fill="url(#grid-major)" transform="translate(0,65)" />
+    </g>
+    <g id="sheet" inkscape:groupmode="layer" inkscape:label="Sheet">
+        <rect class="line thin" x="24" y="24" width="1552" height="952" />
+        <rect class="line hair" x="32" y="32" width="1536" height="936" />
+        <path class="line hair" d="M100,24 v8 M100,976 v-8 M200,24 v8 M200,976 v-8 M300,24 v8 M300,976 v-8 M400,24 v8 M400,976 v-8 M500,24 v8 M500,976 v-8 M600,24 v8 M600,976 v-8 M700,24 v8 M700,976 v-8 M800,24 v8 M800,976 v-8 M900,24 v8 M900,976 v-8 M1000,24 v8 M1000,976 v-8 M1100,24 v8 M1100,976 v-8 M1200,24 v8 M1200,976 v-8 M1300,24 v8 M1300,976 v-8 M1400,24 v8 M1400,976 v-8 M1500,24 v8 M1500,976 v-8 M24,100 h8 M1576,100 h-8 M24,200 h8 M1576,200 h-8 M24,300 h8 M1576,300 h-8 M24,400 h8 M1576,400 h-8 M24,500 h8 M1576,500 h-8 M24,600 h8 M1576,600 h-8 M24,700 h8 M1576,700 h-8 M24,800 h8 M1576,800 h-8 M24,900 h8 M1576,900 h-8" />
+    </g>
+    <g id="axes" inkscape:groupmode="layer" inkscape:label="Axes">
+        <path class="axis" d="M150,70 V925" />
+        <path class="axis" d="M375,70 V925" />
+        <path class="axis" d="M622.5,70 V925" />
+        <path class="axis" d="M870,70 V925" />
+        <path class="axis" d="M74,140 H890" />
+        <path class="axis" d="M74,455 H890" />
+        <path class="axis" d="M74,590 H890" />
+        <path class="axis" d="M74,905 H890" />
+        <circle class="bubble" cx="150" cy="58" r="12" />
+        <text class="axis-label" x="150" y="58">A</text>
+        <circle class="bubble" cx="375" cy="58" r="12" />
+        <text class="axis-label" x="375" y="58">B</text>
+        <circle class="bubble" cx="622.5" cy="58" r="12" />
+        <text class="axis-label" x="622.5" y="58">C</text>
+        <circle class="bubble" cx="870" cy="58" r="12" />
+        <text class="axis-label" x="870" y="58">D</text>
+        <circle class="bubble" cx="62" cy="140" r="12" />
+        <text class="axis-label" x="62" y="140">1</text>
+        <circle class="bubble" cx="62" cy="455" r="12" />
+        <text class="axis-label" x="62" y="455">2</text>
+        <circle class="bubble" cx="62" cy="590" r="12" />
+        <text class="axis-label" x="62" y="590">3</text>
+        <circle class="bubble" cx="62" cy="905" r="12" />
+        <text class="axis-label" x="62" y="905">4</text>
+    </g>
+    <g id="dimensions" inkscape:groupmode="layer" inkscape:label="Dimensions">
+        <path class="line thin" d="M150,106 H870 M147,109 L153,103 M150,100 V112 M372,109 L378,103 M375,100 V112 M619.5,109 L625.5,103 M622.5,100 V112 M867,109 L873,103 M870,100 V112" />
+        <text class="dim" x="262.5" y="101">300</text>
+        <text class="dim" x="498.75" y="101">330</text>
+        <text class="dim" x="746.25" y="101">330</text>
+        <path class="line thin" d="M150,86 H870 M147,89 L153,83 M150,80 V92 M867,89 L873,83 M870,80 V92" />
+        <text class="dim" x="510" y="81">960</text>
+        <path class="line thin" d="M150,126 H870 M147,129 L153,123 M150,120 V132 M192,129 L198,123 M195,120 V132 M327,129 L333,123 M330,120 V132 M567,129 L573,123 M570,120 V132 M717,129 L723,123 M720,120 V132 M867,129 L873,123 M870,120 V132" />
+        <text class="dim" x="172.5" y="121">60</text>
+        <text class="dim" x="262.5" y="121">180</text>
+        <text class="dim" x="450" y="121">320</text>
+        <text class="dim" x="645" y="121">200</text>
+        <text class="dim" x="795" y="121">200</text>
+        <path class="line thin" d="M124,140 V905 M121,143 L127,137 M118,140 H130 M121,458 L127,452 M118,455 H130 M121,593 L127,587 M118,590 H130 M121,908 L127,902 M118,905 H130" />
+        <text class="dim" x="118" y="297.5" transform="rotate(-90 118 297.5)">420</text>
+        <text class="dim" x="118" y="522.5" transform="rotate(-90 118 522.5)">180</text>
+        <text class="dim" x="118" y="747.5" transform="rotate(-90 118 747.5)">420</text>
+        <path class="line thin" d="M104,140 V905 M101,143 L107,137 M98,140 H110 M101,908 L107,902 M98,905 H110" />
+        <text class="dim" x="98" y="522.5" transform="rotate(-90 98 522.5)">1020</text>
+        <path class="line thin" d="M900,140 V905 M897,143 L903,137 M894,140 H906 M897,218 L903,212 M894,215 H906 M897,398 L903,392 M894,395 H906 M897,593 L903,587 M894,590 H906 M897,743 L903,737 M894,740 H906 M897,908 L903,902 M894,905 H906" />
+        <text class="dim" x="906" y="177.5" transform="rotate(-90 906 177.5)">100</text>
+        <text class="dim" x="906" y="305" transform="rotate(-90 906 305)">240</text>
+        <text class="dim" x="906" y="492.5" transform="rotate(-90 906 492.5)">260</text>
+        <text class="dim" x="906" y="665" transform="rotate(-90 906 665)">200</text>
+        <text class="dim" x="906" y="822.5" transform="rotate(-90 906 822.5)">220</text>
+        <path class="line thin" d="M150,935 H870 M147,938 L153,932 M150,929 V941 M372,938 L378,932 M375,929 V941 M462,938 L468,932 M465,929 V941 M537,938 L543,932 M540,929 V941 M619.5,938 L625.5,932 M622.5,929 V941 M867,938 L873,932 M870,929 V941" />
+        <text class="dim" x="262.5" y="949">300</text>
+        <text class="dim" x="420" y="949">120</text>
+        <text class="dim" x="502.5" y="949">100</text>
+        <text class="dim" x="581.25" y="949">110</text>
+        <text class="dim" x="746.25" y="949">330</text>
+        <path class="line faint" d="M150,120 V80 M375,120 V80 M622.5,120 V80 M870,120 V80 M130,140 H98 M130,455 H98 M130,590 H98 M130,905 H98" />
+    </g>
+    <g id="furniture" inkscape:groupmode="layer" inkscape:label="Furniture">
+        <rect class="furniture dashed" x="401.25" y="306.5" width="120" height="77.25" />
+        <rect class="furniture" x="390" y="392.75" width="142.5" height="66" rx="6" />
+        <rect class="furniture" x="397.5" y="392.75" width="127.5" height="15" rx="3" />
+        <rect class="furniture" x="397.5" y="410" width="42" height="41.25" rx="3" />
+        <rect class="furniture" x="440.25" y="410" width="42" height="41.25" rx="3" />
+        <rect class="furniture" x="483" y="410" width="42" height="41.25" rx="3" />
+        <rect class="furniture" x="427.5" y="327.5" width="67.5" height="37.5" rx="3" />
+        <rect class="furniture" x="397.5" y="151.25" width="112.5" height="30" rx="1.5" />
+        <path class="line thin" d="M408.75,186.5 L498.75,186.5" />
+        <rect class="furniture" x="540" y="293.75" width="56.25" height="63.75" rx="7.5" />
+        <rect class="furniture" x="540" y="293.75" width="15" height="63.75" rx="4.5" />
+        <rect class="furniture" x="720" y="282.5" width="105" height="75" rx="3" />
+        <circle class="furniture" cx="738.75" cy="269" r="10.5" />
+        <circle class="furniture" cx="738.75" cy="371" r="10.5" />
+        <circle class="furniture" cx="772.5" cy="269" r="10.5" />
+        <circle class="furniture" cx="772.5" cy="371" r="10.5" />
+        <circle class="furniture" cx="806.25" cy="269" r="10.5" />
+        <circle class="furniture" cx="806.25" cy="371" r="10.5" />
+        <circle class="furniture" cx="706.5" cy="320" r="10.5" />
+        <circle class="furniture" cx="838.5" cy="320" r="10.5" />
+        <circle class="furniture" cx="843.75" cy="170" r="12" />
+        <circle class="furniture" cx="843.75" cy="170" r="6" />
+        <rect class="furniture" x="161.25" y="335" width="150" height="120" rx="3" />
+        <rect class="furniture" x="161.25" y="335" width="30" height="120" rx="3" />
+        <rect class="furniture" x="195" y="344" width="30" height="47.25" rx="6" />
+        <rect class="furniture" x="195" y="398.75" width="30" height="47.25" rx="6" />
+        <path class="line hair" d="M247.5,335 L247.5,455" />
+        <rect class="furniture" x="161.25" y="301.25" width="30" height="30" rx="2.25" />
+        <rect class="furniture" x="161.25" y="458.75" width="30" height="30" rx="2.25" />
+        <rect class="furniture" x="324" y="170" width="45" height="157.5" />
+        <path class="line hair" d="M324,248.75 L369,248.75 M328.5,177.5 L364.5,241.25 M328.5,256.25 L364.5,320" />
+        <rect class="furniture" x="202.5" y="151.25" width="90" height="41.25" rx="1.5" />
+        <circle class="furniture" cx="247.5" cy="213.5" r="16.5" />
+        <rect class="furniture" x="586.5" y="807.5" width="30" height="82.5" />
+        <rect class="furniture" x="380.62" y="815" width="30" height="75" />
+        <circle class="furniture" cx="609" cy="500" r="3.75" />
+        <circle class="furniture" cx="609" cy="530" r="3.75" />
+        <circle class="furniture" cx="609" cy="560" r="3.75" />
+        <circle class="furniture" cx="609" cy="590" r="3.75" />
+        <rect class="furniture" x="682.5" y="560" width="67.5" height="150" rx="3" />
+        <circle class="furniture" cx="667.5" cy="590" r="9.75" />
+        <circle class="furniture" cx="667.5" cy="635" r="9.75" />
+        <circle class="furniture" cx="667.5" cy="680" r="9.75" />
+    </g>
+    <g id="fixtures" inkscape:groupmode="layer" inkscape:label="Fixtures">
+        <rect class="fixture" x="813.75" y="492.5" width="45" height="356.25" />
+        <rect class="fixture" x="675" y="848.75" width="183.75" height="45" />
+        <rect class="fixture" x="819.75" y="635" width="33" height="60" rx="3" />
+        <rect class="furniture" x="823.5" y="639.5" width="25.5" height="51" rx="2.25" />
+        <circle class="fixture" cx="836.25" cy="665" r="2.25" />
+        <circle class="fixture" cx="735" cy="860" r="6.75" />
+        <circle class="fixture" cx="735" cy="882.5" r="5.25" />
+        <circle class="fixture" cx="757.5" cy="860" r="5.25" />
+        <circle class="fixture" cx="757.5" cy="882.5" r="6.75" />
+        <rect class="furniture dashed" x="721.5" y="851" width="49.5" height="40.5" />
+        <rect class="fixture" x="630" y="845" width="43.5" height="48.75" />
+        <path class="line hair" d="M630,845 L673.5,893.75 M673.5,845 L630,893.75" />
+        <rect class="fixture" x="180" y="593.75" width="33.75" height="13.5" rx="2.25" />
+        <ellipse class="fixture" cx="196.88" cy="627.5" rx="14.25" ry="20.25" />
+        <rect class="fixture" x="240" y="593.75" width="45" height="33.75" rx="4.5" />
+        <ellipse class="furniture" cx="262.5" cy="612.5" rx="16.5" ry="10.5" />
+        <rect class="fixture" x="316.5" y="593.75" width="45" height="45" rx="3" />
+        <circle class="furniture" cx="339" cy="616.25" r="15" />
+        <rect class="fixture" x="161.25" y="837.5" width="127.5" height="56.25" rx="6" />
+        <rect class="furniture" x="168.75" y="845" width="112.5" height="41.25" rx="15" />
+        <circle class="fixture" cx="270" cy="865.62" r="2.25" />
+    </g>
+    <g id="walls" inkscape:groupmode="layer" inkscape:label="Walls">
+        <g id="walls-outline">
+            <rect class="wall-outline" x="138.75" y="128.75" width="56.25" height="22.5" />
+            <rect class="wall-outline" x="330" y="128.75" width="240" height="22.5" />
+            <rect class="wall-outline" x="720" y="128.75" width="161.25" height="22.5" />
+            <rect class="wall-outline" x="138.75" y="893.75" width="326.25" height="22.5" />
+            <rect class="wall-outline" x="540" y="893.75" width="341.25" height="22.5" />
+            <rect class="wall-outline" x="138.75" y="128.75" width="22.5" height="596.25" />
+            <rect class="wall-outline" x="138.75" y="800" width="22.5" height="116.25" />
+            <rect class="wall-outline" x="858.75" y="128.75" width="22.5" height="86.25" />
+            <rect class="wall-outline" x="858.75" y="395" width="22.5" height="195" />
+            <rect class="wall-outline" x="858.75" y="740" width="22.5" height="176.25" />
+            <rect class="wall-outline" x="369.38" y="134.38" width="11.25" height="358.12" />
+            <rect class="wall-outline" x="369.38" y="560" width="11.25" height="150" />
+            <rect class="wall-outline" x="369.38" y="770" width="11.25" height="140.62" />
+            <rect class="wall-outline" x="369.38" y="449.38" width="170.62" height="11.25" />
+            <rect class="wall-outline" x="607.5" y="449.38" width="20.62" height="11.25" />
+            <rect class="wall-outline" x="616.88" y="449.38" width="11.25" height="200.62" />
+            <rect class="wall-outline" x="616.88" y="755" width="11.25" height="155.62" />
+            <rect class="wall-outline" x="146.25" y="586.25" width="232.5" height="7.5" />
+        </g>
+        <g id="walls-fill">
+            <rect class="wall-outer" x="138.75" y="128.75" width="56.25" height="22.5" />
+            <rect class="wall-outer" x="330" y="128.75" width="240" height="22.5" />
+            <rect class="wall-outer" x="720" y="128.75" width="161.25" height="22.5" />
+            <rect class="wall-outer" x="138.75" y="893.75" width="326.25" height="22.5" />
+            <rect class="wall-outer" x="540" y="893.75" width="341.25" height="22.5" />
+            <rect class="wall-outer" x="138.75" y="128.75" width="22.5" height="596.25" />
+            <rect class="wall-outer" x="138.75" y="800" width="22.5" height="116.25" />
+            <rect class="wall-outer" x="858.75" y="128.75" width="22.5" height="86.25" />
+            <rect class="wall-outer" x="858.75" y="395" width="22.5" height="195" />
+            <rect class="wall-outer" x="858.75" y="740" width="22.5" height="176.25" />
+            <rect class="wall-main" x="369.38" y="134.38" width="11.25" height="358.12" />
+            <rect class="wall-main" x="369.38" y="560" width="11.25" height="150" />
+            <rect class="wall-main" x="369.38" y="770" width="11.25" height="140.62" />
+            <rect class="wall-main" x="369.38" y="449.38" width="170.62" height="11.25" />
+            <rect class="wall-main" x="607.5" y="449.38" width="20.62" height="11.25" />
+            <rect class="wall-main" x="616.88" y="449.38" width="11.25" height="200.62" />
+            <rect class="wall-main" x="616.88" y="755" width="11.25" height="155.62" />
+            <rect class="wall-detail" x="146.25" y="586.25" width="232.5" height="7.5" />
+        </g>
+    </g>
+    <g id="openings" inkscape:groupmode="layer" inkscape:label="Doors and windows">
+        <rect class="glass" x="195" y="128.75" width="135" height="22.5" />
+        <path class="line thin" d="M195,137.75 L330,137.75 M195,142.25 L330,142.25 M191.25,125.75 L333.75,125.75" />
+        <rect class="glass" x="570" y="128.75" width="150" height="22.5" />
+        <path class="line thin" d="M570,137.75 L720,137.75 M570,142.25 L720,142.25 M566.25,125.75 L723.75,125.75" />
+        <rect class="glass" x="138.75" y="725" width="22.5" height="75" />
+        <path class="line thin" d="M147.75,725 L147.75,800 M152.25,725 L152.25,800 M135.75,721.25 L135.75,803.75" />
+        <rect class="glass" x="858.75" y="215" width="22.5" height="180" />
+        <path class="line thin" d="M867.75,215 L867.75,395 M872.25,215 L872.25,395 M884.25,211.25 L884.25,398.75" />
+        <rect class="glass" x="858.75" y="590" width="22.5" height="150" />
+        <path class="line thin" d="M867.75,590 L867.75,740 M872.25,590 L872.25,740 M884.25,586.25 L884.25,743.75" />
+        <path class="line hair dashed" d="M465,818.75 A75,75 0 0 1 540,893.75" />
+        <rect class="fixture" x="465" y="818.75" width="3" height="75" />
+        <path class="line hair dashed" d="M607.5,381.88 A67.5,67.5 0 0 0 540,449.38" />
+        <rect class="fixture" x="604.5" y="381.88" width="3" height="67.5" />
+        <path class="line hair dashed" d="M301.88,560 A67.5,67.5 0 0 1 369.38,492.5" />
+        <rect class="fixture" x="301.88" y="557" width="67.5" height="3" />
+        <path class="line hair dashed" d="M309.38,710 A60,60 0 0 0 369.38,770" />
+        <rect class="fixture" x="309.38" y="710" width="60" height="3" />
+        <path class="line hair dashed" d="M622.5,650 L622.5,755" />
+        <path fill="#ffffff" d="M502.5,917 L511.5,929 L493.5,929 z" />
+    </g>
+    <g id="labels" inkscape:groupmode="layer" inkscape:label="Labels">
+        <text class="room-no" x="502.5" y="227">01</text>
+        <text class="room" x="502.5" y="245">LIVING ROOM</text>
+        <text class="room-area" x="502.5" y="261">25.3 m²</text>
+        <text class="room-no" x="757.5" y="474.5">02</text>
+        <text class="room" x="757.5" y="492.5">KITCHEN</text>
+        <text class="room-area" x="757.5" y="508.5">18.2 m²</text>
+        <text class="room-no" x="498.75" y="602">03</text>
+        <text class="room" x="498.75" y="620">HALL</text>
+        <text class="room-area" x="498.75" y="636">18.2 m²</text>
+        <text class="room-no" x="266.25" y="497">04</text>
+        <text class="room" x="266.25" y="515">BEDROOM</text>
+        <text class="room-area" x="266.25" y="531">16.2 m²</text>
+        <text class="room-no" x="281.25" y="767">05</text>
+        <text class="room" x="281.25" y="785">BATHROOM</text>
+        <text class="room-area" x="281.25" y="801">11.1 m²</text>
+    </g>
+    <g id="title-block" inkscape:groupmode="layer" inkscape:label="Title block">
+        <path class="line thin" d="M1010,40 V960" />
+        <text class="brand" x="1038" y="104">DOLLHOUSE</text>
+        <text class="tagline" x="1040" y="132">Your house, your furniture, in one place</text>
+        <path class="line hair" d="M1010,158 H1550" />
+        <text class="heading" x="1040" y="190">GROUND FLOOR PLAN</text>
+        <text class="tagline" x="1040" y="212">Flat 01 · one bedroom · single storey</text>
+        <text class="cell-label" x="1040" y="252">NO</text>
+        <text class="cell-label" x="1090" y="252">ROOM</text>
+        <text class="cell-label" x="1520" y="252" text-anchor="end">AREA</text>
+        <path class="line hair" d="M1040,260 H1520" />
+        <text class="table" x="1040" y="276">01</text>
+        <text class="table" x="1090" y="276">Living room</text>
+        <text class="table-number" x="1520" y="276">25.3 m²</text>
+        <text class="table" x="1040" y="300">02</text>
+        <text class="table" x="1090" y="300">Kitchen</text>
+        <text class="table-number" x="1520" y="300">18.2 m²</text>
+        <text class="table" x="1040" y="324">03</text>
+        <text class="table" x="1090" y="324">Hall</text>
+        <text class="table-number" x="1520" y="324">18.2 m²</text>
+        <text class="table" x="1040" y="348">04</text>
+        <text class="table" x="1090" y="348">Bedroom</text>
+        <text class="table-number" x="1520" y="348">16.2 m²</text>
+        <text class="table" x="1040" y="372">05</text>
+        <text class="table" x="1090" y="372">Bathroom</text>
+        <text class="table-number" x="1520" y="372">11.1 m²</text>
+        <path class="line hair" d="M1040,382 H1520" />
+        <text class="table" x="1090" y="402" font-weight="600">Floor area</text>
+        <text class="table-number" x="1520" y="402" font-weight="600">89.1 m²</text>
+        <path class="line hair" d="M1010,428 H1550" />
+        <text class="heading" x="1040" y="462">LEGEND</text>
+        <rect class="wall-outline" x="1040" y="484" width="56" height="12" />
+        <rect class="wall-outer" x="1040" y="484" width="56" height="12" />
+        <text class="table" x="1114" y="495">Outer wall, 30 cm</text>
+        <rect class="wall-outline" x="1040" y="510" width="56" height="12" />
+        <rect class="wall-main" x="1040" y="510" width="56" height="12" />
+        <text class="table" x="1114" y="521">Partition, 15 cm</text>
+        <rect class="wall-outline" x="1040" y="536" width="56" height="12" />
+        <rect class="wall-detail" x="1040" y="536" width="56" height="12" />
+        <text class="table" x="1114" y="547">Partition, 10 cm</text>
+        <rect class="glass" x="1040" y="562" width="56" height="12" />
+        <path class="line thin" d="M1040,566 h56 M1040,570 h56" />
+        <text class="table" x="1114" y="573">Window</text>
+        <path class="line hair dashed" d="M1040,580 A40,40 0 0 1 1080,620" />
+        <rect class="fixture" x="1038" y="580" width="3" height="40" />
+        <path class="line thin" d="M1040,620 h50" />
+        <text class="table" x="1114" y="604">Door, with its swing</text>
+        <circle class="line thin" cx="1470" cy="528" r="34" />
+        <circle class="line hair" cx="1470" cy="528" r="28" />
+        <path fill="#ffffff" d="M1470,498 L1480,542 L1470,534 z" />
+        <path class="line thin" d="M1470,498 L1460,542 L1470,534" />
+        <text class="axis-label" x="1470" y="580">N</text>
+        <path class="line hair" d="M1010,640 H1550" />
+        <text class="heading" x="1040" y="676">SCALE 1:50</text>
+        <rect fill="#ffffff" fill-opacity="0.85" x="1040" y="694" width="75" height="6" />
+        <rect fill="#ffffff" fill-opacity="0.85" x="1190" y="694" width="75" height="6" />
+        <rect fill="#ffffff" fill-opacity="0.85" x="1340" y="694" width="75" height="6" />
+        <rect class="line thin" x="1040" y="694" width="375" height="6" />
+        <text class="dim" x="1040" y="716">0</text>
+        <text class="dim" x="1115" y="716">1</text>
+        <text class="dim" x="1190" y="716">2</text>
+        <text class="dim" x="1265" y="716">3</text>
+        <text class="dim" x="1340" y="716">4</text>
+        <text class="dim" x="1415" y="716">5</text>
+        <text class="cell-label" x="1430" y="701">METERS</text>
+        <path class="line hair" d="M1010,734 H1550" />
+        <text class="cell-label" x="1040" y="762">KEY PLAN</text>
+        <path fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" d="M1046,774 H1111.28 M1046,843.36 H1074.56 M1081.36,843.36 H1111.28 M1046,774 V843.36 M1111.28,774 V843.36 M1066.4,774 V805.96 M1066.4,812.08 V825.68 M1066.4,831.12 V843.36 M1066.4,802.56 H1081.36 M1087.48,802.56 H1088.84 M1088.84,802.56 V820.24 M1088.84,829.76 V843.36 M1046,814.8 H1066.4" />
+        <text class="cell-label" x="1170" y="762">NOTES</text>
+        <text class="table" x="1170" y="779">1. Dimensions in centimeters, to the axes of the walls.</text>
+        <text class="table" x="1170" y="796">2. Areas are the clear floor areas of the rooms.</text>
+        <text class="table" x="1170" y="813">3. Ceiling height 270 cm, the same in every room.</text>
+        <text class="table" x="1170" y="830">4. The kitchen is open to the living room.</text>
+        <path class="line hair" d="M1010,860 H1550 M1010,910 H1550" />
+        <text class="cell-label" x="1024" y="878">PROJECT</text>
+        <text class="cell" x="1024" y="900">Flat 01</text>
+        <path class="line hair" d="M1145,860 V960" />
+        <text class="cell-label" x="1159" y="878">SHEET</text>
+        <text class="cell" x="1159" y="900">A-101</text>
+        <path class="line hair" d="M1280,860 V960" />
+        <text class="cell-label" x="1294" y="878">REVISION</text>
+        <text class="cell" x="1294" y="900">A</text>
+        <path class="line hair" d="M1415,860 V960" />
+        <text class="cell-label" x="1429" y="878">DATE</text>
+        <text class="cell" x="1429" y="900">2026-12</text>
+        <text class="cell-label" x="1024" y="928">DRAWN WITH</text>
+        <text class="cell" x="1024" y="950">pyxel · plans</text>
+    </g>
+    <g id="plan-simple" inkscape:groupmode="layer" inkscape:label="Simple plan (icon)" style="display:none">
+        <path fill="none" stroke="#ffffff" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" d="M150,140 H870 M150,905 H465 M540,905 H870 M150,140 V905 M870,140 V905 M375,140 V492.5 M375,560 V710 M375,770 V905 M375,455 H540 M607.5,455 H622.5 M622.5,455 V650 M622.5,755 V905 M150,590 H375" />
+    </g>
+</svg>
