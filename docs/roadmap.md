@@ -26,7 +26,7 @@ See [Stage 2](./previously-on.md#stage-2-inspector-as-a-tester) in _Previously o
 Independent of stages 1 and 2; a library, tested without UI.
 
 - [x] Read the project: `include`, combining files, named entries and single values
-- [ ] Project verifier, errors: JSON Schema plus project-wide checks (names, references, wall cycles), from the project files alone
+- [x] Project verifier, errors: JSON Schema plus project-wide checks (names, references, wall cycles), from the project files alone
 - [ ] Place the walls on the plan (measurements, walls starting from other walls, inferred direction and side)
 - [ ] Build the floor plan: split it into rooms, including invisible walls
 - [ ] Build the walls: merged walls on one line, lower and elevated walls
