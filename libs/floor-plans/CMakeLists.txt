@@ -13,6 +13,8 @@ set(SRCS
     src/paths.cpp
     src/project.cpp
     src/root_file.cpp
+    src/yaml.cpp
+    src/yaml.hpp
 )
 
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${SRCS})
