@@ -12,16 +12,17 @@ ICONS = os.path.join("data", "icons")
 ASSETS = os.path.join("data", "assets")
 ICONS_PNG = os.path.join(ICONS, "png")
 SIZES = [16, 24, 32, 48, 256]
+# for each size, in the order of SIZES, the alternative sources tried, as
+# "<icon>-<alt>.svg"; of those, which exist, the last one is drawn
 ALTS = [("tiny", "small", "medium"), ("small", "medium"), ("medium",)]
 
 
-def prepare_rules(icon_name: str):
+def prepare_rules(icon_name: str, alts_by_size: list[tuple[str, ...]] = ALTS):
     stencil = os.path.join(ICONS_PNG, f"{icon_name}.png")
     stencils: dict[int, str] = {size: stencil for size in SIZES}
     additional: dict[str, str] = {}
 
-    for index in range(len(ALTS)):
-        alts = ALTS[index]
+    for index, alts in enumerate(alts_by_size):
         for alt in alts:
             source = os.path.join(ICONS, f"{icon_name}-{alt}.svg")
             out_name = os.path.join(ICONS_PNG, f"{icon_name}-{alt}.png")
@@ -67,7 +68,12 @@ def prepare_rules(icon_name: str):
     return statements
 
 
-rules = [prepare_rules(icon_name) for icon_name in ["dollhouse", "inspector"]]
+rules = [
+    prepare_rules("dollhouse"),
+    prepare_rules("inspector"),
+    # one source for every size, whatever else data/icons has
+    prepare_rules("house-document", []),
+]
 makefile = Makefile([rule for ruleset in rules for rule in ruleset])
 
 
