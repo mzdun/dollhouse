@@ -3,8 +3,11 @@
 
 #include <plans/paths.hpp>
 #include <string>
+#include <string_view>
 
 namespace plans {
+	using namespace std::literals;
+
 	namespace {
 		constexpr bool is_alpha(char c) noexcept { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
 
@@ -31,15 +34,14 @@ namespace plans {
 	}  // namespace
 
 	std::expected<std::filesystem::path, std::string> project_path(std::string_view text) {
-		if (text.empty()) return std::unexpected{std::string{"the path is empty"}};
+		if (text.empty()) return std::unexpected{"the path is empty"s};
 		if (is_separator(text.front()))
-			return std::unexpected{std::string{"the path is absolute; paths are relative to the file naming them"}};
+			return std::unexpected{"the path is absolute; paths are relative to the file naming them"s};
 		// "C:x" is relative to the current directory of drive C:, which is
 		// as absolute as "C:\x" for the project
 		if (text.size() > 1 && is_alpha(text[0]) && text[1] == ':')
-			return std::unexpected{
-			    std::string{"the path starts with a drive; paths are relative to the file naming them"}};
-		if (has_scheme(text)) return std::unexpected{std::string{"the path is a URL; only files are allowed"}};
+			return std::unexpected{"the path starts with a drive; paths are relative to the file naming them"s};
+		if (has_scheme(text)) return std::unexpected{"the path is a URL; only files are allowed"s};
 
 		// The parts are joined with `/` first: appended one by one, a part
 		// such as `b:c` would be taken on Windows for the drive `b:`, and
