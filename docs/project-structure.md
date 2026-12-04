@@ -134,10 +134,11 @@ The reasons behind this split, the libraries considered and the event flow are i
 ## Dollhouse (app)
 
 - uses `house` namespace
-- depends on `floor-plans`, `pyxel-ui` and `backends/sdl3-gpu`
+- depends on `floor-plans`, `pyxel-ui`, `backends/sdl3-gpu` and `backends/dialogs`
 - selects the backends for engine
 - runs the application
-- keeps the house in front: a minimal set of floating windows and widgets over the 3D view
+- keeps the house in front: a minimal set of floating windows and widgets over the 3D view, each listed in the View menu
+- keeps its settings between runs in `~/.dollhouse`
 
 ## Rules
 
