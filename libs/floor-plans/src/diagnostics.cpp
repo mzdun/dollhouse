@@ -5,8 +5,11 @@
 #include <plans/diagnostics.hpp>
 #include <plans/paths.hpp>
 #include <string>
+#include <string_view>
 
 namespace plans {
+	using namespace std::literals;
+
 	std::string to_string(location const& where) {
 		auto result = generic_utf8(where.file);
 		if (where.line == 0) return result;
@@ -16,7 +19,7 @@ namespace plans {
 	}
 
 	std::string to_string(diagnostic const& item) {
-		auto const level = item.level == severity::error ? "error" : "warning";
+		auto const level = item.level == severity::error ? "error"sv : "warning"sv;
 		if (item.where.file.empty()) return std::format("{}: {}", level, item.message);
 		return std::format("{}: {}: {}", to_string(item.where), level, item.message);
 	}

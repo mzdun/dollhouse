@@ -11,10 +11,13 @@
 #include <ryml_std.hpp>
 #include <set>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 namespace plans {
+	using namespace std::literals;
+
 	namespace {
 		// what the error callback of rapidyaml throws, which must not
 		// return
@@ -113,13 +116,13 @@ namespace plans {
 		};
 
 		constexpr std::array named_sections{
-		    named_section{"walls", "wall", &project::walls},
-		    named_section{"rooms", "room", &project::rooms},
-		    named_section{"materials", "material", &project::materials},
-		    named_section{"cameras", "camera", &project::cameras},
+		    named_section{"walls"sv, "wall"sv, &project::walls},
+		    named_section{"rooms"sv, "room"sv, &project::rooms},
+		    named_section{"materials"sv, "material"sv, &project::materials},
+		    named_section{"cameras"sv, "camera"sv, &project::cameras},
 		};
 
-		constexpr std::array<std::string_view, 4> top_values{"$schema", "version", "title", "north"};
+		constexpr std::array top_values{"$schema"sv, "version"sv, "title"sv, "north"sv};
 
 		// the text of a scalar, or nothing for a null, a mapping or a list
 		std::optional<std::string> scalar(ryml::ConstNodeRef const& node) {
@@ -247,26 +250,26 @@ namespace plans {
 						out_.top.insert_or_assign(std::string{key}, entry{&file, item});
 						continue;
 					}
-					if (key == "defaults") {
+					if (key == "defaults"sv) {
 						if (!item.is_map()) continue;
 						for (auto const value : item.children())
 							out_.defaults.insert_or_assign(std::string{view(value.key())}, entry{&file, value});
 						continue;
 					}
-					if (key == "sky-box") {
+					if (key == "sky-box"sv) {
 						out_.sky_box = entry{&file, item};
 						continue;
 					}
-					if (key == "nodes") {
+					if (key == "nodes"sv) {
 						if (!item.is_seq()) continue;
 						for (auto const node : item.children())
 							out_.nodes.push_back({&file, node});
 						continue;
 					}
-					if (key == "models") {
+					if (key == "models"sv) {
 						if (!item.is_map()) continue;
 						for (auto const model : item.children())
-							add(out_.models, "model", std::string{view(model.key())}, {&file, model});
+							add(out_.models, "model"sv, std::string{view(model.key())}, {&file, model});
 						continue;
 					}
 
