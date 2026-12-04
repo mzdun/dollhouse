@@ -15,40 +15,14 @@
 #include <utility>
 #include <vector>
 
+#include "yaml.hpp"
+
 namespace plans {
 	using namespace std::literals;
 
 	namespace {
-		// what the error callback of rapidyaml throws, which must not
-		// return
-		struct yaml_failure {
-			std::string message{};
-			ryml::Location where{};
-		};
-
-		[[noreturn]] void on_parse_error(ryml::csubstr message, ryml::ErrorDataParse const& data, void*) {
-			throw yaml_failure{.message = std::string{message.str, message.len}, .where = data.ymlloc};
-		}
-
-		// the others are not about the YAML, but about using rapidyaml
-		// wrong; still, nothing may return from an error callback
-		// GCOV_EXCL_START
-		[[noreturn]] void on_basic_error(ryml::csubstr message, ryml::ErrorDataBasic const&, void*) {
-			throw yaml_failure{.message = std::string{message.str, message.len}};
-		}
-
-		[[noreturn]] void on_visit_error(ryml::csubstr message, ryml::ErrorDataVisit const&, void*) {
-			throw yaml_failure{.message = std::string{message.str, message.len}};
-		}
-		// GCOV_EXCL_STOP
-
-		ryml::Callbacks callbacks() {
-			ryml::Callbacks result{};
-			result.set_error_basic(on_basic_error).set_error_parse(on_parse_error).set_error_visit(on_visit_error);
-			return result;
-		}
-
-		std::string_view view(ryml::csubstr text) noexcept { return {text.str, text.len}; }
+		using yaml::scalar;
+		using yaml::view;
 
 		// rapidyaml counts the lines and the columns from 0
 		location located(std::filesystem::path const& file, ryml::Location const& where) {
@@ -70,13 +44,13 @@ namespace plans {
 	    : path_{std::move(path)}
 	    , name_{generic_utf8(path_)}
 	    , text_{std::move(text)}
-	    , parser_{std::make_unique<parser>(callbacks())}
-	    , tree_{callbacks()} {
+	    , parser_{std::make_unique<parser>(yaml::callbacks())}
+	    , tree_{yaml::callbacks()} {
 		if (text_.starts_with(utf8_bom)) text_.erase(0, utf8_bom.size());
 
 		try {
 			ryml::parse_in_place(&parser_->engine, ryml::to_csubstr(name_), ryml::to_substr(text_), &tree_);
-		} catch (yaml_failure const& failure) {
+		} catch (yaml::failure const& failure) {
 			throw parse_error{.message = failure.message, .where = located(path_, failure.where)};
 		}
 
@@ -123,12 +97,6 @@ namespace plans {
 		};
 
 		constexpr std::array top_values{"$schema"sv, "version"sv, "title"sv, "north"sv};
-
-		// the text of a scalar, or nothing for a null, a mapping or a list
-		std::optional<std::string> scalar(ryml::ConstNodeRef const& node) {
-			if (node.invalid() || !node.has_val() || node.val_is_null()) return std::nullopt;
-			return std::string{view(node.val())};
-		}
 
 		class reader {
 		public:
