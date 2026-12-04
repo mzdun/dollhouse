@@ -81,7 +81,11 @@ namespace pyxel::app {
 		auto executable = type.executable.empty() ? running_executable() : type.executable;
 		if (executable.empty()) return failure(GetLastError());
 
-		auto const icon = type.icon.empty() ? std::format(L"{},0", executable.native()) : type.icon.native();
+		// a negative index is the resource ID of the icon, not its place
+		// among the icons of the executable
+		auto const icon = !type.icon.empty() ? type.icon.native()
+		                  : type.icon_id     ? std::format(L"{},-{}", executable.native(), *type.icon_id)
+		                                     : std::format(L"{},0", executable.native());
 		auto const command = std::format(L"\"{}\" \"%1\"", executable.native());
 		auto const extension_key = std::format(L"{}\\{}", root, widen(type.extension));
 

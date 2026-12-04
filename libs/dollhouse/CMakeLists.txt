@@ -23,7 +23,8 @@ source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${SRCS})
 
 add_executable(dollhouse WIN32 ${SRCS})
 
-add_win32_icon(dollhouse "dollhouse.ico")
+# the file icon of the projects is 101, as house_document_icon in application.cpp
+add_win32_icon(dollhouse "dollhouse.ico" "house-document.ico")
 target_compile_options(dollhouse PRIVATE ${DOLLHOUSE_ADDITIONAL_COMPILE_FLAGS})
 target_link_options(dollhouse PUBLIC ${DOLLHOUSE_ADDITIONAL_LINK_FLAGS})
 target_include_directories(dollhouse PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
