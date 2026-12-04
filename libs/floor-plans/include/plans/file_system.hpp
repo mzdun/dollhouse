@@ -6,9 +6,7 @@
 #include <filesystem>
 #include <functional>
 #include <map>
-#include <optional>
 #include <set>
-#include <span>
 #include <string>
 
 namespace plans {
@@ -70,13 +68,4 @@ namespace plans {
 		std::map<std::string, std::string, std::less<>> files_{};
 		std::set<std::string, std::less<>> unreadable_{};
 	};
-
-	// The root file among the names of the files in a directory, as
-	// Directories in plans-schema.md says: `<name>.house`, if it is the
-	// only `.house` file, then `index.house`, `index.yaml`, `index.yml` and
-	// `index.json`.
-	std::optional<std::string> choose_root(std::span<std::string const> names);
-	// choose_root() for a directory on the disk; nothing for a directory
-	// with none of these, or for no directory at all
-	std::optional<std::filesystem::path> find_root(std::filesystem::path const& dir);
 }  // namespace plans
