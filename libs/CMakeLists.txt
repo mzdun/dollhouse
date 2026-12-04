@@ -9,7 +9,6 @@ add_subdirectory(pyxel-engine)
 add_subdirectory(floor-plans)
 add_subdirectory(pyxel-ui)
 add_subdirectory(backends)
-add_subdirectory(floor-plans)
 add_subdirectory(dollhouse)
 
 # only the code with real tests; the backends need a window and a GPU and
@@ -20,7 +19,6 @@ add_to_coverage(
     pyxel-engine
     floor-plans
     pyxel-ui
-    floor-plans
 )
 
 cov_set_parent_scope()
