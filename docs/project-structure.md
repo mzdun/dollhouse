@@ -127,6 +127,8 @@ The reasons behind this split, the libraries considered and the event flow are i
 - finds the root file of a project given as a directory (`plans::root_file()`)
 - reads a project (`read_project`): the root file and its includes, combined into one project as [Combining files](plans-schema.md#general-notes) says; every combined entry keeps the file and the place it came from, for the relative paths and the messages
 - reads the files through `file_system`: the disk, with the case of every name checked, or the memory in the tests
+- verifies a project (`verify_project`): every file against `schemas/house.schema.json`, built into the library, and then the project as a whole: the required values, the names of nodes and openings, the references between the entries and the walls starting from one another
+- checks the JSON Schema itself (`json_schema`): the keywords of draft 2020-12 the house schema uses, over the rapidyaml trees, with the scalars of YAML typed by the core schema of YAML 1.2, so every error keeps its line and column
 
 ## Inspector (app)
 

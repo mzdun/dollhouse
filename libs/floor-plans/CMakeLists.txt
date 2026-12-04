@@ -4,22 +4,43 @@
 set(SRCS
     include/plans/diagnostics.hpp
     include/plans/file_system.hpp
+    include/plans/json_schema.hpp
     include/plans/paths.hpp
     include/plans/project.hpp
     include/plans/root_file.hpp
+    include/plans/verify.hpp
 
     src/diagnostics.cpp
     src/file_system.cpp
+    src/house_schema.hpp
+    src/json_schema.cpp
     src/paths.cpp
     src/project.cpp
     src/root_file.cpp
+    src/verify.cpp
     src/yaml.cpp
     src/yaml.hpp
 )
 
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${SRCS})
 
-add_library(floor-plans ${SRCS})
+# the JSON Schema of the project files, built into the library
+set(HOUSE_SCHEMA ${PROJECT_SOURCE_DIR}/schemas/house.schema.json)
+set(HOUSE_SCHEMA_CPP ${CMAKE_CURRENT_BINARY_DIR}/generated/house_schema.cpp)
+add_custom_command(
+    OUTPUT ${HOUSE_SCHEMA_CPP}
+    COMMAND ${CMAKE_COMMAND}
+        -DINPUT=${HOUSE_SCHEMA}
+        -DOUTPUT=${HOUSE_SCHEMA_CPP}
+        -DNAME=plans::schemas::house
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake
+    DEPENDS ${HOUSE_SCHEMA} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake
+    COMMENT "Embedding house.schema.json"
+    VERBATIM
+)
+source_group(generated FILES ${HOUSE_SCHEMA_CPP})
+
+add_library(floor-plans ${SRCS} ${HOUSE_SCHEMA_CPP})
 
 target_compile_options(floor-plans PRIVATE ${DOLLHOUSE_ADDITIONAL_COMPILE_FLAGS})
 target_link_options(floor-plans PUBLIC ${DOLLHOUSE_ADDITIONAL_LINK_FLAGS})
@@ -40,9 +61,11 @@ set_target_properties(floor-plans PROPERTIES
 if(DOLLHOUSE_TESTING)
     set(TEST_SRCS
         tests/file_system.test.cpp
+        tests/json_schema.test.cpp
         tests/paths.test.cpp
         tests/project.test.cpp
         tests/root_file.test.cpp
+        tests/verify.test.cpp
     )
     source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/tests FILES ${TEST_SRCS})
 
