@@ -13,21 +13,6 @@
 #include "disk_io.hpp"
 
 namespace pyxel::io::sources {
-	// the files of one import, each one once, in the order they were added
-	class file_list {
-	public:
-		// a file found once stays found; the stats of a found file are
-		// taken now, so call it before the file is read
-		void add(std::filesystem::path const& path, bool exists);
-		// with the path in UTF-8, as Assimp has it
-		void add_u8(char const* path, bool exists);
-
-		std::vector<source_file> take() && noexcept { return std::move(files_); }
-
-	private:
-		std::vector<source_file> files_{};
-	};
-
 	// The default file system of Assimp, telling `files` about each file
 	// opened, or not found when opened. Assimp's importers read every file
 	// through it, so this is the whole list, except for the textures, which
