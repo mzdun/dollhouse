@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <pyxel/io/source_file.hpp>
 #include <set>
 #include <string>
 
@@ -67,5 +68,23 @@ namespace plans {
 		bool ignore_case_{};
 		std::map<std::string, std::string, std::less<>> files_{};
 		std::set<std::string, std::less<>> unreadable_{};
+	};
+
+	// Reads through another file system and adds every file asked for to
+	// `files`, for the watcher: the ones not found, unreadable or not
+	// parsed as well, as each of them changes the project once it changes.
+	// The stats are taken from the disk before the file is read (see
+	// Missed changes in docs/threads.md); a file with no stats then is
+	// listed as missing, whatever the read finds.
+	class recording_file_system final : public file_system {
+	public:
+		recording_file_system(file_system const& inner, pyxel::io::file_list& files) : inner_{inner}, files_{files} {}
+
+		read_result read(std::filesystem::path const& file) const override;
+		read_result read(std::filesystem::path const& dir, std::filesystem::path const& relative) const override;
+
+	private:
+		file_system const& inner_;
+		pyxel::io::file_list& files_;
 	};
 }  // namespace plans

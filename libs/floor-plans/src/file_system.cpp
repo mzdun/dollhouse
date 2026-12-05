@@ -128,4 +128,20 @@ namespace plans {
 		}
 		return {.status = read_status::missing};
 	}
+
+	read_result recording_file_system::read(std::filesystem::path const& file) const {
+		auto stats = pyxel::io::stats_of(file);
+		auto result = inner_.read(file);
+		files_.add(file, std::move(stats));
+		return result;
+	}
+
+	read_result recording_file_system::read(std::filesystem::path const& dir,
+	                                        std::filesystem::path const& relative) const {
+		auto const file = dir / relative;
+		auto stats = pyxel::io::stats_of(file);
+		auto result = inner_.read(dir, relative);
+		files_.add(file, std::move(stats));
+		return result;
+	}
 }  // namespace plans
