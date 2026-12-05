@@ -35,7 +35,7 @@ Independent of stages 1 and 2; a library, tested without UI.
 - [ ] Assign faces to rooms and walls
 - [ ] Paint materials, with room defaults and face overrides
 - [ ] Merge coplanar faces, as described in [Materials](./plans-schema.md#materials)
-- [ ] Read the sky box and the sun
+- [x] Read the sky box and the sun
 - [ ] Support `transform` on YAML nodes
 - [ ] Build the house model in memory and hand it over to the viewer, keeping rooms and the openings between them for portal culling
 
@@ -54,7 +54,7 @@ Independent of stages 1 and 2; a library, tested without UI.
 - [ ] Place nodes with external models, in their starting states
 - [ ] Set up each external model once, for every node placing it, as [specified](plans-schema.md#model-setup): a `models` entry with a `file` and a `transform`, placed through a synthesized node, invisible when locating active objects
   - [x] Propose the shape of a `models` entry in the [plans schema](plans-schema.md#external-models) and in [house.schema.json](../schemas/house.schema.json)
-  - [ ] Read the setup with the project
+  - [x] Read the setup with the project
   - [ ] Build the setup matrix once per model and draw each placed copy with the matrix of its node times the setup matrix, in place of a synthesized node
 - [ ] Spectator camera
   - [ ] Jump between the project cameras
