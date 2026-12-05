@@ -5,17 +5,22 @@ set(SRCS
     include/plans/diagnostics.hpp
     include/plans/file_system.hpp
     include/plans/json_schema.hpp
+    include/plans/materials.hpp
     include/plans/paths.hpp
     include/plans/project.hpp
     include/plans/root_file.hpp
+    include/plans/values.hpp
     include/plans/verify.hpp
 
     src/diagnostics.cpp
     src/file_system.cpp
     src/house_schema.hpp
     src/json_schema.cpp
+    src/materials.cpp
     src/paths.cpp
     src/project.cpp
+    src/read.cpp
+    src/read.hpp
     src/root_file.cpp
     src/verify.cpp
     src/yaml.cpp
@@ -62,6 +67,7 @@ if(DOLLHOUSE_TESTING)
     set(TEST_SRCS
         tests/file_system.test.cpp
         tests/json_schema.test.cpp
+        tests/materials.test.cpp
         tests/paths.test.cpp
         tests/project.test.cpp
         tests/root_file.test.cpp
