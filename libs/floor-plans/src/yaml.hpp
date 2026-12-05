@@ -7,6 +7,7 @@
 #include <ryml.hpp>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace plans::yaml {
 	// what the error callbacks of rapidyaml throw, as nothing may return
@@ -38,4 +39,11 @@ namespace plans::yaml {
 
 	// the text of a scalar, or nothing for a null, a mapping or a list
 	std::optional<std::string> scalar(ryml::ConstNodeRef const& node);
+
+	// the value of `key` in a mapping; invalid for a missing key or
+	// another shape
+	ryml::ConstNodeRef child(ryml::ConstNodeRef const& node, std::string_view key);
+
+	// the items of a list, or nothing for another shape
+	std::vector<ryml::ConstNodeRef> items(ryml::ConstNodeRef const& node);
 }  // namespace plans::yaml
