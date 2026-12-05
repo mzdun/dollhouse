@@ -10,6 +10,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <vector>
 
 namespace plans::yaml {
 	using namespace std::literals;
@@ -148,5 +149,18 @@ namespace plans::yaml {
 	std::optional<std::string> scalar(ryml::ConstNodeRef const& node) {
 		if (node.invalid() || !node.has_val() || node.val_is_null()) return std::nullopt;
 		return std::string{view(node.val())};
+	}
+
+	ryml::ConstNodeRef child(ryml::ConstNodeRef const& node, std::string_view key) {
+		if (node.invalid() || !node.is_map()) return {};
+		return node.find_child(ryml::csubstr{key.data(), key.size()});
+	}
+
+	std::vector<ryml::ConstNodeRef> items(ryml::ConstNodeRef const& node) {
+		std::vector<ryml::ConstNodeRef> result{};
+		if (node.invalid() || !node.is_seq()) return result;
+		for (auto const item : node.children())
+			result.push_back(item);
+		return result;
 	}
 }  // namespace plans::yaml

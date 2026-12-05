@@ -25,24 +25,12 @@ namespace plans {
 	using namespace std::literals;
 
 	namespace {
+		using yaml::child;
+		using yaml::items;
 		using yaml::scalar;
 		using yaml::view;
 
-		ryml::ConstNodeRef child(ryml::ConstNodeRef const& node, std::string_view key) {
-			if (node.invalid() || !node.is_map()) return {};
-			return node.find_child(ryml::csubstr{key.data(), key.size()});
-		}
-
 		bool has(ryml::ConstNodeRef const& node, std::string_view key) { return !child(node, key).invalid(); }
-
-		// the items of a list, or nothing for another shape
-		std::vector<ryml::ConstNodeRef> items(ryml::ConstNodeRef const& node) {
-			std::vector<ryml::ConstNodeRef> result{};
-			if (node.invalid() || !node.is_seq()) return result;
-			for (auto const item : node.children())
-				result.push_back(item);
-			return result;
-		}
 
 		// the entries of a mapping, or nothing for another shape
 		std::vector<ryml::ConstNodeRef> entries(ryml::ConstNodeRef const& node) {
