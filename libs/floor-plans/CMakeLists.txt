@@ -9,6 +9,7 @@ set(SRCS
     include/plans/paths.hpp
     include/plans/project.hpp
     include/plans/root_file.hpp
+    include/plans/settings.hpp
     include/plans/values.hpp
     include/plans/verify.hpp
 
@@ -22,6 +23,7 @@ set(SRCS
     src/read.cpp
     src/read.hpp
     src/root_file.cpp
+    src/settings.cpp
     src/verify.cpp
     src/yaml.cpp
     src/yaml.hpp
@@ -71,6 +73,7 @@ if(DOLLHOUSE_TESTING)
         tests/paths.test.cpp
         tests/project.test.cpp
         tests/root_file.test.cpp
+        tests/settings.test.cpp
         tests/verify.test.cpp
     )
     source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/tests FILES ${TEST_SRCS})
