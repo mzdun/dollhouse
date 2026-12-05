@@ -3,44 +3,17 @@
 
 #pragma once
 
-#include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <optional>
 #include <pyxel/gfx/loaded_model.hpp>
 #include <pyxel/io/interactions.hpp>
+#include <pyxel/io/source_file.hpp>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
 namespace pyxel::io {
-	// which version of a file this is, as far as a watcher can tell
-	struct file_stats {
-		std::filesystem::file_time_type modified{};
-		std::uintmax_t size{};
-
-		bool operator==(file_stats const&) const = default;
-	};
-
-	// the stats of a regular file; empty, if there is no such file or it
-	// cannot be read
-	std::optional<file_stats> stats_of(std::filesystem::path const& path);
-
-	// a file the model was read from, or would be read from, if it was there
-	struct source_file {
-		// absolute and normalized
-		std::filesystem::path path;
-		// false: looked for and not found; once it shows up, the model
-		// read again would change
-		bool exists{true};
-		// taken when the file was opened, before it was read, so a watcher
-		// compares the file against the version the model was built from
-		// (see Missed changes in docs/threads.md); empty for a missing file
-		std::optional<file_stats> stats{};
-
-		bool operator==(source_file const&) const = default;
-	};
-
 	// A message Assimp logged while it read the model, with the problems of
 	// the model the importer of ours finds, which leave no active object to
 	// drop (a light with a `.` in its name, a PYXEL_interactions extra that

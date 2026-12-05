@@ -19,13 +19,11 @@ namespace pyxel::io {
 		if (ec) return std::nullopt;
 		return file_stats{.modified = modified, .size = size};
 	}
-}  // namespace pyxel::io
 
-namespace pyxel::io::sources {
 	namespace {
-		// Assimp builds paths its own way (relative to the working directory,
-		// mixed separators, "dir/./file"), and asks for one file more than
-		// once
+		// the callers build paths their own way (Assimp: relative to the
+		// working directory, mixed separators, "dir/./file"), and ask for
+		// one file more than once
 		std::filesystem::path normalized(std::filesystem::path const& path) {
 			std::error_code ec{};
 			auto result = std::filesystem::weakly_canonical(path, ec);
@@ -33,7 +31,51 @@ namespace pyxel::io::sources {
 			result = std::filesystem::absolute(path, ec);
 			return (ec ? path : result).lexically_normal();
 		}
+	}  // namespace
 
+	source_file* file_list::find(std::filesystem::path const& file) noexcept {
+		for (auto& known : files_) {
+			if (known.path == file) return &known;
+		}
+		return nullptr;
+	}
+
+	void file_list::add(std::filesystem::path const& path, bool exists) {
+		auto file = normalized(path);
+		if (auto* const known = find(file)) {
+			// the stats of the first read stay: a change after it
+			// is a change the model may have missed
+			if (exists && !known->exists) {
+				known->exists = true;
+				known->stats = stats_of(known->path);
+			}
+			return;
+		}
+		auto stats = exists ? stats_of(file) : std::nullopt;
+		files_.push_back({.path = std::move(file), .exists = exists, .stats = std::move(stats)});
+	}
+
+	void file_list::add(std::filesystem::path const& path, std::optional<file_stats> stats) {
+		auto file = normalized(path);
+		if (auto* const known = find(file)) {
+			// as above: the first read found stays
+			if (stats && !known->exists) {
+				known->exists = true;
+				known->stats = std::move(stats);
+			}
+			return;
+		}
+		auto const exists = stats.has_value();
+		files_.push_back({.path = std::move(file), .exists = exists, .stats = std::move(stats)});
+	}
+
+	void file_list::add_u8(char const* path, bool exists) {
+		if (path && *path) add(std::filesystem::path{as_u8v(path)}, exists);
+	}
+}  // namespace pyxel::io
+
+namespace pyxel::io::sources {
+	namespace {
 		std::filesystem::path from_u8(std::string_view path) { return std::filesystem::path{as_u8v(path)}; }
 
 		std::optional<unsigned char> hex_digit(char c) noexcept {
@@ -43,27 +85,6 @@ namespace pyxel::io::sources {
 			return std::nullopt;
 		}
 	}  // namespace
-
-	void file_list::add(std::filesystem::path const& path, bool exists) {
-		auto file = normalized(path);
-		for (auto& known : files_) {
-			if (known.path == file) {
-				// the stats of the first read stay: a change after it
-				// is a change the model may have missed
-				if (exists && !known.exists) {
-					known.exists = true;
-					known.stats = stats_of(known.path);
-				}
-				return;
-			}
-		}
-		auto stats = exists ? stats_of(file) : std::nullopt;
-		files_.push_back({.path = std::move(file), .exists = exists, .stats = std::move(stats)});
-	}
-
-	void file_list::add_u8(char const* path, bool exists) {
-		if (path && *path) add(from_u8(path), exists);
-	}
 
 	Assimp::IOStream* recording_io_system::Open(char const* file, char const* mode) {
 		auto* const stream = io_.Open(file, mode);

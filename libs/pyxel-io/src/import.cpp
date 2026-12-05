@@ -423,7 +423,7 @@ namespace pyxel::io {
 
 	imported_model import_model(std::filesystem::path const& path) {
 		// the model itself comes first, whatever Assimp does with it
-		sources::file_list files{};
+		file_list files{};
 		{
 			std::error_code ec{};
 			files.add(path, std::filesystem::is_regular_file(path, ec));

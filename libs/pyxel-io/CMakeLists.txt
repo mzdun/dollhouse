@@ -6,6 +6,7 @@ set(SRCS
     include/pyxel/io/import.hpp
     include/pyxel/io/interactions.hpp
     include/pyxel/io/pose.hpp
+    include/pyxel/io/source_file.hpp
 
     src/disk_io.hpp
     src/export.cpp

@@ -3,6 +3,7 @@
 
 #include "sources.hpp"
 #include <gtest/gtest.h>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <optional>
@@ -76,5 +77,28 @@ namespace pyxel::io::sources::testing {
 		EXPECT_TRUE(result[0].exists);
 		EXPECT_EQ(result[0].stats, read);
 		std::filesystem::remove(path);
+	}
+
+	TEST(file_list, keeps_the_stats_given) {
+		auto const dir = std::filesystem::temp_directory_path();
+		auto const first = file_stats{.modified = std::filesystem::file_time_type{std::chrono::seconds{10}}, .size = 3};
+		auto const second =
+		    file_stats{.modified = std::filesystem::file_time_type{std::chrono::seconds{20}}, .size = 7};
+		file_list files{};
+		files.add(dir / "missing.yaml", std::nullopt);
+		files.add(dir / "found.yaml", first);
+		files.add(dir / "sub" / ".." / "missing.yaml", second);  // found the second time
+		files.add(dir / "found.yaml", second);                   // the first read stays
+		files.add(dir / "found.yaml", std::nullopt);             // found once stays found
+
+		auto const result = std::move(files).take();
+		ASSERT_EQ(result.size(), 2u);
+		EXPECT_EQ(result[0].path.filename(), "missing.yaml");
+		EXPECT_TRUE(result[0].path.is_absolute());
+		EXPECT_TRUE(result[0].exists);
+		EXPECT_EQ(result[0].stats, second);
+		EXPECT_EQ(result[1].path.filename(), "found.yaml");
+		EXPECT_TRUE(result[1].exists);
+		EXPECT_EQ(result[1].stats, first);
 	}
 }  // namespace pyxel::io::sources::testing
