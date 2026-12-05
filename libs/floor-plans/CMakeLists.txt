@@ -4,6 +4,7 @@
 set(SRCS
     include/plans/diagnostics.hpp
     include/plans/file_system.hpp
+    include/plans/floor_plan.hpp
     include/plans/json_schema.hpp
     include/plans/materials.hpp
     include/plans/paths.hpp
@@ -15,6 +16,7 @@ set(SRCS
 
     src/diagnostics.cpp
     src/file_system.cpp
+    src/floor_plan.cpp
     src/house_schema.hpp
     src/json_schema.cpp
     src/materials.cpp
@@ -68,6 +70,7 @@ set_target_properties(floor-plans PROPERTIES
 if(DOLLHOUSE_TESTING)
     set(TEST_SRCS
         tests/file_system.test.cpp
+        tests/floor_plan.test.cpp
         tests/json_schema.test.cpp
         tests/materials.test.cpp
         tests/paths.test.cpp
