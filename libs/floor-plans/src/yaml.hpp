@@ -5,6 +5,9 @@
 
 #include <optional>
 #include <ryml.hpp>
+// the definitions of c4::to_csubstr() and c4::to_substr() for std::string;
+// ryml.hpp declares them only
+#include <ryml_std.hpp>
 #include <string>
 #include <string_view>
 #include <vector>
