@@ -82,7 +82,7 @@
     "wireReference": {
       "type": "string",
       "pattern": "^[^./]+(\\.[^./]+)?$",
-      "description": "\"<object>.<slot>\", or \"<object>\" for the slot of the same name."
+      "description": "\"{object}.{slot}\", or \"{object}\" for the slot of the same name."
     },
     "slot": {
       "type": "object",
