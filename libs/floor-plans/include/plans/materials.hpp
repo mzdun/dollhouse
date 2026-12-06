@@ -54,6 +54,8 @@ namespace plans {
 
 	struct material {
 		std::string name{};
+		// empty, when the material has no `description`
+		std::string description{};
 		location where{};
 		std::variant<paint, tiles> look{};
 

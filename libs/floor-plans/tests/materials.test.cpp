@@ -40,6 +40,7 @@ namespace plans::testing {
     type: paint
     color: "#b5e3C8"
   - name: white paint
+    description: Matte white, two coats
     type: paint
     color: [250, 250, 248]
     alpha: 0.5
@@ -50,9 +51,11 @@ namespace plans::testing {
 
 		auto const& mint = result->at("mint paint");
 		EXPECT_EQ(mint.name, "mint paint"s);
+		EXPECT_EQ(mint.description, ""s);
 		EXPECT_EQ(mint.where.line, 2u);
 		EXPECT_EQ(mint.look, (std::variant<paint, tiles>{paint{.color = {0xb5, 0xe3, 0xc8}}}));
 
+		EXPECT_EQ(result->at("white paint").description, "Matte white, two coats"s);
 		EXPECT_EQ(result->at("white paint").look,
 		          (std::variant<paint, tiles>{
 		              paint{.color = {250, 250, 248}, .alpha = 0.5, .roughness = 0.6, .metallic = 1.0}}));
@@ -70,6 +73,7 @@ namespace plans::testing {
       width: 0.3
       color: "#d8d8d8"
   - name: red brick
+    description: Hand-made, from the old barn
     type: tiles
     size: [25, 6.5]
     texture: tiles\brick.png
@@ -105,6 +109,7 @@ namespace plans::testing {
 
 		auto const* brick = std::get_if<tiles>(&result->at("red brick").look);
 		ASSERT_NE(brick, nullptr);
+		EXPECT_EQ(result->at("red brick").description, "Hand-made, from the old barn"s);
 		EXPECT_EQ(brick->texture.path, normal("p/looks/tiles/brick.png"));
 		ASSERT_TRUE(brick->bumps);
 		EXPECT_EQ(brick->bumps->path, normal("p/bumps/brick.png"));
@@ -158,6 +163,7 @@ materials:
   - {name: grout color, type: tiles, size: [1, 1], texture: a.png, grout: {width: 1}}
   - {name: grout depth, type: tiles, size: [1, 1], texture: a.png, grout: {width: 1, color: "#000000", depth: -1}}
   - {name: bumps, type: tiles, size: [1, 1], texture: a.png, bumps: ""}
+  - {name: description, description: [a, b], type: paint, color: "#ffffff"}
   - {name: valid, type: paint, color: "#ffffff"}
 )"sv);
 		ASSERT_EQ(result->size(), 1u);
