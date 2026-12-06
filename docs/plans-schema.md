@@ -533,7 +533,8 @@ rooms:
 The top-level `materials` section is a list of the materials that the faces of the house, plinths and moldings name: in the `materials` of `defaults` and of a room, and in the `material` of a plinth, a molding or a [face override](#overriding-single-faces). Every material has:
 
 - `name`, unique in the project, by which the faces refer to it, for example `white paint` or `gray tiles`,
-- `type`, either `paint` or `tiles`, which decides the rest of the properties.
+- `type`, either `paint` or `tiles`, which decides the rest of the properties,
+- `description` _(optional)_, free text about the material, for example its maker and product line; it changes nothing in how the material looks.
 
 A face that names a material missing from the list gets the deliberately distinct material, as described in [Materials](#materials), so that the mistake is easy to spot. The same happens to a tiles material whose `texture` is missing or cannot be read. A missing or unreadable `bumps` picture leaves the tile flat.
 

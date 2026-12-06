@@ -102,6 +102,11 @@ namespace plans {
 			if (!name || !type) return std::nullopt;
 
 			material result{.name = std::move(*name), .where = item.value.where()};
+			if (auto const description = child(node, "description"sv); !description.invalid()) {
+				auto text = read::text(description);
+				if (!text) return std::nullopt;
+				result.description = std::move(*text);
+			}
 			if (*type == "paint"sv) {
 				auto look = paint_of(node);
 				if (!look) return std::nullopt;

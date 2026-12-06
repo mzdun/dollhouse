@@ -364,10 +364,16 @@
       "additionalProperties": false
     },
 
+    "materialDescription": {
+      "type": "string",
+      "description": "Free text about the material, for example its maker and product line."
+    },
+
     "material": {
       "type": "object",
       "properties": {
         "name": { "$ref": "#/$defs/name" },
+        "description": { "$ref": "#/$defs/materialDescription" },
         "type": { "enum": ["paint", "tiles"] }
       },
       "required": ["name", "type"],
@@ -381,6 +387,7 @@
       "type": "object",
       "properties": {
         "name": { "$ref": "#/$defs/name" },
+        "description": { "$ref": "#/$defs/materialDescription" },
         "type": { "const": "paint" },
         "color": { "$ref": "#/$defs/color" },
         "alpha": { "$ref": "#/$defs/unitInterval", "default": 1 },
@@ -395,6 +402,7 @@
       "type": "object",
       "properties": {
         "name": { "$ref": "#/$defs/name" },
+        "description": { "$ref": "#/$defs/materialDescription" },
         "type": { "const": "tiles" },
         "size": { "$ref": "#/$defs/size" },
         "texture": { "$ref": "#/$defs/path" },
