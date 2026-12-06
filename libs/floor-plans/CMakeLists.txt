@@ -2,6 +2,7 @@
 # This file is licensed under MIT license (see LICENSE for details)
 
 set(SRCS
+    include/plans/blueprint.hpp
     include/plans/diagnostics.hpp
     include/plans/file_system.hpp
     include/plans/floor_plan.hpp
@@ -14,6 +15,7 @@ set(SRCS
     include/plans/values.hpp
     include/plans/verify.hpp
 
+    src/blueprint.cpp
     src/diagnostics.cpp
     src/file_system.cpp
     src/floor_plan.cpp
