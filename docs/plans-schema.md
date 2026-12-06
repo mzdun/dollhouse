@@ -536,7 +536,7 @@ The top-level `materials` section is a list of the materials that the faces of t
 - `type`, either `paint` or `tiles`, which decides the rest of the properties,
 - `description` _(optional)_, free text about the material, for example its maker and product line; it changes nothing in how the material looks.
 
-A face that names a material missing from the list gets the deliberately distinct material, as described in [Materials](#materials), so that the mistake is easy to spot. The same happens to a tiles material whose `texture` is missing or cannot be read. A missing or unreadable `bumps` picture leaves the tile flat.
+A face that names a material missing from the list gets the deliberately distinct material, as described in [Materials](#materials), so that the mistake is easy to spot. The same happens to a tiles material whose `base` is missing or cannot be read. A missing or unreadable `bump map` leaves the tile flat, and a missing or unreadable `roughness map` or `metallic map` gives the default `roughness` or `metallic`.
 
 Like `include`, every path in a material is resolved relative to the directory of the file that declares the material.
 
@@ -554,9 +554,10 @@ A paint covers the face with one even color:
 Tiles cover the face with a grid of identical tiles separated by grout, the way ceramic tiles, bricks or floor panels are laid:
 
 - `size` is the size of a single tile, as `[<width>, <height>]` in centimeters, without the grout.
-- `texture` is the path to the picture of a single tile. The picture is stretched to `size`, so every tile on the face looks the same.
-- `bumps` _(optional)_ is the path to a grayscale picture of the same tile, describing its relief: white is the highest point and black the lowest. Without it, the tile is flat.
+- `base` is the path to the picture of a single tile. The picture is stretched to `size`, so every tile on the face looks the same.
+- `bump map` _(optional)_ is the path to a grayscale picture of the same tile, describing its relief: white is the highest point and black the lowest. Without it, the tile is flat.
 - `roughness` and `metallic` _(optional)_ apply to the whole tile, with the same meaning and defaults as for a [paint](#paint).
+- `roughness map` and `metallic map` _(optional)_ are paths to grayscale pictures of the same tile, giving the `roughness` or the `metallic` of every point of it: black is 0 and white is 1, read as linear values, not sRGB. Each one replaces its number, so a material has `roughness` or `roughness map`, but not both, and `metallic` or `metallic map`, but not both. Like the `bump map`, each is stretched to `size`.
 - `offset.x` or `offset.y` _(optional)_, but not both, staggers the tiles, in centimeters:
   - Without either of them, the tiles form a plain grid.
   - With `offset.x`, every row is shifted along the row by that distance from the row above it, as in a brick wall.
@@ -619,7 +620,7 @@ materials:
   - name: white tiles
     type: tiles
     size: [30, 60]
-    texture: tiles/white-glazed.png
+    base: tiles/white-glazed.png
     roughness: 0.2
     grout:
       width: 0.3
@@ -627,8 +628,9 @@ materials:
   - name: red brick
     type: tiles
     size: [25, 6.5]
-    texture: tiles/brick.png
-    bumps: tiles/brick-bumps.png
+    base: tiles/brick.png
+    bump map: tiles/brick-bumps.png
+    roughness map: tiles/brick-roughness.png
     offset.x: 12.5 # half a brick
     grout:
       width: 1
@@ -1017,8 +1019,9 @@ A viewer may warn about these, but shows the project anyway.
 - An entry replaced by a later one with the same name, as described in [Combining files](#general-notes). A viewer should warn about this one, naming both places, for example: room "bedroom" from "rooms.yaml" is replaced by "bedroom" from "unrelated-rooms.yaml".
 - A file read more than once, as described in [Includes](#general-notes). A viewer should warn about this one. A command-line tool is recommended to show the chain of includes that led to each reading, for example: "d.yaml" is read twice, through "a.yaml" → "b.yaml" → "d.yaml" and through "a.yaml" → "c.yaml" → "d.yaml".
 - An external file other than a model that is missing or cannot be read. A viewer should warn about these, as they are never silent:
-  - a tile `texture` gives the deliberately distinct material,
-  - a `bumps` picture leaves the tile flat,
+  - a tile `base` gives the deliberately distinct material,
+  - a `bump map` leaves the tile flat,
+  - a `roughness map` or a `metallic map` gives the default `roughness` or `metallic`,
   - a sky box picture makes the sky box behave as if it was not given.
 - A path whose case differs from the name of the file on disk, on a system that ignores case but preserves it. The project would not open on a system that does not.
 - An active object written for an older version of [Model interactions](model-interactions.md#versions) and upgraded when read. A viewer must tell the user about this one, naming the model and the object, as the object may behave differently from what its author tested.
