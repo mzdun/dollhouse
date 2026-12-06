@@ -93,7 +93,7 @@
       ],
       "minItems": 2,
       "maxItems": 2,
-      "description": "[<x>, <y>] on the plan, in centimeters."
+      "description": "[{x}, {y}] on the plan, in centimeters."
     },
     "size": {
       "type": "array",
@@ -103,7 +103,7 @@
       ],
       "minItems": 2,
       "maxItems": 2,
-      "description": "[<width>, <height>] in centimeters."
+      "description": "[{width}, {height}] in centimeters."
     },
     "side": {
       "enum": ["left", "right"]
@@ -126,7 +126,7 @@
           "maxItems": 3
         }
       ],
-      "description": "sRGB color, as \"#rrggbb\" or [<r>, <g>, <b>]."
+      "description": "sRGB color, as \"#rrggbb\" or [{r}, {g}, {b}]."
     },
 
     "defaults": {
@@ -502,10 +502,10 @@
 
     "wires": {
       "type": "object",
-      "description": "Map from \"<object>.<slot>\" output slots to \"<node>/<object>.<slot>\" input slots; see the shorthands in the documentation.",
+      "description": "Map from \"{object}.{slot}\" output slots to \"{node}/{object}.{slot}\" input slots; see the shorthands in the documentation.",
       "propertyNames": {
         "pattern": "^[^./]*(\\.[^./]+)?$",
-        "description": "\"<object>.<slot>\", \"<object>\", \".<slot>\" or \"\"; object and slot names contain no dot or slash."
+        "description": "\"{object}.{slot}\", \"{object}\", \".{slot}\" or \"\"; object and slot names contain no dot or slash."
       },
       "additionalProperties": {
         "oneOf": [
@@ -522,7 +522,7 @@
     "wireReference": {
       "type": "string",
       "pattern": "^[^/]+(/([^./]+(\\.[^./]+)?|\\.[^./]+))?$",
-      "description": "\"<node>/<object>.<slot>\", \"<node>/<object>\", \"<node>/.<slot>\" or \"<node>\"."
+      "description": "\"{node}/{object}.{slot}\", \"{node}/{object}\", \"{node}/.{slot}\" or \"{node}\"."
     },
 
     "model": {
