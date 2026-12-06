@@ -34,14 +34,22 @@ namespace plans {
 		bool operator==(grout const&) const = default;
 	};
 
+	// A fraction in [0, 1] for the whole tile, or a grayscale picture of
+	// a single tile giving it for every texel.
+	using fraction_or_map = std::variant<double, resource>;
+
 	// see Tiles in plans-schema.md
 	struct tiles {
 		// of a single tile, without the grout
 		size_2d size{};
-		resource texture{};
-		std::optional<resource> bumps{};
-		double roughness{1.0};
-		double metallic{0.0};
+		// `base`
+		resource base{};
+		// `bump map`
+		std::optional<resource> bump_map{};
+		// `roughness` or `roughness map`
+		fraction_or_map roughness{1.0};
+		// `metallic` or `metallic map`
+		fraction_or_map metallic{0.0};
 		// `offset.x` and `offset.y`; one of them at most
 		std::optional<length> offset_x{};
 		std::optional<length> offset_y{};

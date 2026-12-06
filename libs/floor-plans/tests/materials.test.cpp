@@ -67,7 +67,7 @@ namespace plans::testing {
   - name: white tiles
     type: tiles
     size: [30, 60]
-    texture: tiles/white-glazed.png
+    base: tiles/white-glazed.png
     roughness: 0.2
     grout:
       width: 0.3
@@ -76,8 +76,10 @@ namespace plans::testing {
     description: Hand-made, from the old barn
     type: tiles
     size: [25, 6.5]
-    texture: tiles\brick.png
-    bumps: ../bumps/brick.png
+    base: tiles\brick.png
+    bump map: ../bumps/brick.png
+    roughness map: ../maps/brick-roughness.png
+    metallic: 0.25
     offset.x: 12.5
     grout:
       width: 1
@@ -86,7 +88,7 @@ namespace plans::testing {
   - name: no grout
     type: tiles
     size: [10, 10]
-    texture: a.png
+    base: a.png
     offset.y: -2
     grout:
       width: 0.05
@@ -99,10 +101,10 @@ namespace plans::testing {
 		auto const* white = std::get_if<tiles>(&result->at("white tiles").look);
 		ASSERT_NE(white, nullptr);
 		EXPECT_EQ(white->size, (size_2d{.width = 30_cm, .height = 60_cm}));
-		EXPECT_EQ(white->texture.path, normal("p/looks/tiles/white-glazed.png"));
-		EXPECT_EQ(white->bumps, std::nullopt);
-		EXPECT_EQ(white->roughness, 0.2);
-		EXPECT_EQ(white->metallic, 0.0);
+		EXPECT_EQ(white->base.path, normal("p/looks/tiles/white-glazed.png"));
+		EXPECT_EQ(white->bump_map, std::nullopt);
+		EXPECT_EQ(white->roughness, fraction_or_map{0.2});
+		EXPECT_EQ(white->metallic, fraction_or_map{0.0});
 		EXPECT_EQ(white->offset_x, std::nullopt);
 		EXPECT_EQ(white->offset_y, std::nullopt);
 		EXPECT_EQ(white->grout, (grout{.width = 0.3_cm, .color = {0xd8, 0xd8, 0xd8}, .depth = grout::default_depth}));
@@ -110,9 +112,13 @@ namespace plans::testing {
 		auto const* brick = std::get_if<tiles>(&result->at("red brick").look);
 		ASSERT_NE(brick, nullptr);
 		EXPECT_EQ(result->at("red brick").description, "Hand-made, from the old barn"s);
-		EXPECT_EQ(brick->texture.path, normal("p/looks/tiles/brick.png"));
-		ASSERT_TRUE(brick->bumps);
-		EXPECT_EQ(brick->bumps->path, normal("p/bumps/brick.png"));
+		EXPECT_EQ(brick->base.path, normal("p/looks/tiles/brick.png"));
+		ASSERT_TRUE(brick->bump_map);
+		EXPECT_EQ(brick->bump_map->path, normal("p/bumps/brick.png"));
+		auto const* roughness = std::get_if<resource>(&brick->roughness);
+		ASSERT_NE(roughness, nullptr);
+		EXPECT_EQ(roughness->path, normal("p/maps/brick-roughness.png"));
+		EXPECT_EQ(brick->metallic, fraction_or_map{0.25});
 		EXPECT_EQ(brick->offset_x, 12.5_cm);
 		EXPECT_EQ(brick->grout, (grout{.width = 1_cm, .color = {190, 185, 175}, .depth = 0.5_cm}));
 
@@ -156,13 +162,17 @@ materials:
   - {name: rough, type: paint, color: "#ffffff", roughness: 2}
   - {name: alpha, type: paint, color: "#ffffff", alpha: -1}
   - {name: no texture, type: tiles, size: [1, 1]}
-  - {name: no size, type: tiles, texture: a.png}
-  - {name: flat size, type: tiles, size: [1, 0], texture: a.png}
-  - {name: absolute, type: tiles, size: [1, 1], texture: /a.png}
-  - {name: both offsets, type: tiles, size: [1, 1], texture: a.png, offset.x: 1, offset.y: 1}
-  - {name: grout color, type: tiles, size: [1, 1], texture: a.png, grout: {width: 1}}
-  - {name: grout depth, type: tiles, size: [1, 1], texture: a.png, grout: {width: 1, color: "#000000", depth: -1}}
-  - {name: bumps, type: tiles, size: [1, 1], texture: a.png, bumps: ""}
+  - {name: no size, type: tiles, base: a.png}
+  - {name: flat size, type: tiles, size: [1, 0], base: a.png}
+  - {name: absolute, type: tiles, size: [1, 1], base: /a.png}
+  - {name: both offsets, type: tiles, size: [1, 1], base: a.png, offset.x: 1, offset.y: 1}
+  - {name: grout color, type: tiles, size: [1, 1], base: a.png, grout: {width: 1}}
+  - {name: grout depth, type: tiles, size: [1, 1], base: a.png, grout: {width: 1, color: "#000000", depth: -1}}
+  - {name: bumps, type: tiles, size: [1, 1], base: a.png, bump map: ""}
+  - {name: rough map, type: tiles, size: [1, 1], base: a.png, roughness map: ""}
+  - {name: both roughness, type: tiles, size: [1, 1], base: a.png, roughness: 0.5, roughness map: r.png}
+  - {name: both metallic, type: tiles, size: [1, 1], base: a.png, metallic: 0.5, metallic map: m.png}
+  - {name: old texture, type: tiles, size: [1, 1], texture: a.png}
   - {name: description, description: [a, b], type: paint, color: "#ffffff"}
   - {name: valid, type: paint, color: "#ffffff"}
 )"sv);

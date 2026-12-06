@@ -405,10 +405,12 @@
         "description": { "$ref": "#/$defs/materialDescription" },
         "type": { "const": "tiles" },
         "size": { "$ref": "#/$defs/size" },
-        "texture": { "$ref": "#/$defs/path" },
-        "bumps": { "$ref": "#/$defs/path" },
+        "base": { "$ref": "#/$defs/path", "description": "Picture of a single tile." },
+        "bump map": { "$ref": "#/$defs/path", "description": "Grayscale relief of a single tile, white the highest." },
         "roughness": { "$ref": "#/$defs/unitInterval", "default": 1 },
+        "roughness map": { "$ref": "#/$defs/path", "description": "Grayscale roughness of a single tile, instead of `roughness`." },
         "metallic": { "$ref": "#/$defs/unitInterval", "default": 0 },
+        "metallic map": { "$ref": "#/$defs/path", "description": "Grayscale metallic of a single tile, instead of `metallic`." },
         "offset.x": { "$ref": "#/$defs/centimeters" },
         "offset.y": { "$ref": "#/$defs/centimeters" },
         "grout": {
@@ -422,9 +424,13 @@
           "additionalProperties": false
         }
       },
-      "required": ["name", "type", "size", "texture"],
+      "required": ["name", "type", "size", "base"],
       "additionalProperties": false,
-      "not": { "required": ["offset.x", "offset.y"] }
+      "allOf": [
+        { "not": { "required": ["offset.x", "offset.y"] } },
+        { "not": { "required": ["roughness", "roughness map"] } },
+        { "not": { "required": ["metallic", "metallic map"] } }
+      ]
     },
 
     "axes3": {

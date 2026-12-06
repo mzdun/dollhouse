@@ -61,24 +61,44 @@ namespace plans {
 			return true;
 		}
 
-		std::optional<tiles> tiles_of(source_file const& file, ryml::ConstNodeRef const& node) {
-			auto const size = read::size_in_cm(child(node, "size"sv));
-			auto texture = read::path(file, child(node, "texture"sv));
-			if (!size || !texture) return std::nullopt;
-
-			tiles result{.size = *size, .texture = std::move(*texture)};
-
-			if (auto const bumps = child(node, "bumps"sv); !bumps.invalid()) {
-				result.bumps = read::path(file, bumps);
-				if (!result.bumps) return std::nullopt;
+		// `<key>` or `<key> map`, one of them at most
+		bool fraction_or_map_of(source_file const& file,
+		                        ryml::ConstNodeRef const& node,
+		                        std::string_view key,
+		                        std::string_view map_key,
+		                        fraction_or_map& result) {
+			auto const fraction = child(node, key);
+			auto const map = child(node, map_key);
+			if (!map.invalid()) {
+				if (!fraction.invalid()) return false;
+				auto picture = read::path(file, map);
+				if (!picture) return false;
+				result = std::move(*picture);
+				return true;
 			}
 
-			bool valid = true;
-			auto const roughness = unit(child(node, "roughness"sv), 1.0, valid);
-			auto const metallic = unit(child(node, "metallic"sv), 0.0, valid);
-			if (!valid) return std::nullopt;
-			result.roughness = *roughness;
-			result.metallic = *metallic;
+			if (fraction.invalid()) return true;
+			auto const value = read::number_in(fraction, 0.0, 1.0);
+			if (!value) return false;
+			result = *value;
+			return true;
+		}
+
+		std::optional<tiles> tiles_of(source_file const& file, ryml::ConstNodeRef const& node) {
+			auto const size = read::size_in_cm(child(node, "size"sv));
+			auto base = read::path(file, child(node, "base"sv));
+			if (!size || !base) return std::nullopt;
+
+			tiles result{.size = *size, .base = std::move(*base)};
+
+			if (auto const bump_map = child(node, "bump map"sv); !bump_map.invalid()) {
+				result.bump_map = read::path(file, bump_map);
+				if (!result.bump_map) return std::nullopt;
+			}
+
+			if (!fraction_or_map_of(file, node, "roughness"sv, "roughness map"sv, result.roughness) ||
+			    !fraction_or_map_of(file, node, "metallic"sv, "metallic map"sv, result.metallic))
+				return std::nullopt;
 
 			for (auto const& [key, offset] :
 			     {std::pair{"offset.x"sv, &tiles::offset_x}, std::pair{"offset.y"sv, &tiles::offset_y}}) {
