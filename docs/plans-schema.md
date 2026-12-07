@@ -255,7 +255,7 @@ Walls are placed only after the whole project is read, so the order in which the
 - **Finding the starting point for measurements.** An `offset` along a wall is always measured from the visible start of one of that wall's sides. For an opening, the _side_ is its `measured-side` property. For a wall starting from another wall, it is the `side` given in `origin`, or the side inferred as described in [Inferring direction and side](#inferring-direction-and-side).
   1. Take point A of the wall the measurement is taken along.
   2. Move it across the wall to the indicated _side_.
-  3. If the point lies inside another wall, move along the edge of that side until it comes out, at the visible corner. The point reached after this step is the reference point for the measurement.
+  3. If the point lies inside another wall, move along the edge of that side until it comes out, at the visible corner. The point reached after this step is the reference point for the measurement. For a wall starting from another wall, the new wall itself does not count here: it cannot hide its own starting point. Every other wall does, including the walls starting from the same side of the same wall, so a wall standing against that side, closer to its start, moves the reference point of the walls after it.
   4. Move along the edge of that side by `offset` centimeters.
 
   The resulting point may lie beyond either end of the measured wall; this is allowed.
