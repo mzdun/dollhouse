@@ -224,6 +224,14 @@ namespace plans {
 
 		// --- walls ---
 
+		std::optional<measurement_line> measurement_of(ryml::ConstNodeRef const& node) {
+			auto const value = read::text(node);
+			if (value == "inner"sv) return measurement_line::inner;
+			if (value == "left"sv) return measurement_line::left;
+			if (value == "right"sv) return measurement_line::right;
+			return std::nullopt;
+		}
+
 		std::optional<std::variant<point_2d, wall_reference>> origin_of(ryml::ConstNodeRef const& node) {
 			if (auto const point = read::point_in_cm(node)) return *point;
 			if (node.invalid() || !node.is_map()) return std::nullopt;
@@ -237,20 +245,17 @@ namespace plans {
 				result.side = side_of(side);
 				if (!result.side) return std::nullopt;
 			}
+			if (auto const anchor = child(node, "anchor"sv); !anchor.invalid()) {
+				auto const line = measurement_of(anchor);
+				if (!line) return std::nullopt;
+				result.anchor = *line;
+			}
 			return result;
 		}
 
 		std::optional<std::variant<angle, wall_side>> direction_of(ryml::ConstNodeRef const& node) {
 			if (auto const angle = read::number(node)) return as_deg(*angle);
 			if (auto const side = side_of(node)) return *side;
-			return std::nullopt;
-		}
-
-		std::optional<measurement_line> measurement_of(ryml::ConstNodeRef const& node) {
-			auto const value = read::text(node);
-			if (value == "inner"sv) return measurement_line::inner;
-			if (value == "left"sv) return measurement_line::left;
-			if (value == "right"sv) return measurement_line::right;
 			return std::nullopt;
 		}
 

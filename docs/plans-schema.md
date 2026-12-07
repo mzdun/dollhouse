@@ -259,11 +259,15 @@ Walls are placed only after the whole project is read, so the order in which the
   4. Move along the edge of that side by `offset` centimeters.
 
   The resulting point may lie beyond either end of the measured wall; this is allowed.
-- **Starting from another wall.** Instead of coordinates, the start of the wall can be given relative to another wall, whose `name` is given in `from`. The starting point on the referenced wall is found as described in the previous point, with the `offset` given in `origin`, which defaults to 0.
+- **Starting from another wall.** Instead of coordinates, the start of the wall can be given relative to another wall, whose `name` is given in `from`. The _anchor point_ on the referenced wall is found as described in the previous point, with the `offset` given in `origin`, which defaults to 0. The `anchor` given in `origin` says which line of the new wall is placed at the anchor point: `inner`, the default, means its midline, and `left` or `right` its left or right face.
 
-  For most angles, the starting point lies on the face of the referenced wall and takes the place of the coordinates in `origin`. Point A is found from it as described below. Keep in mind that `left` and `right` measure only the visible part of the new wall, while with `inner`, point A lies further back, on the midline of the referenced wall, so the declared `length` must include that part as well.
+  For most angles, the anchor point lies on the face of the referenced wall, and it is where the `anchor` line of the new wall crosses that face. The other lines of the new wall cross the face elsewhere: for a wall of width _w_, standing at angle _α_ to the referenced wall, its midline crosses the face _w_ / 2 / |sin _α_| away from either face along the referenced wall (_w_ / 2 for a perpendicular wall). The line given in `measurement` crosses the face at the starting point, which takes the place of the coordinates in `origin`. Point A is found from it as described below. Keep in mind that `left` and `right` measure only the visible part of the new wall, while with `inner`, point A lies further back, on the midline of the referenced wall, so the declared `length` must include that part as well.
 
-  For parallel walls, whose directions differ by 0° or 180°, the starting point _does not_ stay on the face of the referenced wall. An additional step moves it back across the referenced wall to its midline, which makes the new wall collinear with the referenced one. Such a wall always uses `inner` measurement, and giving `measurement` explicitly is an error.
+  For parallel walls, whose directions differ by 0° or 180°, the anchor point _does not_ stay on the face of the referenced wall. An additional step moves it back across the referenced wall to its midline, which makes the new wall collinear with the referenced one. Such a wall always uses `inner` measurement, and giving `measurement` explicitly is an error. Its `anchor` moves it across its direction instead:
+  - `inner`, the default, keeps the midlines of both walls on the same line.
+  - `left` and `right` line up the named face of the new wall with the face of the referenced wall on the same side of both. For walls pointing the same way (0°), the left face of the new wall lines up with the left face of the referenced wall, and the right face with the right one. For walls pointing in opposite directions (180°), the new wall's left is the referenced wall's right, so its left face lines up with the right face of the referenced wall, and its right face with the left one.
+
+  With walls of equal width, all three anchors of a parallel wall give the same line.
 - **From the measurement to A and B.** This step is needed for `left` and `right` measurements, and for every wall that starts from another wall. With `inner` measurement and coordinates in `origin`, the given point already is A. Take the cross-section of the wall at the start of the measurement, across the wall's direction, and find its midpoint.
   - If the wall touches no other wall there, the midpoint is point A.
   - If it touches another wall, move the midpoint back along the wall's line, into the other wall, until both faces of the new wall have reached it. That point is A.
@@ -354,7 +358,7 @@ In openings without a `model`, the `opens`, `side`, `state` and `wires` properti
 | Property | Required | Default | Meaning |
 | -------- | -------- | ------- | ------- |
 | `name` | no | | Name of the wall, unique among walls. Other walls refer to it in `from`, and rooms in `touches`, `avoids` and `faces`. A wall without a name cannot be referred to. |
-| `origin` | yes | | `[<x>, <y>]` on the plan, or an object with `from`, `side` and `offset`; see [Placement on the plan](#placement-on-the-plan). |
+| `origin` | yes | | `[<x>, <y>]` on the plan, or an object with `from`, `side`, `offset` and `anchor`; see [Placement on the plan](#placement-on-the-plan). |
 | `direction` | yes | | Angle in degrees, or `left` or `right` for a wall starting from another wall. |
 | `length` | yes | | Length in centimeters, measured as `measurement` says. |
 | `measurement` | no | `inner` | `inner`, `left` or `right`. |
@@ -379,6 +383,7 @@ walls:
     from: W123
     side: right # can be inferred from both directions
     offset: 30
+    anchor: left # the left face of this wall starts 30 cm from the visible start of W123's right side
   length: 400
   measurement: right # other possible values: left or inner
   openings:
