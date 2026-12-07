@@ -85,7 +85,9 @@ namespace plans {
 
 	enum class wall_side { left, right };
 
-	// where the length of a wall is measured: `inner`, `left` or `right`
+	// a line along a wall: its midline (`inner`), or its `left` or `right`
+	// face; where the length of a wall is measured, and which line of a
+	// wall starting from another wall is anchored at its `offset`
 	enum class measurement_line { inner, left, right };
 
 	// the `origin` of a wall starting from another wall
@@ -94,6 +96,9 @@ namespace plans {
 		// nothing to infer it from the directions
 		std::optional<wall_side> side{};
 		length offset{};
+		// the line of the new wall placed at `offset` (see Starting from
+		// another wall in plans-schema.md)
+		measurement_line anchor{measurement_line::inner};
 
 		bool operator==(wall_reference const&) const = default;
 	};

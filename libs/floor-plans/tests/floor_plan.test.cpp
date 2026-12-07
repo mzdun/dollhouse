@@ -63,6 +63,7 @@ namespace plans::testing {
     from: W123
     side: right
     offset: 30
+    anchor: left
   length: 400
   measurement: right
   height: 200
@@ -91,8 +92,10 @@ namespace plans::testing {
 
 		auto const& second = result.walls[1];
 		EXPECT_EQ(second.name, ""s);
-		EXPECT_EQ(second.origin, (std::variant<point_2d, wall_reference>{
-		                             wall_reference{.from = "W123"s, .side = wall_side::right, .offset = 30.0_cm}}));
+		EXPECT_EQ(
+		    second.origin,
+		    (std::variant<point_2d, wall_reference>{wall_reference{
+		        .from = "W123"s, .side = wall_side::right, .offset = 30.0_cm, .anchor = measurement_line::left}}));
 		EXPECT_EQ(second.direction, (std::variant<angle, wall_side>{wall_side::right}));
 		EXPECT_EQ(second.measurement, measurement_line::right);
 		EXPECT_EQ(second.width, std::nullopt);
@@ -114,6 +117,7 @@ namespace plans::testing {
 - {name: up, origin: [0, 0], direction: up, length: 1}
 - {name: no from, origin: {side: left}, direction: 0, length: 1}
 - {name: bad side, origin: {from: x, side: up}, direction: 0, length: 1}
+- {name: bad anchor, origin: {from: x, anchor: outer}, direction: 0, length: 1}
 - {name: short origin, origin: [0], direction: 0, length: 1}
 - name: valid
   origin: [0, 0]

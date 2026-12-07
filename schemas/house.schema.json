@@ -108,6 +108,11 @@
     "side": {
       "enum": ["left", "right"]
     },
+    "wallLine": {
+      "enum": ["inner", "left", "right"],
+      "default": "inner",
+      "description": "The midline of a wall (`inner`), or its left or right face."
+    },
     "unitInterval": {
       "type": "number",
       "minimum": 0,
@@ -174,6 +179,10 @@
               "$ref": "#/$defs/centimeters",
               "default": 0,
               "description": "Distance along the referenced wall from the visible start of `side`."
+            },
+            "anchor": {
+              "$ref": "#/$defs/wallLine",
+              "description": "Line of the new wall placed at `offset`: its midline (`inner`), or its left or right face."
             }
           },
           "required": ["from"],
@@ -196,8 +205,8 @@
         },
         "length": { "$ref": "#/$defs/positiveCentimeters" },
         "measurement": {
-          "enum": ["inner", "left", "right"],
-          "default": "inner"
+          "$ref": "#/$defs/wallLine",
+          "description": "Line along which `length` was measured."
         },
         "width": { "$ref": "#/$defs/positiveCentimeters" },
         "height": { "$ref": "#/$defs/positiveCentimeters" },
