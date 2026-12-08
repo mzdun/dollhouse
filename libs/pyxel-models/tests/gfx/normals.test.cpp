@@ -277,7 +277,9 @@ namespace pyxel::gfx::testing {
 	TEST(gfx_normals, rounded_cube_front_stays_flat) {
 		auto const obj = solid::rounded_cube(40_cm, 30_cm, 20_cm, 5_cm, 4);
 		for_each_corner(obj, [&](glm::dvec3 const& position, glm::dvec3 const& normal, size_t) {
-			if (position.z > .2 - close) EXPECT_EQ(normal, (glm::dvec3{0, 0, 1}));
+			if (position.z > .2 - close) {
+				EXPECT_EQ(normal, (glm::dvec3{0, 0, 1}));
+			}
 		});
 	}
 

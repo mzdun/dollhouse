@@ -6,6 +6,7 @@
 #ifdef __GNUC__
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wnull-dereference"
+#pragma GCC diagnostic ignored "-Wmaybe-uninitialized"
 #endif
 #include <glm/glm.hpp>
 #ifdef __GNUC__
