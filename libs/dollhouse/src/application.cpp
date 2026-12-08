@@ -201,9 +201,39 @@ namespace house {
 
 		// a run for the project opened before the one opened now is not
 		// worth a line
-		if (auto root = loader_.take(); root && root == options_.project_path) {
-			log_.note(std::format("[Load] {}", pyxel::as_str(root->u8string())));
-			update_title();
+		if (auto model = loader_.take_loaded(); model) {
+			auto const path = std::visit([](auto const& item) { return item.path; }, *model);
+			auto const project_cookie = std::visit([](auto const& item) { return item.cookie; }, *model);
+			auto diagnostics = std::visit([](auto& item) { return std::move(item.diagnostics); }, *model);
+
+			if (path == options_.project_path) {
+				project_cookie_ = project_cookie;
+
+				if (auto* next = std::get_if<loaded>(&*model)) {
+					house_ = std::move(next->house);
+					update_title();
+					log_.note(std::format("[Load] {}", pyxel::as_str(path.u8string())));
+				} else {
+					auto& error = std::get<loaded::failed>(*model);
+					log_.error(std::format("[Load] {}", error.message));
+				}
+
+				for (auto const& diagnostic : diagnostics) {
+					auto const level = diagnostic.level;
+					auto const severity = level == plans::severity::error     ? panels::log::severity::error
+					                      : level == plans::severity::warning ? panels::log::severity::warning
+					                                                          : panels::log::severity::note;
+					log_.add(severity, std::format("[Import] {}", diagnostic.message));
+				}
+			}
+		}
+
+		if (auto externals = loader_.take_external(); externals) {
+			for (auto& external : *externals) {
+				auto const project_cookie = std::visit([](auto const& item) { return item.cookie; }, external);
+				if (project_cookie != project_cookie_) continue;
+				// TODO: sift through the external models, add error logs, add placements
+			}
 		}
 
 		if (camera_changed_ || pixel_size() != frame_size_) update_camera();
@@ -346,11 +376,17 @@ namespace house {
 	}
 
 	void application::update_title() {
-		if (!options_.project_path) {
-			set_title(title());
-			return;
+		auto document_title = house_.title;
+
+		if (options_.project_path) {
+			auto const filename = pyxel::as_str(options_.project_path->filename().u8string());
+			if (document_title.empty())
+				document_title = std::move(filename);
+			else
+				document_title = std::format("{} [{}]", document_title, filename);
 		}
-		set_title(std::format("{} - {}", pyxel::as_str(options_.project_path->filename().u8string()), title()));
+
+		set_title(document_title.empty() ? title() : std::format("{} - {}", document_title, title()));
 	}
 
 	std::filesystem::path application::settings_path() const {
