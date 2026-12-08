@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <glm/glm.hpp>
 #include <optional>
 #include <plans/diagnostics.hpp>
 #include <pyxel/math/value.hpp>
@@ -28,6 +29,23 @@ namespace plans {
 		length y{};
 
 		constexpr bool operator==(point_2d const&) const noexcept = default;
+
+		glm::vec2 to_glm() const noexcept {
+			return glm::vec2{static_cast<float>(x.count()), static_cast<float>(y.count())};
+		}
+
+		point_2d& operator+=(point_2d const& rhs) noexcept {
+			x += rhs.x;
+			y += rhs.y;
+			return *this;
+		}
+		point_2d& operator-=(point_2d const& rhs) noexcept {
+			x -= rhs.x;
+			y -= rhs.y;
+			return *this;
+		}
+		friend point_2d operator+(point_2d const& lhs, point_2d const& rhs) noexcept { return point_2d{lhs} += rhs; }
+		friend point_2d operator-(point_2d const& lhs, point_2d const& rhs) noexcept { return point_2d{lhs} -= rhs; }
 	};
 
 	struct size_2d {
