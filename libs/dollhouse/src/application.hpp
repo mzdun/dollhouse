@@ -126,6 +126,8 @@ namespace house {
 		void unregister_file_type();
 
 		options options_{};
+		pyxel::gfx::loaded_model house_{};
+		unsigned long long project_cookie_{};
 		// what the view looks like now; no project, no cameras of its own
 		pyxel::camera camera_{};
 		float fov_y_{default_fov_y};

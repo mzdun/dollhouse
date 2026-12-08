@@ -7,17 +7,64 @@
 #include <filesystem>
 #include <mutex>
 #include <optional>
+#include <plans/diagnostics.hpp>
 #include <pyxel/handoff.hpp>
 #include <pyxel/task_thread.hpp>
 #include <pyxel/watcher.hpp>
 #include <stop_token>
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace house {
+	template <typename T>
+	using expected = std::variant<T, typename T::failed>;
+
+	struct loaded {
+		struct failed {
+			std::filesystem::path path{};
+			std::string message{};
+			plans::diagnostics diagnostics{};
+			unsigned long long cookie{};
+		};
+
+		struct flatten_node {
+			glm::mat4 position{};
+			size_t model{};
+		};
+
+		std::filesystem::path path{};
+		plans::diagnostics diagnostics{};
+		pyxel::gfx::loaded_model house{};
+		std::vector<flatten_node> nodes{};
+		unsigned resets{};
+		unsigned long long cookie{};
+	};
+
+	struct external {
+		struct failed {
+			size_t id;
+			std::filesystem::path path;
+			std::string message;
+			unsigned long long cookie;
+		};
+
+		size_t id;
+		std::filesystem::path path;
+		pyxel::gfx::loaded_model model;
+		std::vector<pyxel::io::interactions::note> notes;
+		std::vector<pyxel::io::log_line> log;
+		unsigned resets;
+		unsigned long long cookie;
+	};
+
 	// The loader thread of Dollhouse (see Loader thread in docs/threads.md).
-	// It reads no project yet: each time it is woken up, by open() and
-	// reload(), or by its watcher, it hands the root file over to the
-	// watcher, alone, and tells the render thread which file it looked at.
+	// Each time it is woken up, by open() and reload(), or by its watcher,
+	// it reads the project into a blueprint, places the walls and hands
+	// the house over to the render thread, then loads the external models
+	// the house uses, one at a time. Every result carries the cookie of
+	// its run. The watcher gets every file the run read, or looked for, so
+	// a change to any of them wakes the loader up again.
 	class loader {
 	public:
 		loader() = default;
@@ -30,8 +77,10 @@ namespace house {
 		void open(std::filesystem::path root);
 		// loads the project again
 		void reload() { thread_.wake(); }
-		// the root file of the newest run not taken yet
-		std::optional<std::filesystem::path> take() { return runs_.take(); }
+		// the house of the newest run not taken yet
+		std::optional<expected<loaded>> take_loaded() { return main_.take(); }
+		// the external models loaded since the last call, oldest first
+		std::optional<std::vector<expected<external>>> take_external() { return external_.take(); }
 		// a run is going on
 		bool loading() const noexcept { return loading_.load(std::memory_order_relaxed); }
 		// stops the watcher, as it wakes the loader up, then waits for a
@@ -44,11 +93,25 @@ namespace house {
 	private:
 		// the loader thread
 		void load(std::stop_token const& token);
+		void load_external_model(std::stop_token const& token,
+		                         std::vector<pyxel::io::source_file>& collected,
+		                         size_t id,
+		                         std::filesystem::path path,
+		                         unsigned resets,
+		                         unsigned long long cookie) noexcept;
+
+		// adds the result of one external model to the ones not taken yet
+		void post_external(expected<external>);
 
 		std::mutex path_mutex_{};
 		std::optional<std::filesystem::path> path_{};
-		pyxel::handoff<std::filesystem::path> runs_{};
+		unsigned long long next_cookie_{1ull};
+		// TODO: handoff sky
+		pyxel::handoff<expected<loaded>> main_{};
+		pyxel::handoff<std::vector<expected<external>>> external_{};
 		std::atomic<bool> loading_{false};
+		std::atomic<unsigned> resets_requested_{0};
+
 		// the two threads call each other, so shutdown() stops both
 		// before any member is gone; the task first runs on the first
 		// wake(), with the watcher below already there
