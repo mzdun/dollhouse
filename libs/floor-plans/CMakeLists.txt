@@ -15,6 +15,7 @@ set(SRCS
     include/plans/values.hpp
     include/plans/verify.hpp
     include/plans/wall_references.hpp
+    include/plans/wall_shapes.hpp
 
     src/blueprint.cpp
     src/diagnostics.cpp
@@ -31,6 +32,7 @@ set(SRCS
     src/settings.cpp
     src/verify.cpp
     src/wall_references.cpp
+    src/wall_shapes.cpp
     src/yaml.cpp
     src/yaml.hpp
 )
@@ -83,6 +85,7 @@ if(DOLLHOUSE_TESTING)
         tests/settings.test.cpp
         tests/verify.test.cpp
         tests/wall_references.test.cpp
+        tests/wall_shapes.test.cpp
     )
     source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/tests FILES ${TEST_SRCS})
 
