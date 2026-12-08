@@ -42,8 +42,9 @@ namespace plans {
 
 			std::ifstream input{file, std::ios::binary};
 			if (!input) return {.status = read_status::unreadable};
-			read_result result{.status = read_status::found};
-			result.text.assign(std::istreambuf_iterator<char>{input}, std::istreambuf_iterator<char>{});
+			std::ostringstream buffer{};
+			buffer << input.rdbuf();
+			read_result result{.status = read_status::found, .text = std::move(buffer).str()};
 			if (input.bad()) return {.status = read_status::unreadable};
 			return result;
 		}
