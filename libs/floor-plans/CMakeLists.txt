@@ -14,6 +14,7 @@ set(SRCS
     include/plans/project.hpp
     include/plans/room_faces.hpp
     include/plans/root_file.hpp
+    include/plans/rough_model.hpp
     include/plans/settings.hpp
     include/plans/values.hpp
     include/plans/verify.hpp
@@ -35,6 +36,7 @@ set(SRCS
     src/read.hpp
     src/room_faces.cpp
     src/root_file.cpp
+    src/rough_model.cpp
     src/settings.cpp
     src/verify.cpp
     src/wall_faces.cpp
@@ -90,6 +92,7 @@ if(DOLLHOUSE_TESTING)
         tests/project.test.cpp
         tests/room_faces.test.cpp
         tests/root_file.test.cpp
+        tests/rough_model.test.cpp
         tests/settings.test.cpp
         tests/verify.test.cpp
         tests/wall_faces.test.cpp
