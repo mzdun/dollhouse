@@ -15,6 +15,7 @@ set(SRCS
     include/plans/settings.hpp
     include/plans/values.hpp
     include/plans/verify.hpp
+    include/plans/wall_faces.hpp
     include/plans/wall_references.hpp
     include/plans/wall_shapes.hpp
 
@@ -32,6 +33,7 @@ set(SRCS
     src/root_file.cpp
     src/settings.cpp
     src/verify.cpp
+    src/wall_faces.cpp
     src/wall_references.cpp
     src/wall_shapes.cpp
     src/yaml.cpp
@@ -85,6 +87,7 @@ if(DOLLHOUSE_TESTING)
         tests/root_file.test.cpp
         tests/settings.test.cpp
         tests/verify.test.cpp
+        tests/wall_faces.test.cpp
         tests/wall_references.test.cpp
         tests/wall_shapes.test.cpp
     )
