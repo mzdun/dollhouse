@@ -6,6 +6,7 @@ set(SRCS
     include/plans/diagnostics.hpp
     include/plans/file_system.hpp
     include/plans/floor_plan.hpp
+    include/plans/geometry.hpp
     include/plans/json_schema.hpp
     include/plans/materials.hpp
     include/plans/paths.hpp
