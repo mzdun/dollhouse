@@ -5,6 +5,7 @@ set(SRCS
     include/plans/blueprint.hpp
     include/plans/diagnostics.hpp
     include/plans/file_system.hpp
+    include/plans/floor_layout.hpp
     include/plans/floor_plan.hpp
     include/plans/geometry.hpp
     include/plans/json_schema.hpp
@@ -23,6 +24,7 @@ set(SRCS
     src/blueprint.cpp
     src/diagnostics.cpp
     src/file_system.cpp
+    src/floor_layout.cpp
     src/floor_plan.cpp
     src/house_schema.hpp
     src/json_schema.cpp

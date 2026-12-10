@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstddef>
 #include <plans/blueprint.hpp>
+#include <plans/floor_layout.hpp>
 #include <plans/room_faces.hpp>
 #include <plans/wall_faces.hpp>
 #include <plans/wall_shapes.hpp>
@@ -81,11 +82,11 @@ namespace plans::testing {
 			bp.settings.defaults.wall_width = as_cm(20);
 			bp.settings.defaults.wall_height = as_cm(250);
 			bp.floor_plan.walls = std::move(walls);
+			bp.floor_plan.rooms = rooms;
 
-			plan result{.shapes = place_walls(bp)};
-			result.result.cycles = outlines(result.shapes);
-			result.result.rooms = room_faces(result.result.cycles, result.shapes, rooms);
-			return result;
+			auto layout = lay_out(bp);
+			return {.shapes = std::move(layout.walls),
+			        .result = {.cycles = std::move(layout.cycles), .rooms = std::move(layout.rooms)}};
 		}
 
 		// every cycle is in exactly one entry
