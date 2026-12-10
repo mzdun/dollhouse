@@ -12,6 +12,7 @@ set(SRCS
     include/pyxel/app/settings.hpp
     include/pyxel/app/window.hpp
     include/pyxel/camera.hpp
+    include/pyxel/free_flight.hpp
     include/pyxel/handles.hpp
     include/pyxel/handoff.hpp
     include/pyxel/input/bindings.hpp
@@ -28,6 +29,7 @@ set(SRCS
     src/camera.cpp
     src/claim.cpp
     src/claim.hpp
+    src/free_flight.cpp
     src/orbit.cpp
     src/scene.cpp
     src/sky.cpp
@@ -90,6 +92,7 @@ if(DOLLHOUSE_TESTING)
         tests/handoff.test.cpp
         tests/loop.test.cpp
         tests/notifier.test.cpp
+        tests/free_flight.test.cpp
         tests/orbit.test.cpp
         tests/scene.test.cpp
         tests/settings.test.cpp
