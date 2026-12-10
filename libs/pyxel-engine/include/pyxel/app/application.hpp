@@ -94,6 +94,13 @@ namespace pyxel::app {
 		// see window::open_file(); without a window, `done` gets nothing at
 		// once
 		void open_file(open_file_options const& options, open_file_callback done);
+		// Locks the mouse to the window (see window::lock_mouse()), or lets
+		// it go. While it is locked, the UI sees none of the mouse but the
+		// releases of its buttons, and the rest goes to the input bindings,
+		// for their mouse_look inputs. Losing the focus, or the end of the
+		// loop, lets the mouse go. Does nothing without a window.
+		void lock_mouse(bool locked);
+		bool mouse_locked() const noexcept { return mouse_locked_; }
 		// in pixels; empty without a window
 		extent pixel_size() const noexcept;
 		// in screen coordinates, the unit of the mouse motion; empty
@@ -114,6 +121,7 @@ namespace pyxel::app {
 		window* window_{nullptr};
 		ui* ui_{nullptr};
 		bool quit_{false};
+		bool mouse_locked_{false};
 		input::bindings input_{};
 		std::vector<info_line> backend_info_{};
 

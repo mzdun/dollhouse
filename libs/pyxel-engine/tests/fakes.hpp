@@ -31,6 +31,10 @@ namespace pyxel::app::testing {
 		void show() override {}
 		void set_title(std::string const& title) override { title_ = title; }
 		std::optional<window_state> state() const override { return state_; }
+
+		// each lock_mouse(), in order
+		std::vector<bool> mouse_locks_{};
+		void lock_mouse(bool locked) override { mouse_locks_.push_back(locked); }
 	};
 
 	// each poll() hands over the next batch of events; once the script runs

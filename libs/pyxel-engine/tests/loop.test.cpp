@@ -13,6 +13,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <vector>
 
 namespace pyxel::app::testing {
 	using ::testing::ElementsAre;
@@ -253,6 +254,62 @@ namespace pyxel::app::testing {
 		EXPECT_EQ(dragged, 0.0f);
 		// the UI sees all of them, and the quit at the end
 		EXPECT_EQ(stack.ui_.handled.size(), 5u);
+	}
+
+	TEST(loop, locked_mouse_skips_the_ui) {
+		static constexpr input::action_command lock{"lock"};
+		static constexpr input::axis_command look{"look"};
+
+		journal log{};
+		test_app app{log};
+		auto backends = std::make_unique<fake_stack>(log);
+		auto& stack = *backends;
+		stack.platform_.script = {
+		    {mouse_button_pressed{.button = input::mouse_button::left}},
+		    {mouse_button_released{.button = input::mouse_button::left}, mouse_moved{.dx = 5.0f},
+		     mouse_wheel_scrolled{.dy = 1.0f}, mouse_left{}, key_pressed{.key = input::key::a}},
+		};
+
+		float looked = 0.0f;
+		app.input().add_mappings(input::mouse_button::left >> lock, input::mouse_look::right >> look);
+		app.input().add_listener(lock, [&] {
+			app.lock_mouse(true);
+			// the UI took the press, but the motion is not its anymore
+			stack.ui_.mouse_wanted = true;
+		});
+		app.input().add_listener(look, [&](input::axis_value value) { looked += value.moved; });
+
+		app.lock_mouse(true);  // no window yet
+		EXPECT_FALSE(app.mouse_locked());
+
+		app.run(stack);
+		EXPECT_EQ(looked, 5.0f);
+		// the press, the release, the key and the quit
+		EXPECT_EQ(stack.ui_.handled.size(), 4u);
+		// the end of the loop lets the mouse go
+		EXPECT_THAT(stack.window_.mouse_locks_, ElementsAre(true, false));
+		EXPECT_FALSE(app.mouse_locked());
+		EXPECT_FALSE(app.input().mouse_locked());
+	}
+
+	TEST(loop, focus_lost_unlocks_the_mouse) {
+		journal log{};
+		test_app app{log};
+		auto backends = std::make_unique<fake_stack>(log);
+		auto& stack = *backends;
+		stack.platform_.script = {{}, {window_focus_lost{.window = 8}}, {window_focus_lost{.window = 7}}, {}};
+
+		int frame = 0;
+		std::vector<bool> locked{};
+		app.on_update = [&](test_app& self) {
+			if (frame++ == 0) self.lock_mouse(true);
+			locked.push_back(self.mouse_locked());
+		};
+
+		app.run(stack);
+		// another window losing the focus changes nothing
+		EXPECT_THAT(locked, ElementsAre(true, true, false, false));
+		EXPECT_THAT(stack.window_.mouse_locks_, ElementsAre(true, false));
 	}
 
 	TEST(main, init_hands_over) {

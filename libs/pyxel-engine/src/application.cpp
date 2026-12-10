@@ -29,24 +29,40 @@ namespace pyxel::app {
 			    ev);
 		}
 
+		// the mouse, but the releases of its buttons, so nothing stays held
+		// in the UI
+		bool is_mouse_input(event const& ev) noexcept {
+			return std::holds_alternative<mouse_button_pressed>(ev) || std::holds_alternative<mouse_moved>(ev) ||
+			       std::holds_alternative<mouse_wheel_scrolled>(ev) || std::holds_alternative<mouse_left>(ev);
+		}
+
+		// the UI sees everything, but the mouse locked to the window
+		bool reaches_ui(event const& ev, bool mouse_locked) noexcept { return !mouse_locked || !is_mouse_input(ev); }
+
 		// the presses and the motion the UI wants stay with the UI; the
 		// releases, the gamepads and the loss of the focus go on, so
-		// nothing stays held
-		bool reaches_bindings(event const& ev, ui const* layer) noexcept {
+		// nothing stays held; the mouse locked to the window is not the
+		// UI's to want
+		bool reaches_bindings(event const& ev, ui const* layer, bool mouse_locked) noexcept {
 			if (!layer) return true;
 			return std::visit(
-			    [layer]<typename Event>(Event const&) {
+			    [layer, mouse_locked]<typename Event>(Event const&) {
 				    if constexpr (std::is_same_v<Event, key_pressed>) {
 					    return !layer->wants_keyboard();
 				    } else if constexpr (std::is_same_v<Event, mouse_button_pressed> ||
 				                         std::is_same_v<Event, mouse_moved> ||
 				                         std::is_same_v<Event, mouse_wheel_scrolled>) {
-					    return !layer->wants_mouse();
+					    return mouse_locked || !layer->wants_mouse();
 				    } else {
 					    return true;
 				    }
 			    },
 			    ev);
+		}
+
+		bool loses_focus(event const& ev, window_id main_window) noexcept {
+			auto const* lost = std::get_if<window_focus_lost>(&ev);
+			return lost && lost->window == main_window;
 		}
 		bool changes_window(event const& ev, window_id main_window) noexcept {
 			auto const* changed = std::get_if<window_state_changed>(&ev);
@@ -149,6 +165,13 @@ namespace pyxel::app {
 
 	void application::report_error(std::string_view message) { std::println(stderr, "{}: error: {}", name(), message); }
 
+	void application::lock_mouse(bool locked) {
+		if (!window_ || locked == mouse_locked_) return;
+		window_->lock_mouse(locked);
+		mouse_locked_ = locked;
+		input_.lock_mouse(locked);
+	}
+
 	extent application::pixel_size() const noexcept { return window_ ? window_->pixel_size() : extent{}; }
 
 	extent application::window_size() const noexcept { return window_ ? window_->size() : extent{}; }
@@ -238,15 +261,16 @@ namespace pyxel::app {
 			backends.collect_info(backend_info_);
 		};
 
-		// the window outlives the loop, but not necessarily the application
+		// the window outlives the loop, but not necessarily the application;
+		// it keeps no mouse locked
 		struct forget_window {
-			app::window*& slot;
-			app::ui*& layer;
+			application& self;
 			~forget_window() {
-				slot = nullptr;
-				layer = nullptr;
+				self.lock_mouse(false);
+				self.window_ = nullptr;
+				self.ui_ = nullptr;
 			}
-		} const forget{window_, ui_};
+		} const forget{*this};
 		window_ = &window;
 		ui_ = ui;
 
@@ -296,9 +320,10 @@ namespace pyxel::app {
 			for (auto const& ev : events) {
 				if (closes(ev, window.id())) quit();
 				if (changes_window(ev, window.id())) settings_changed();
-				if (ui) ui->handle(ev);
-				if (reaches_bindings(ev, ui)) input_.handle(ev);
+				if (ui && reaches_ui(ev, mouse_locked_)) ui->handle(ev);
+				if (reaches_bindings(ev, ui, mouse_locked_)) input_.handle(ev);
 				on_event(ev);
+				if (loses_focus(ev, window.id())) lock_mouse(false);
 			}
 			if (quit_) break;
 

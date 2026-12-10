@@ -33,6 +33,8 @@ namespace pyxel::sdl3 {
 		// for the systems, which keep the focus where it was
 		void raise() override;
 		void set_cursor(app::cursor shape) override;
+		// SDL_SetWindowRelativeMouseMode()
+		void lock_mouse(bool locked) override;
 		void text_input(std::optional<app::text_area> const& area) override;
 		std::optional<app::window_state> state() const override { return state_; }
 		// SDL_ShowOpenFileDialog(), modal to this window

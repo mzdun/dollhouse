@@ -59,6 +59,10 @@ namespace pyxel::input {
 	// the mouse moving one way, with any buttons held, or none
 	enum class mouse_move : std::uint8_t { left, right, up, down };
 
+	// the mouse moving one way, while it is locked to the window (see
+	// bindings::lock_mouse()), with any buttons held, or none
+	enum class mouse_look : std::uint8_t { left, right, up, down };
+
 	// the mouse moving one way with a button held:
 	// `mouse_button::left + mouse_move::up`
 	struct mouse_drag {
@@ -83,7 +87,8 @@ namespace pyxel::input {
 
 	constexpr chord operator+(modifier modifiers, key k) noexcept { return {.modifiers = modifiers, .key = k}; }
 
-	using axis_source = std::variant<key, gamepad_button, gamepad_direction, mouse_move, mouse_drag, mouse_wheel>;
+	using axis_source =
+	    std::variant<key, gamepad_button, gamepad_direction, mouse_move, mouse_look, mouse_drag, mouse_wheel>;
 	// a key alone is a chord with no modifiers
 	// the second click of a double click: `mouse_double_click{mouse_button::left}`;
 	// the button alone runs on each of the clicks
@@ -172,6 +177,12 @@ namespace pyxel::input {
 		// lets go of every key and button, and of the gamepad axes
 		void release_all();
 
+		// The mouse is locked to the window: its motion counts for the
+		// mouse_look inputs, too. The application tells, as it locks and
+		// unlocks the mouse (see app::application::lock_mouse()).
+		void lock_mouse(bool locked) noexcept { mouse_locked_ = locked; }
+		bool mouse_locked() const noexcept { return mouse_locked_; }
+
 	private:
 		struct motion {
 			float dx{};
@@ -196,7 +207,10 @@ namespace pyxel::input {
 		// since the last update(): all of it, and the part made while each
 		// button was held
 		motion mouse_{};
+		// the part made while the mouse was locked
+		motion look_{};
 		std::array<motion, mouse_buttons> drags_{};
 		motion wheel_{};
+		bool mouse_locked_{false};
 	};
 }  // namespace pyxel::input

@@ -142,6 +142,44 @@ namespace pyxel::input::testing {
 		EXPECT_EQ(input.value(turn_right, frame), axis_value{.moved = 5.0f});  // until the frame ends
 	}
 
+	TEST(bindings, look_needs_the_mouse_locked) {
+		bindings input{};
+		input.add_mappings(mouse_look::right >> turn_right, mouse_look::left >> turn_left);
+
+		input.handle(app::mouse_moved{.dx = 10.0f});
+		EXPECT_EQ(input.value(turn_right, frame), axis_value{});
+
+		input.lock_mouse(true);
+		EXPECT_TRUE(input.mouse_locked());
+		input.handle(app::mouse_moved{.dx = 7.0f, .dy = 3.0f});
+		input.handle(app::mouse_moved{.dx = -2.0f});
+		EXPECT_EQ(input.value(turn_right, frame), axis_value{.moved = 5.0f});
+		EXPECT_EQ(input.value(turn_left, frame), axis_value{});
+
+		input.lock_mouse(false);
+		input.handle(app::mouse_moved{.dx = 10.0f});
+		EXPECT_EQ(input.value(turn_right, frame), axis_value{.moved = 5.0f});  // until the frame ends
+		input.update(frame);
+		EXPECT_EQ(input.value(turn_right, frame), axis_value{});
+	}
+
+	TEST(bindings, look_goes_four_ways) {
+		constexpr axis_command up{"up"};
+		constexpr axis_command down{"down"};
+		bindings input{};
+		input.add_mappings(mouse_look::up >> up, mouse_look::down >> down, mouse_look::left >> turn_left);
+
+		input.lock_mouse(true);
+		input.handle(app::mouse_moved{.dx = -4.0f, .dy = -3.0f});
+		EXPECT_EQ(input.value(up, frame), axis_value{.moved = 3.0f});
+		EXPECT_EQ(input.value(down, frame), axis_value{});
+		EXPECT_EQ(input.value(turn_left, frame), axis_value{.moved = 4.0f});
+
+		input.handle(app::mouse_moved{.dy = 5.0f});
+		EXPECT_EQ(input.value(up, frame), axis_value{});
+		EXPECT_EQ(input.value(down, frame), axis_value{.moved = 2.0f});
+	}
+
 	TEST(bindings, wheel_up_is_away_from_the_user) {
 		bindings input{};
 		input.add_mappings(mouse_wheel::down >> zoom_in);
