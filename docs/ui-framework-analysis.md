@@ -183,6 +183,8 @@ Every frame, the backend turns the raw input into engine events and hands them o
 
 1. **UI.** ImGui takes the event first. When it wants the mouse or the keyboard (`WantCaptureMouse`, `WantCaptureKeyboard`), the event stops here.
 2. **Input bindings.** The remaining events and the gamepad state go through the bindings and turn into commands (`next_camera`, `reload`, `move_camera`).
+
+   While the application keeps the mouse locked to the window (`application::lock_mouse()`, SDL's relative mouse mode), the mouse skips the UI, but for the releases of its buttons, and goes straight to the bindings, where its motion counts for the `mouse_look` inputs.
 3. **Application.** Command listeners and the lifecycle methods react.
 
 This keeps the controllers in mind from the start: a gamepad drives the bindings, and also ImGui's navigation when a panel has focus.

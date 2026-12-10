@@ -179,6 +179,10 @@ namespace pyxel::sdl3 {
 		SDL_ShowCursor();
 	}
 
+	// a system, which does not let the mouse be held, leaves it free; there
+	// is nothing else to do about it
+	void window::lock_mouse(bool locked) { static_cast<void>(SDL_SetWindowRelativeMouseMode(ptr_.get(), locked)); }
+
 	// SDL takes the area in the coordinates of the window, as the engine
 	// does; the failures leave the text input as it was, which is all there
 	// is to do about them

@@ -39,6 +39,20 @@ namespace pyxel::input {
 			return 0.0f;
 		}
 
+		float along(float dx, float dy, mouse_look look) noexcept {
+			switch (look) {
+				case mouse_look::left:
+					return along(dx, dy, mouse_move::left);
+				case mouse_look::right:
+					return along(dx, dy, mouse_move::right);
+				case mouse_look::up:
+					return along(dx, dy, mouse_move::up);
+				case mouse_look::down:
+					return along(dx, dy, mouse_move::down);
+			}
+			return 0.0f;
+		}
+
 		// the wheel has +Y away from the user, so up is +Y
 		float along(float dx, float dy, mouse_wheel turn) noexcept {
 			switch (turn) {
@@ -101,6 +115,10 @@ namespace pyxel::input {
 		        [this](app::mouse_moved const& ev) {
 			        mouse_.dx += ev.dx;
 			        mouse_.dy += ev.dy;
+			        if (mouse_locked_) {
+				        look_.dx += ev.dx;
+				        look_.dy += ev.dy;
+			        }
 			        for (std::size_t index = 0; index < mouse_buttons; ++index) {
 				        if (!mouse_held_[index]) continue;
 				        drags_[index].dx += ev.dx;
@@ -133,6 +151,7 @@ namespace pyxel::input {
 				listener(amount);
 		}
 		mouse_ = {};
+		look_ = {};
 		drags_ = {};
 		wheel_ = {};
 	}
@@ -191,6 +210,7 @@ namespace pyxel::input {
 		        },
 		        [&](gamepad_direction direction) { return axis_value{.held = gamepad_value(direction) * dt}; },
 		        [&](mouse_move move) { return axis_value{.moved = along(mouse_.dx, mouse_.dy, move)}; },
+		        [&](mouse_look look) { return axis_value{.moved = along(look_.dx, look_.dy, look)}; },
 		        [&](mouse_drag drag) {
 			        auto const index = index_of(drag.button);
 			        if (index >= mouse_buttons) return axis_value{};

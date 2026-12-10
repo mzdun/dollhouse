@@ -158,6 +158,10 @@ namespace pyxel::app {
 		// a process steal it), and only make the window ask for it.
 		virtual void raise() {}
 		virtual void set_cursor(cursor shape) { static_cast<void>(shape); }
+		// With `locked`, hides the pointer and holds it in the window; the
+		// mouse keeps sending its motion, past the edges of the window,
+		// too. Without it, lets the pointer go.
+		virtual void lock_mouse(bool locked) { static_cast<void>(locked); }
 		// With an area, the window takes text, sent as text_entered (and,
 		// on some OSes, opens a keyboard on the screen); with none, it
 		// stops.
