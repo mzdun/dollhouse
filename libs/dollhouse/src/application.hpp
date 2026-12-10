@@ -8,6 +8,7 @@
 #include <optional>
 #include <pyxel/app/application.hpp>
 #include <pyxel/camera.hpp>
+#include <pyxel/free_flight.hpp>
 #include <pyxel/handoff.hpp>
 #include <pyxel/scene.hpp>
 #include <pyxel/sun.hpp>
@@ -15,6 +16,7 @@
 #include <string>
 #include <string_view>
 
+#include "controls.hpp"
 #include "loader.hpp"
 #include "options.hpp"
 #include "panels/camera.hpp"
@@ -137,7 +139,10 @@ namespace house {
 		std::optional<std::filesystem::path> framed_project_{};
 		// the default one, for now
 		pyxel::sun sun_{};
-		// what the view looks like now; no project, no cameras of its own
+		// the camera flown by the user, and what the view looks like now, from
+		// it; no project, no cameras of its own
+		pyxel::free_flight flight_{};
+		flight_speeds speeds_{default_flight_speeds()};
 		pyxel::camera camera_{};
 		float fov_y_{default_fov_y};
 		bool camera_changed_{false};

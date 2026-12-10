@@ -331,6 +331,8 @@ namespace house {
 	void application::choose_project() {
 		if (choosing_) return;
 		choosing_ = true;
+		// the dialog needs the pointer
+		lock_mouse(false);
 
 		pyxel::app::open_file_options options{
 		    .filters = {{.name = "Dollhouse projects"s, .pattern = "house;yaml;yml;json"s},
@@ -362,10 +364,44 @@ namespace house {
 		auto& keys = input();
 		add_menu_mappings(keys);
 
+		add_camera_mappings(keys);
+
 		keys.add_listener(cmd::open_project, [this] { choose_project(); });
 		keys.add_listener(cmd::reload, [this] {
 			if (options_.project_path) loader_.reload();
 		});
+		keys.add_listener(cmd::lock_mouse, [this] { lock_mouse(true); });
+		keys.add_listener(cmd::unlock_mouse, [this] { lock_mouse(false); });
+
+		// the locked mouse turns the view by the field of view, as it moves
+		// by the height of the window
+		auto const turn = [this](pyxel::input::axis_value value) {
+			auto const height = static_cast<float>(window_size().height);
+			auto const per_unit = height > 0.0f ? static_cast<float>(flight_.fov_y().count()) / height : 0.0f;
+			camera_changed_ = true;
+			return value.held * speeds_.turn_per_second + value.moved * per_unit;
+		};
+		keys.add_listener(cmd::turn_clockwise, [this, turn](auto value) { flight_.turn(turn(value), 0.0f); });
+		keys.add_listener(cmd::turn_counter_clockwise, [this, turn](auto value) { flight_.turn(-turn(value), 0.0f); });
+		keys.add_listener(cmd::turn_up, [this, turn](auto value) { flight_.turn(0.0f, turn(value)); });
+		keys.add_listener(cmd::turn_down, [this, turn](auto value) { flight_.turn(0.0f, -turn(value)); });
+
+		// zooming flies along the view, as the camera has no origin
+		auto const zoom = [this](pyxel::input::axis_value value) {
+			camera_changed_ = true;
+			return value.held * speeds_.zoom_per_second + value.moved * speeds_.zoom_per_notch;
+		};
+		keys.add_listener(cmd::zoom_in, [this, zoom](auto value) { flight_.truck(0.0f, 0.0f, zoom(value)); });
+		keys.add_listener(cmd::zoom_out, [this, zoom](auto value) { flight_.truck(0.0f, 0.0f, -zoom(value)); });
+
+		auto const truck = [this](pyxel::input::axis_value value) {
+			camera_changed_ = true;
+			return value.held * speeds_.truck_per_second;
+		};
+		keys.add_listener(cmd::truck_up, [this, truck](auto value) { flight_.truck(0.0f, truck(value)); });
+		keys.add_listener(cmd::truck_down, [this, truck](auto value) { flight_.truck(0.0f, -truck(value)); });
+		keys.add_listener(cmd::truck_left, [this, truck](auto value) { flight_.truck(-truck(value), 0.0f); });
+		keys.add_listener(cmd::truck_right, [this, truck](auto value) { flight_.truck(truck(value), 0.0f); });
 	}
 
 	void application::update_camera() {
@@ -374,7 +410,8 @@ namespace house {
 		auto const aspect = frame_size_.height > 0
 		                        ? static_cast<float>(frame_size_.width) / static_cast<float>(frame_size_.height)
 		                        : 1.0f;
-		camera_.fov_y = pyxel::math::radians{static_cast<double>(fov_y_) * std::numbers::pi / 180.0};
+		flight_.set_fov_y(pyxel::math::radians{static_cast<double>(fov_y_) * std::numbers::pi / 180.0});
+		camera_ = flight_.camera();
 		if (scene_) scene_->set_camera(camera_.projection(aspect) * camera_.view(), camera_.eye);
 	}
 
@@ -383,11 +420,15 @@ namespace house {
 		scene_->set_model(house_);
 		scene_->set_draws(pyxel::draw_list(house_));
 
-		if (!frame) return;
+		camera_changed_ = true;
+		if (!frame) {
+			// the camera stays where it is, with the planes around the house
+			flight_.set_subject(house_.bounds());
+			return;
+		}
 		auto const size = pixel_size();
 		auto const aspect = size.height > 0 ? static_cast<float>(size.width) / static_cast<float>(size.height) : 1.0f;
-		camera_ = pyxel::camera::framing(house_.bounds(), aspect, camera_.fov_y);
-		camera_changed_ = true;
+		flight_ = pyxel::free_flight::framing(house_.bounds(), aspect, flight_.fov_y());
 	}
 
 	void application::update_title() {
