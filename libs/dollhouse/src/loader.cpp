@@ -3,9 +3,14 @@
 
 #include "loader.hpp"
 
+#include <algorithm>
 #include <atomic>
+#include <iterator>
+#include <optional>
 #include <plans/blueprint.hpp>
-#include <plans/wall_shapes.hpp>
+#include <plans/floor_layout.hpp>
+#include <plans/room_faces.hpp>
+#include <plans/rough_model.hpp>
 #include <pyxel/io/import.hpp>
 #include <string>
 #include <utility>
@@ -50,29 +55,46 @@ namespace house {
 			if (token.stop_requested()) return;
 
 			house::loaded main_model{
-			    .path = std::move(*path),
+			    // copied: the handlers below report the path, too
+			    .path = *path,
 			    .diagnostics = std::move(blueprint.diagnostics),
 			    .resets = resets,
 			    .cookie = cookie,
 			};
 
-			if (blueprint.settings.title) main_model.house.title = std::move(*blueprint.settings.title);
-
 			std::vector<std::pair<size_t, std::filesystem::path>> requested_models{};
 
 			// TODO: build walls model (each point is stoppable)
 			//  - [x] wall lines
-			//  - [ ] multi-band walls
-			//  - [ ] visible wall outlines
-			//  - [ ] split floor to rooms
-			//  - [ ] remove invisible walls
+			//  - [x] visible wall outlines
+			//  - [x] split floor to rooms
+			//  - [x] remove invisible walls
 			//  - [ ] add opening holes
 			//  - [ ] build placements, fill requested_models
 			//  - [ ] enumerate and build materials for walls/plinths/moldings
 			//  - [ ] add texture paths to watcher
 			//  - [ ] update house model (lock)
 
-			[[maybe_unused]] auto const placed = plans::place_walls(blueprint);
+			std::optional<plans::floor_layout> layout{};
+			try {
+				layout = plans::lay_out(blueprint);
+			} catch (plans::ambiguous_area const& error) {
+				// an error in the rooms of the project, as an error of
+				// verify_project() would be: the warnings found so far stay,
+				// and fixing the files loads the project again
+				auto diagnostics = std::move(main_model.diagnostics);
+				std::ranges::move(error.diagnostics(), std::back_inserter(diagnostics));
+				watcher_.watch(blueprint.sources, pyxel::watch_list::mode::append);
+				main_.post(loaded::failed{*path, error.what(), std::move(diagnostics), cookie});
+				return;
+			}
+
+			if (token.stop_requested()) return;
+
+			// for now, the walls alone, raised from their faces
+			main_model.house = plans::rough_model(*layout);
+			if (blueprint.settings.title) main_model.house.title = *blueprint.settings.title;
+
 			if (token.stop_requested()) return;
 
 			auto collected = std::move(blueprint.sources);

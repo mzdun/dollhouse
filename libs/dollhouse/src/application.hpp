@@ -10,6 +10,7 @@
 #include <pyxel/camera.hpp>
 #include <pyxel/handoff.hpp>
 #include <pyxel/scene.hpp>
+#include <pyxel/sun.hpp>
 #include <span>
 #include <string>
 #include <string_view>
@@ -119,6 +120,9 @@ namespace house {
 		// hands the camera over to the scene, after it changes or the
 		// window gets a new size
 		void update_camera();
+		// hands house_ over to the scene; with `frame`, points the camera at
+		// all of it
+		void show_house(bool frame);
 		void update_title();
 		// --register: the .house files open with this executable
 		void register_file_type();
@@ -128,6 +132,11 @@ namespace house {
 		options options_{};
 		pyxel::gfx::loaded_model house_{};
 		unsigned long long project_cookie_{};
+		// the project the camera was last pointed at; a new house of the same
+		// project leaves the camera where it is
+		std::optional<std::filesystem::path> framed_project_{};
+		// the default one, for now
+		pyxel::sun sun_{};
 		// what the view looks like now; no project, no cameras of its own
 		pyxel::camera camera_{};
 		float fov_y_{default_fov_y};
