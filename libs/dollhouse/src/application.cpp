@@ -78,6 +78,7 @@ namespace house {
 		// antialiasing
 		renderer_->set_output(output_);
 		renderer_->set_levels(levels_);
+		scene_->set_lighting(pyxel::lighting_of(sun_));
 		return stack;
 	}
 
@@ -211,6 +212,8 @@ namespace house {
 
 				if (auto* next = std::get_if<loaded>(&*model)) {
 					house_ = std::move(next->house);
+					show_house(framed_project_ != path);
+					framed_project_ = path;
 					update_title();
 					log_.note(std::format("[Load] {}", pyxel::as_str(path.u8string())));
 				} else {
@@ -373,6 +376,18 @@ namespace house {
 		                        : 1.0f;
 		camera_.fov_y = pyxel::math::radians{static_cast<double>(fov_y_) * std::numbers::pi / 180.0};
 		if (scene_) scene_->set_camera(camera_.projection(aspect) * camera_.view(), camera_.eye);
+	}
+
+	void application::show_house(bool frame) {
+		if (!scene_) return;
+		scene_->set_model(house_);
+		scene_->set_draws(pyxel::draw_list(house_));
+
+		if (!frame) return;
+		auto const size = pixel_size();
+		auto const aspect = size.height > 0 ? static_cast<float>(size.width) / static_cast<float>(size.height) : 1.0f;
+		camera_ = pyxel::camera::framing(house_.bounds(), aspect, camera_.fov_y);
+		camera_changed_ = true;
 	}
 
 	void application::update_title() {
