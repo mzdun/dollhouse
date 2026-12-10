@@ -110,7 +110,7 @@ Lengths, widths, heights and sizes are larger than 0. Offsets and translations m
 | `length`, `width`, `height` | [wall](#wall-properties) | larger than 0 |
 | `wall-width`, `wall-height` | [`defaults`](#defaults) | larger than 0 |
 | `size`, both values | [opening](#opening-properties), [tiles](#tiles) | larger than 0 |
-| `elevation` | wall, opening | 0 or more |
+| `elevation` | opening | 0 or more |
 | `grout.width`, `grout.depth` | tiles | 0 or more |
 | points of a `profile`, both values | [plinth, molding](#plinths-and-moldings) | 0 or more |
 | `fovy` | [camera](#cameras) | between 0 and 180, both excluded |
@@ -229,12 +229,11 @@ A project describes the floor plan as a series of walls, which divide the plan i
 
 - **Walls.** A wall is, in essence, a line on the plan from point A to point B, widened on both sides to a band of constant width.
 - **Rooms.** A room is defined by the walls it touches and the walls it avoids. It is an error for two rooms to select the same area.
-- **Invisible walls.** Some open spaces span several rooms, for example a living room, kitchen annex and hallway. To divide them, use invisible walls. They exist on the plan and take part in splitting it into separate rooms, but are removed afterwards. An invisible wall is declared like any other wall, with `invisible: true`, but works as a knife of zero width: it has no width, height or elevation, no faces, and it cannot have openings, because it _is_ an opening. Giving an invisible wall any of `width`, `height`, `elevation` or `openings` is an error. Only its `name` and its placement remain: `origin`, `direction`, `length` and `measurement`.
-- **Overlapping walls.** Walls may overlap on the plan, including lower and elevated walls placed one above the other.
+- **Invisible walls.** Some open spaces span several rooms, for example a living room, kitchen annex and hallway. To divide them, use invisible walls. They exist on the plan and take part in splitting it into separate rooms, but are removed afterwards. An invisible wall is declared like any other wall, with `invisible: true`, but works as a knife of zero width: it has no width or height, no faces, and it cannot have openings, because it _is_ an opening. Giving an invisible wall any of `width`, `height` or `openings` is an error. Only its `name` and its placement remain: `origin`, `direction`, `length` and `measurement`.
+- **Overlapping walls.** Walls may overlap on the plan, including walls of different heights.
   - When the floors of the rooms are cut out, the overlapping walls are laid on top of each other, each as the rectangle it projects onto the plan. An overlap never creates a room of its own.
-  - When the model is built, walls on the same line are merged into one wall made of bands. Each part keeps its own height and elevation, and the heights covered by none of them stay empty. For example, with a 262 cm ceiling, three walls on the same line — 50 cm tall on the floor, 50 cm tall at 100 cm elevation and 100 cm tall at 200 cm elevation — make one wall that is, from the floor up: 50 cm of wall, 50 cm empty, 50 cm of wall, 50 cm empty and 62 cm of wall up to the ceiling; the remaining 38 cm of the top wall are capped by the ceiling.
-  - Parts that also overlap in height join into a single band. In the example above, a fourth wall, 50 cm tall at 125 cm elevation, would extend the middle band to 75 cm (from 100 cm to 175 cm) and shrink the upper empty space to 25 cm.
-  - With overlaps of varying lengths, heights, elevations, starting points and directions, the resulting solid may be quite irregular.
+  - When the model is built, walls on the same line are merged into one wall. Every wall stands on the floor, so where the parts overlap, the merged wall is as tall as the tallest of them. For example, with a 262 cm ceiling, a 100 cm tall wall overlapping a full-height one along part of its length is hidden in it, and past the end of the full-height wall it stays 100 cm tall.
+  - With overlaps of varying lengths, heights, starting points and directions, the resulting solid may be quite irregular.
 
 ### Walls
 
@@ -289,17 +288,17 @@ For a wall that starts from another wall, both its direction and the side of the
 
 If the `side` of the referenced wall is not given, infer it from the two directions by normalizing `new.direction - referenced.direction` to the range (-180°, 180°]. A negative result means `left`, otherwise `right`. A difference of 0° or 180° lays the new wall on the same line as the referenced one (see **Starting from another wall** in [Placement on the plan](#placement-on-the-plan)), and giving an explicit `side` is an error; the parts where they overlap are merged, as described under **Overlapping walls** in [Walls and rooms](#walls-and-rooms).
 
-#### Height, width and elevation
+#### Height and width
 
-- **Defaults.** A wall's elevation is 0. Its height and width come from the project defaults. Each wall can override any of the three.
+- **Defaults.** A wall's height and width come from the project defaults. Each wall can override both.
+- **On the floor.** Every wall stands on the floor. A wall can be lower than the ceiling, for example a half-wall between a kitchen and a dining area, or the casing of a concealed toilet cistern, but it cannot be raised above the floor. A beam or a bulkhead hanging from the ceiling is not a wall.
 - **Ceiling.** The project's default wall height is also the height of the ceiling.
 - **Taller walls.** A wall exceeding the ceiling is capped at ceiling height.
-- **Walls above the ceiling.** A wall whose `elevation` is at or above the ceiling height has nothing left below the ceiling, so it is not built into the model. It still splits the plan into rooms, like an [invisible wall](#walls-and-rooms), but with its width: the floor and the ceiling across that width belong to the rooms as described below for elevated walls.
-- **Lower and elevated walls.** A wall that is lower than the ceiling, or raised above the floor, exposes new faces of two kinds:
-  - _Floor and ceiling faces_: the floor below an elevated wall, at elevation 0 and facing upwards, and the ceiling above a lower wall, at the height of the ceiling and facing downwards. These faces logically become part of the floor or the ceiling.
-  - _Wall faces_: the top of a lower wall, the bottom of an elevated wall, and the faces where it meets neighboring walls.
+- **Lower walls.** A wall that is lower than the ceiling exposes new faces of two kinds:
+  - _Ceiling faces_: the ceiling above the wall, at the height of the ceiling and facing downwards. These faces logically become part of the ceiling.
+  - _Wall faces_: the top of the wall, and the faces where it meets neighboring walls.
 
-  Like every other face of the wall, an exposed face is assigned to a room, and takes its material as described in [Rooms → Materials](#materials). A face that lies across the wall's line, such as the top of a lower wall or the floor below an elevated one, is split along that line when the wall stands between two rooms, and each part goes to the room on its side. A face that looks into one room only, such as the end of a wall, goes to that room.
+  Like every other face of the wall, an exposed face is assigned to a room, and takes its material as described in [Rooms → Materials](#materials). A face that lies across the wall's line, such as the top of the wall or the ceiling above it, is split along that line when the wall stands between two rooms, and each part goes to the room on its side. A face that looks into one room only, such as the end of a wall, goes to that room.
 
 #### Openings, doors and windows
 
@@ -364,7 +363,6 @@ In openings without a `model`, the `opens`, `side`, `state` and `wires` properti
 | `measurement` | no | `inner` | `inner`, `left` or `right`. |
 | `width` | no | `wall-width` default | Width in centimeters. Not allowed on an invisible wall. |
 | `height` | no | `wall-height` default | Height in centimeters. Not allowed on an invisible wall. |
-| `elevation` | no | 0 | Height of the bottom of the wall above the floor, in centimeters. Not allowed on an invisible wall. |
 | `invisible` | no | `false` | Makes the wall [invisible](#walls-and-rooms). |
 | `openings` | no | `[]` | List of [openings](#openings-doors-and-windows). Not allowed on an invisible wall. |
 
@@ -435,11 +433,11 @@ rooms:
       # no ceiling, so the default materials.ceiling is used
 ```
 
-Materials are chosen once the walls are cut and every resulting face is assigned to a room, as described for [lower and elevated walls](#height-width-and-elevation) and for [openings](#openings-doors-and-windows). Every face is then one of three kinds, decided by its place, not by its direction alone:
+Materials are chosen once the walls are cut and every resulting face is assigned to a room, as described for [lower walls](#height-and-width) and for [openings](#openings-doors-and-windows). Every face is then one of three kinds, decided by its place, not by its direction alone:
 
 - **Floor:** a horizontal face at elevation 0, facing upwards.
 - **Ceiling:** a horizontal face at the height of the ceiling, facing downwards.
-- **Wall:** every other face, whatever its direction, for example the top of a lower wall, the bottom of an elevated wall or the sill of a window. A wall face comes from one wall.
+- **Wall:** every other face, whatever its direction, for example the top of a lower wall or the sill of a window. A wall face comes from one wall.
 
 A floor or ceiling face uses the first of these that is set:
 
@@ -471,7 +469,7 @@ A plinth or molding without a `material` gets the deliberately distinct material
 
 Plinths and moldings follow the faces of the room:
 
-- **Reach.** A plinth runs only along the parts of the faces that reach the floor, and a molding only along the parts that reach the ceiling. The face under an elevated wall gets no plinth, and the face above a lower wall gets no molding.
+- **Reach.** A plinth runs only along the parts of the faces that reach the floor, and a molding only along the parts that reach the ceiling. The top of a lower wall gets no molding.
 - **Corners.** Where two faces of the room meet, the strips are mitred.
 - **Openings.** A plinth stops at the sides of an opening that reaches the floor, such as a door. A molding stops at an opening that reaches the ceiling.
 - **Different strips in a row.** Where the strip changes along one face, for example where the face of one wall ends and the face of a collinear wall with another override begins, each strip runs up to that point and is cut square. The end of the deeper strip is left exposed and closed by a flat cap, as a carpenter would do.
@@ -594,13 +592,12 @@ In a group of floor or ceiling faces, the starting face is found like this:
 In a group of wall faces, the starting face is found like this:
 
 1. Look at the faces on the plan, as for floors.
-2. Leave out the faces exposed by [lower and elevated walls](#height-width-and-elevation), such as the tops, the bottoms and the ends of the walls. The remaining faces of the walls are the candidates.
+2. Leave out the faces exposed by [lower walls](#height-and-width), such as the tops and the ends of the walls. The remaining faces of the walls are the candidates.
 3. Reduce each candidate to the line it projects to on the floor.
 4. Take the smallest rectangle that holds all the lines. Its top-left corner, with the smallest X and Y, is the point O.
 5. For each line, find its end closest to O, and continue with steps 3 to 5 for floors, with the lines in place of the faces.
 6. If several lines share that end, for example two walls meeting in a corner, sweep again over their other ends.
 7. If the lines share the other end as well, take the face whose normal points against the sweep. A point just off that face, along its normal, is met by the sweep before the face itself.
-8. If several such faces remain, for example the bands of lower and elevated walls [merged](#walls-and-rooms) one above another, take the lowest one.
 
 > [!NOTE]
 > Where on the starting wall face the pattern starts, and how it is oriented there, is not decided yet.
@@ -997,7 +994,7 @@ An error means the project contradicts itself. Every error can be found from the
   - walls that start from one another in a cycle,
   - `direction` given as `left` or `right` without `from` in `origin`,
   - `measurement` or `side` given for a wall parallel to the wall it starts from,
-  - `width`, `height`, `elevation` or `openings` on an invisible wall.
+  - `width`, `height` or `openings` on an invisible wall.
 - **Rooms:** two rooms selecting the same area.
 - **Openings:** `measured-side` omitted while the start of the wall is embedded in a wall that is neither perpendicular nor collinear to it.
 - **Nodes:**
@@ -1055,8 +1052,7 @@ These are not errors. The project is shown with the described result, without a 
   - a face that names a material missing from `materials`, or a plinth or molding without a `material`, gets the deliberately distinct material,
   - a grout narrower than 1 millimeter is treated as no grout.
 - **Walls:**
-  - a wall taller than the ceiling is capped at the ceiling,
-  - a wall whose `elevation` is at or above the ceiling is not built, but still splits the plan into rooms.
+  - a wall taller than the ceiling is capped at the ceiling.
 - **Openings:**
   - overlapping openings in one wall leave one larger hole,
   - an opening that crosses another wall cuts only its own wall,

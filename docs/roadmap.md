@@ -29,7 +29,7 @@ Independent of stages 1 and 2; a library, tested without UI.
 - [x] Project verifier, errors: JSON Schema plus project-wide checks (names, references, wall cycles), from the project files alone
 - [ ] Place the walls on the plan (measurements, walls starting from other walls, inferred direction and side)
 - [ ] Build the floor plan: split it into rooms, including invisible walls
-- [ ] Build the walls: merged walls on one line, lower and elevated walls
+- [ ] Build the walls: merged walls on one line, lower walls
 - [ ] Cut the openings, with doorways and thresholds
 - [ ] Synthesize nodes for openings with models
 - [ ] Assign faces to rooms and walls

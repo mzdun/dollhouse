@@ -67,7 +67,6 @@ namespace plans::testing {
   length: 400
   measurement: right
   height: 200
-  elevation: 20
 
 - name: knife
   origin: {from: W123}
@@ -87,7 +86,6 @@ namespace plans::testing {
 		EXPECT_EQ(first.measurement, measurement_line::inner);
 		EXPECT_EQ(first.width, 18.0_cm);
 		EXPECT_EQ(first.height, std::nullopt);
-		EXPECT_EQ(first.elevation, 0.0_cm);
 		EXPECT_FALSE(first.invisible);
 
 		auto const& second = result.walls[1];
@@ -100,7 +98,6 @@ namespace plans::testing {
 		EXPECT_EQ(second.measurement, measurement_line::right);
 		EXPECT_EQ(second.width, std::nullopt);
 		EXPECT_EQ(second.height, 200.0_cm);
-		EXPECT_EQ(second.elevation, 20.0_cm);
 
 		auto const& knife = result.walls[2];
 		EXPECT_EQ(knife.origin,
@@ -125,7 +122,6 @@ namespace plans::testing {
   length: 1
   measurement: outer
   width: -1
-  elevation: -1
   invisible: yes please
 )"sv);
 		EXPECT_THAT(names_of(result.walls), ElementsAre("valid"s));
@@ -133,7 +129,6 @@ namespace plans::testing {
 		auto const& valid = result.walls.front();
 		EXPECT_EQ(valid.measurement, measurement_line::inner);
 		EXPECT_EQ(valid.width, std::nullopt);
-		EXPECT_EQ(valid.elevation, 0.0_cm);
 		EXPECT_FALSE(valid.invisible);
 	}
 

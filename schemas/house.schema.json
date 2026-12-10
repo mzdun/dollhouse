@@ -210,11 +210,6 @@
         },
         "width": { "$ref": "#/$defs/positiveCentimeters" },
         "height": { "$ref": "#/$defs/positiveCentimeters" },
-        "elevation": {
-          "type": "number",
-          "minimum": 0,
-          "default": 0
-        },
         "invisible": {
           "type": "boolean",
           "default": false
@@ -245,7 +240,6 @@
             "properties": {
               "width": false,
               "height": false,
-              "elevation": false,
               "openings": false
             }
           }
