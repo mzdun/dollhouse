@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <limits>
 #include <optional>
+#include <plans/geometry.hpp>
 #include <plans/wall_references.hpp>
 #include <set>
 #include <tuple>
@@ -223,22 +224,6 @@ namespace plans {
 
 			return shape_of(tgt, next_A, next_B, next_direction, next_dir, next_width, def_height);
 		}
-
-		struct vec2d {
-			double x{};
-			double y{};
-
-			friend vec2d operator-(vec2d const& lhs, vec2d const& rhs) noexcept {
-				return {lhs.x - rhs.x, lhs.y - rhs.y};
-			}
-			friend double dot(vec2d const& lhs, vec2d const& rhs) noexcept { return lhs.x * rhs.x + lhs.y * rhs.y; }
-		};
-
-		vec2d as_vec(point_2d const& pt) noexcept { return {pt.x.count(), pt.y.count()}; }
-		vec2d as_vec(dir_vec const& dir) noexcept { return {dir.x, dir.y}; }
-
-		// in centimeters; the points are floats, so anything closer counts as touching
-		constexpr double touch_epsilon = 1e-3;
 
 		// How far along `ray` a face starting at `start` has to go to come out of
 		// the (convex) footprint `quad`, or nullopt if `start` is not covered by it.
