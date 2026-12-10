@@ -11,6 +11,7 @@ set(SRCS
     include/plans/materials.hpp
     include/plans/paths.hpp
     include/plans/project.hpp
+    include/plans/room_faces.hpp
     include/plans/root_file.hpp
     include/plans/settings.hpp
     include/plans/values.hpp
@@ -30,6 +31,7 @@ set(SRCS
     src/project.cpp
     src/read.cpp
     src/read.hpp
+    src/room_faces.cpp
     src/root_file.cpp
     src/settings.cpp
     src/verify.cpp
@@ -84,6 +86,7 @@ if(DOLLHOUSE_TESTING)
         tests/materials.test.cpp
         tests/paths.test.cpp
         tests/project.test.cpp
+        tests/room_faces.test.cpp
         tests/root_file.test.cpp
         tests/settings.test.cpp
         tests/verify.test.cpp
