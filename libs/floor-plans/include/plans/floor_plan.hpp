@@ -142,7 +142,6 @@ namespace plans {
 		// nothing for the defaults
 		std::optional<plans::length> width{};
 		std::optional<plans::length> height{};
-		plans::length elevation{};
 		bool invisible{};
 		std::vector<opening> openings{};
 

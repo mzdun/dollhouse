@@ -309,7 +309,6 @@ namespace plans {
 			    .measurement = measurement_of(child(node, "measurement"sv)).value_or(measurement_line::inner),
 			    .width = read::positive(child(node, "width"sv)).transform(as_cm),
 			    .height = read::positive(child(node, "height"sv)).transform(as_cm),
-			    .elevation = read::not_negative(child(node, "elevation"sv)).transform(as_cm).value_or(0.0_cm),
 			    .invisible = read::boolean(child(node, "invisible"sv)).value_or(false),
 			};
 			for (auto const& opening : items(child(node, "openings"sv))) {

@@ -46,7 +46,6 @@ namespace plans {
 			    .dir = dir,
 			    .width = width,
 			    .height = height_of(tgt, def_height),
-			    .elevation = tgt.elevation,
 			    .invisible = tgt.invisible,
 			    .openings = tgt.openings,
 			};
@@ -153,7 +152,13 @@ namespace plans {
 			std::tuple<endpoint, endpoint, dir_vec> result{};
 			auto& [next_A, next_B, next_dir] = result;
 
-			// TODO: adjust measured length if the measurement was not inner and 1/sine exists
+			if (tgt.measurement != measurement_line::inner && has_inv_sine(relative_direction)) {
+				// The measured face crosses the parent's face (w / 2) · cot α away
+				// from the midline, forward for the left face and back for the
+				// right one; the length starts at the cross-section through it.
+				auto const shift = next_width * (cos(relative_direction) / (2.0 * sin(relative_direction)));
+				next_length += tgt.measurement == measurement_line::left ? shift : -shift;
+			}
 
 			next_dir = dir_vec::from_angle(next_direction);
 			next_A = endpoint{origin_on_edge, next_dir, next_width};
@@ -188,16 +193,7 @@ namespace plans {
 		}
 
 		wall_shape child_placement::place_child() {
-			auto origin_on_edge = find_anchor_base();
-
-			if (tgt.measurement != measurement_line::inner) {
-				// fixup the length based on measurement side
-				// "move" the length along the parent wall edge
-				if (side == perceived_side) {
-				} else {
-				}
-			}
-
+			auto const origin_on_edge = find_anchor_base();
 			auto const& [next_A, next_B, next_dir] = find_AB(origin_on_edge);
 
 			return shape_of(tgt, next_A, next_B, next_direction, next_dir, next_width, def_height);

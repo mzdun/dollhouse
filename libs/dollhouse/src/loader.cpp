@@ -62,12 +62,14 @@ namespace house {
 
 			// TODO: build walls model (each point is stoppable)
 			//  - [x] wall lines
+			//  - [ ] multi-band walls
 			//  - [ ] visible wall outlines
 			//  - [ ] split floor to rooms
 			//  - [ ] remove invisible walls
+			//  - [ ] add opening holes
 			//  - [ ] build placements, fill requested_models
 			//  - [ ] enumerate and build materials for walls/plinths/moldings
-			//  - [ ] add textures paths to watcher
+			//  - [ ] add texture paths to watcher
 			//  - [ ] update house model (lock)
 
 			[[maybe_unused]] auto const placed = plans::place_walls(blueprint);

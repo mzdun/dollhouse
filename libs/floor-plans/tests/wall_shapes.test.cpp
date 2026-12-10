@@ -71,7 +71,6 @@ namespace plans::testing {
 	TEST(wall_shapes, copies_the_wall) {
 		auto tall = at("tall", 0, 0, 0, 100);
 		tall.height = as_cm(300);
-		tall.elevation = as_cm(15);
 		tall.openings.push_back({.name = "door"s, .offset = as_cm(10), .width = as_cm(80), .height = as_cm(200)});
 
 		auto const shapes = place({tall, at("default", 0, 200, 0, 100, 12)});
@@ -79,14 +78,12 @@ namespace plans::testing {
 		auto const& first = named(shapes, "tall");
 		EXPECT_EQ(first.width, as_cm(20));
 		EXPECT_EQ(first.height, as_cm(300));
-		EXPECT_EQ(first.elevation, as_cm(15));
 		EXPECT_FALSE(first.invisible);
 		EXPECT_EQ(first.openings, tall.openings);
 
 		auto const& second = named(shapes, "default");
 		EXPECT_EQ(second.width, as_cm(12));
 		EXPECT_EQ(second.height, as_cm(250));
-		EXPECT_EQ(second.elevation, length{});
 		EXPECT_TRUE(second.openings.empty());
 	}
 
@@ -226,5 +223,33 @@ namespace plans::testing {
 		EXPECT_POINT(named(before, "middle").A.origin, 100, 0);
 		EXPECT_POINT(named(after, "middle").A.origin, 100, 0);
 		EXPECT_EQ(named(before, "middle"), named(after, "middle"));
+	}
+
+	wall measured(std::string name, double degrees, measurement_line line) {
+		auto result = from(std::move(name), "parent", wall_side::right, 100, 100);
+		result.direction = as_deg(degrees);
+		result.measurement = line;
+		return result;
+	}
+
+	TEST(wall_shapes, measured_along_a_face_of_a_slanted_child) {
+		// every child's midline crosses the right face of "parent" at (100, 10),
+		// its faces 10 * cot 45° = 10 cm further on or back along it
+		auto const shapes = place({
+		    at("parent", 0, 0, 0, 400),
+		    measured("inner", 45, measurement_line::inner),
+		    measured("left", 45, measurement_line::left),
+		    measured("right", 45, measurement_line::right),
+		    measured("left-back", 135, measurement_line::left),
+		});
+
+		// from the midline of the parent at (90, 0)
+		EXPECT_POINT(named(shapes, "inner").B.origin, 160.711, 70.711);
+		// 110 cm from the face crossing, the left face starts further on
+		EXPECT_POINT(named(shapes, "left").B.origin, 177.782, 87.782);
+		// 90 cm from the face crossing, the right face starts closer
+		EXPECT_POINT(named(shapes, "right").B.origin, 163.640, 73.640);
+		// turned the other way, the left face is the one starting closer
+		EXPECT_POINT(named(shapes, "left-back").B.origin, 36.360, 73.640);
 	}
 }  // namespace plans::testing

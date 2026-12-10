@@ -82,7 +82,6 @@ namespace plans {
 		// 0 for an invisible wall, like the width
 		length width{};
 		length height{};
-		length elevation{};
 		bool invisible{};
 		// as the wall declares them
 		std::vector<opening> openings{};
