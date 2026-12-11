@@ -105,10 +105,11 @@ namespace plans::testing {
 		auto const model = model_of({at("lone", 0, 0, 0, 100)});
 		ASSERT_EQ(model.nodes.size(), 1u);
 		ASSERT_EQ(model.meshes.size(), 2u);
-		ASSERT_EQ(model.materials.size(), 2u);
+		ASSERT_EQ(model.materials.size(), 3u);
 		EXPECT_EQ(model.nodes.front().meshes, (std::vector<size_t>{0, 1}));
 		EXPECT_EQ(model.meshes[1].material, 1u);
 		EXPECT_EQ(model.materials[1].base_color, (glm::vec4{0.0f, 0.0f, 0.0f, 1.0f}));
+		EXPECT_EQ(model.materials[2].base_color, (glm::vec4{1.0f, 1.0f, 1.0f, 1.0f}));
 
 		auto const& mesh = model.meshes.front();
 		EXPECT_EQ(mesh.positions.size(), 16u);
@@ -134,7 +135,7 @@ namespace plans::testing {
 		auto walls = square_room();
 		walls.push_back(at("frame", 80, 20, 0, 40, 120));
 		auto const model = model_of(std::move(walls));
-		ASSERT_EQ(model.meshes.size(), 2u);
+		ASSERT_EQ(model.meshes.size(), 3u);
 		for (auto const& mesh : model.meshes) {
 			ASSERT_EQ(mesh.indices.size() % 3, 0u);
 			ASSERT_EQ(mesh.normals.size(), mesh.positions.size());
@@ -152,7 +153,7 @@ namespace plans::testing {
 	TEST(rough_model, plugs_close_the_walls_around_the_room) {
 		// 220 by 220 around, 180 by 180 inside
 		auto const model = model_of(square_room());
-		ASSERT_EQ(model.meshes.size(), 2u);
+		ASSERT_EQ(model.meshes.size(), 3u);
 		auto const& plugs = model.meshes[1];
 		EXPECT_NEAR(area_of(plugs, 2.5f, up), 1.6f, near);
 		EXPECT_NEAR(area_of(plugs, 0.0f, down), 1.6f, near);
@@ -166,7 +167,7 @@ namespace plans::testing {
 		auto walls = square_room();
 		walls.push_back(at("frame", 80, 20, 0, 40, 120));
 		auto const model = model_of(std::move(walls));
-		ASSERT_EQ(model.meshes.size(), 2u);
+		ASSERT_EQ(model.meshes.size(), 3u);
 
 		// the frame, 40 by 20, closed at its own height
 		auto const& wall_mesh = model.meshes.front();
@@ -180,6 +181,40 @@ namespace plans::testing {
 		EXPECT_NEAR(area_of(plugs, 2.5f, up), 1.6f, near);
 		EXPECT_NEAR(area_of(plugs, 1.2f, up), 0.0f, near);
 		EXPECT_NEAR(area_of(plugs, 0.0f, down), 1.68f, near);
+	}
+
+	TEST(rough_model, room_has_a_white_floor_and_ceiling) {
+		// 180 by 180 inside
+		auto const model = model_of(square_room());
+		ASSERT_EQ(model.meshes.size(), 3u);
+		auto const& rooms = model.meshes[2];
+		EXPECT_EQ(rooms.material, 2u);
+		EXPECT_NEAR(area_of(rooms, 0.0f, up), 3.24f, near);
+		EXPECT_NEAR(area_of(rooms, 2.5f, down), 3.24f, near);
+		EXPECT_NEAR(area_of(rooms, 0.0f, down) + area_of(rooms, 2.5f, up), 0.0f, near);
+	}
+
+	TEST(rough_model, structures_cut_holes_in_the_floor_and_ceiling) {
+		auto walls = square_room();
+		// a pillar up to the ceiling, 40 by 20, and a frame, 40 by 20, below it
+		walls.push_back(at("pillar", 40, 100, 0, 40));
+		walls.push_back(at("frame", 120, 100, 0, 40, 120));
+		auto const model = model_of(std::move(walls));
+		ASSERT_EQ(model.meshes.size(), 3u);
+		auto const& rooms = model.meshes[2];
+		EXPECT_NEAR(area_of(rooms, 0.0f, up), 3.24f - 0.16f, near);
+		EXPECT_NEAR(area_of(rooms, 2.5f, down), 3.24f - 0.08f, near);
+	}
+
+	TEST(rough_model, open_room_has_a_floor_and_no_ceiling) {
+		// the south wall is lower than the others
+		auto walls = square_room();
+		walls[2].height = as_cm(120);
+		auto const model = model_of(std::move(walls));
+		ASSERT_EQ(model.meshes.size(), 3u);
+		auto const& rooms = model.meshes[2];
+		EXPECT_GT(area_of(rooms, 0.0f, up), 3.0f);
+		EXPECT_NEAR(area_of(rooms, 2.5f, down), 0.0f, near);
 	}
 
 	TEST(rough_model, face_behind_a_lower_wall_starts_above_it) {
