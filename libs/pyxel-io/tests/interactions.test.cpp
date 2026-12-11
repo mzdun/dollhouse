@@ -467,6 +467,14 @@ namespace pyxel::io::testing {
 
 	// a group or a slot, whose every change is left out, is not in the state
 	// at all: re-exported, it would be written as an empty list
+	TEST(interactions_parse, newer_minor_version_of_a_light_ignores_unknown_keys) {
+		auto const result = parse(R"([{"name": "lamp", "version": "1.3", "colour": "red"}])", lights);
+		EXPECT_EQ(result.objects, (active_objects{light_active_object{.name = "lamp"}}));
+		EXPECT_EQ(result.notes, (std::vector<note>{{.object = "lamp",
+		                                            .what = note::ignored,
+		                                            .reason = "version 1.3 is newer; left out: key `colour`"}}));
+	}
+
 	TEST(interactions_parse, nothing_left_of_a_change_leaves_no_target) {
 		auto const result = parse(R"([{
 			"name": "newer", "version": "1.1",
@@ -531,6 +539,32 @@ namespace pyxel::io::testing {
 		                            dropped("target", "has a wire of `on`, which is not a reference to a slot"),
 		                            dropped("targets", "has a wire of `on`, which is not a reference to a slot"),
 		                            dropped("empty", "has an empty list of wires of `on`"),
+		                        }));
+	}
+
+	TEST(interactions_parse, more_shapes_which_do_not_fit_are_dropped) {
+		auto const result = parse(R"([
+			{"name": "lamp", "version": "1.0", "colour": "red"},
+			{"name": "way", "version": "1.0", "slots": [{"name": "n", "type": "boolean", "direction": "sideways"}]},
+			{"name": "flag", "version": "1.0", "slots": [{"name": "n", "type": "boolean", "direction": "input", "default": 1}]},
+			{"name": "depth", "version": "1.0", "slots": [{"name": "n", "type": "length", "direction": "input", "default": "deep"}]},
+			{"name": "ratio", "version": "1.0", "slots": [{"name": "n", "type": "float", "direction": "input", "default": "half"}]},
+			{"name": "guess", "version": "1.0", "states": {"s": {"$n": [{"set": "text"}]}}},
+			{"name": "when", "version": "1.0", "actions": [{"label": "Go", "then": "b"}]},
+			{"name": "rule", "version": "1.0", "transitions": {"*": 1}}
+		])",
+		                          lights);
+
+		EXPECT_TRUE(result.objects.empty());
+		EXPECT_EQ(result.notes, (std::vector<note>{
+		                            dropped("lamp", "has an unknown key `colour`"),
+		                            dropped("way", "has an unknown direction `sideways` of slot `n`"),
+		                            dropped("flag", "has slot `n` with a default, which is not a boolean"),
+		                            dropped("depth", "has slot `n` with a default, which is not a length"),
+		                            dropped("ratio", "has slot `n` with a default, which is not a float"),
+		                            dropped("guess", "sets `$n` in state `s` to a value of a wrong type"),
+		                            dropped("when", "has action `Go` with no `when`"),
+		                            dropped("rule", "has a transition of `*`, which is not a string"),
 		                        }));
 	}
 

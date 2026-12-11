@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <fstream>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -42,6 +43,28 @@ namespace pyxel::io::sources::testing {
 		EXPECT_TRUE(result[1].exists);  // found once stays found
 		EXPECT_TRUE(result[0].path.is_absolute());
 		EXPECT_EQ(result[0].stats, std::nullopt);  // there is no such file
+	}
+
+	TEST(file_list, keeps_a_name_too_long_to_resolve) {
+		auto const dir = std::filesystem::temp_directory_path();
+		auto const name = std::string(1000, 'a');
+		file_list files{};
+		files.add(dir / name, false);
+
+		auto const result = std::move(files).take();
+		ASSERT_EQ(result.size(), 1u);
+		EXPECT_EQ(result[0].path, (std::filesystem::absolute(dir) / name).lexically_normal());
+		EXPECT_FALSE(result[0].exists);
+	}
+
+	TEST(recording_io_system, compares_paths_as_the_disk_does) {
+		file_list files{};
+		recording_io_system io{files};
+		auto const dir = std::filesystem::temp_directory_path();
+		auto const one = (dir / "a.gltf").string();
+		auto const other = (dir / "b.gltf").string();
+		EXPECT_TRUE(io.ComparePaths(one.c_str(), one.c_str()));
+		EXPECT_FALSE(io.ComparePaths(one.c_str(), other.c_str()));
 	}
 
 	TEST(stats_of, follows_the_file) {
