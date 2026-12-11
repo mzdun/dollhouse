@@ -2,10 +2,13 @@
 // This code is licensed under MIT license (see LICENSE for details)
 
 #include <gtest/gtest.h>
+#include <rapidjson/document.h>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <glm/gtc/matrix_transform.hpp>
 #include <numbers>
 #include <optional>
 #include <pyxel/gfx/group.hpp>
@@ -15,6 +18,7 @@
 #include <pyxel/io/export.hpp>
 #include <pyxel/io/import.hpp>
 #include <pyxel/io/pose.hpp>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -146,6 +150,81 @@ namespace pyxel::io::testing {
 		gfx::loaded_model const empty{};
 		EXPECT_THROW(write_posed(source, dir / "copy.gltf", empty, {}), std::runtime_error);
 		EXPECT_THROW(write_posed(dir / "missing.gltf", dir / "copy.gltf", empty, {}), std::runtime_error);
+	}
+
+	TEST(write_posed, json_which_is_not_gltf_throws) {
+		auto const dir = temp_dir();
+		auto const source = dir / "object.gltf";
+		std::ofstream{source} << "{}";
+
+		gfx::loaded_model const empty{};
+		EXPECT_THROW(write_posed(source, dir / "copy.gltf", empty, {}), std::runtime_error);
+	}
+
+	TEST(write_posed, binary_with_no_chunks_throws) {
+		auto const dir = temp_dir();
+		auto const source = dir / "empty.glb";
+		{
+			// the header alone: "glTF", version 2, 12 bytes in all
+			std::ofstream out{source, std::ios::binary};
+			std::uint32_t const header[] = {0x46546C67, 2, 12};
+			out.write(reinterpret_cast<char const*>(header), sizeof(header));
+		}
+
+		gfx::loaded_model const empty{};
+		try {
+			write_posed(source, dir / "copy.glb", empty, {});
+			FAIL() << "a binary with no chunks was copied";
+		} catch (std::runtime_error const& error) {
+			EXPECT_NE(std::string_view{error.what()}.find("the binary does not start with JSON"),
+			          std::string_view::npos)
+			    << error.what();
+		}
+	}
+
+	// a node moved by its translation, rotation and scale, with a buffer
+	// in a data URI, which stays as it is in another directory
+	TEST(write_posed, trs_nodes_and_data_uris) {
+		auto const dir = temp_dir();
+		auto const source = dir / "trs.gltf";
+		std::ofstream{source} << R"({
+	"asset": {"version": "2.0"},
+	"buffers": [{"uri": "data:application/octet-stream;base64,AAAA", "byteLength": 3}],
+	"scene": 0,
+	"scenes": [{"nodes": [0]}],
+	"nodes": [{"name": "turned", "translation": [1, 2, 3], "rotation": [0, 0, 1, 0], "scale": [2, 2, 2]}]
+})";
+		auto const target = dir / "posed" / "trs.gltf";
+		std::filesystem::create_directories(target.parent_path());
+
+		gfx::loaded_model model{};
+		model.nodes.push_back({.name = "turned"});
+		std::vector<glm::dmat4> const moves{glm::translate(glm::dmat4{1.0}, {0.0, 0.0, 1.0})};
+		write_posed(source, target, model, moves);
+
+		std::ifstream in{target, std::ios::binary};
+		std::ostringstream buffer{};
+		buffer << in.rdbuf();
+		rapidjson::Document doc{};
+		doc.Parse(buffer.str().c_str());
+		ASSERT_FALSE(doc.HasParseError());
+
+		EXPECT_STREQ(doc["buffers"][0]["uri"].GetString(), "data:application/octet-stream;base64,AAAA");
+
+		auto const& node = doc["nodes"][0];
+		EXPECT_FALSE(node.HasMember("translation"));
+		EXPECT_FALSE(node.HasMember("rotation"));
+		EXPECT_FALSE(node.HasMember("scale"));
+		ASSERT_TRUE(node.HasMember("matrix"));
+		std::vector<double> matrix{};
+		for (auto const& value : node["matrix"].GetArray())
+			matrix.push_back(value.GetDouble());
+		// half a turn around z, twice as large, then moved by (1, 2, 3) and
+		// the move of the pose, 1 along z, scaled twice
+		std::vector<double> const expected{-2, 0, 0, 0, 0, -2, 0, 0, 0, 0, 2, 0, 1, 2, 5, 1};
+		ASSERT_EQ(matrix.size(), expected.size());
+		for (size_t index = 0; index < expected.size(); ++index)
+			EXPECT_NEAR(matrix[index], expected[index], 1e-9) << index;
 	}
 
 	TEST(write_posed, missing_node_throws) {

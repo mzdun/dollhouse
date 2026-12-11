@@ -5,6 +5,7 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 #include <array>
+#include <assimp/DefaultLogger.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -36,6 +37,7 @@
 #include <stb_image_write.h>
 
 #include "images.hpp"
+#include "import_log.hpp"
 #include "shininess.hpp"
 
 namespace pyxel::io {
@@ -844,5 +846,21 @@ namespace pyxel::io::testing {
 			EXPECT_EQ(copy.sources(),
 			          (std::vector<source_file>{sources[0], {.path = sources[1].path, .exists = false}}));
 		}
+	}
+
+	TEST(import_log, takes_no_streams) {
+		std::vector<log_line> lines{};
+		import_log::capture const capture{lines};
+		auto* logger = Assimp::DefaultLogger::get();
+		EXPECT_FALSE(logger->attachStream(nullptr, Assimp::Logger::Warn));
+		EXPECT_FALSE(logger->detachStream(nullptr, Assimp::Logger::Warn));
+
+		logger->warn("captured");
+		auto const severity = logger->getLogSeverity();
+		logger->setLogSeverity(Assimp::Logger::VERBOSE);
+		logger->verboseDebug("verbose");
+		logger->setLogSeverity(severity);
+		EXPECT_EQ(lines, (std::vector<log_line>{{.level = log_line::warning, .text = "captured"},
+		                                        {.level = log_line::verbose, .text = "verbose"}}));
 	}
 }  // namespace pyxel::io::testing

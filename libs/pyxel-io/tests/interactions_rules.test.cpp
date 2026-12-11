@@ -337,6 +337,36 @@ namespace pyxel::io::testing {
 		}
 	}
 
+	TEST(interactions_rules, wires_name_the_types_which_do_not_match) {
+		auto const relay = geo_active_object{
+		    .name = "relay",
+		    .slots = {slot{"angle", slot_type::boolean, direction::input},
+		              slot{"length", slot_type::boolean, direction::input},
+		              slot{"offset", slot_type::boolean, direction::input},
+		              slot{"float", slot_type::boolean, direction::input}},
+		};
+		auto const source = geo_active_object{
+		    .name = "source",
+		    .slots = {slot{"angle", slot_type::angle, direction::output},
+		              slot{"length", slot_type::length, direction::output},
+		              slot{"offset", slot_type::offset, direction::output},
+		              slot{"float", slot_type::floating, direction::output}},
+		    .wires = {{"angle", "relay"}, {"length", "relay"}, {"offset", "relay"}, {"float", "relay"}},
+		};
+
+		EXPECT_EQ(reasons({source, relay}),
+		          (strings{
+		              "has a wire from `angle` to `relay`, which names slot `angle` of `relay`, which is a boolean, "
+		              "not a angle",
+		              "has a wire from `length` to `relay`, which names slot `length` of `relay`, which is a "
+		              "boolean, not a length",
+		              "has a wire from `offset` to `relay`, which names slot `offset` of `relay`, which is a "
+		              "boolean, not a offset",
+		              "has a wire from `float` to `relay`, which names slot `float` of `relay`, which is a boolean, "
+		              "not a float",
+		          }));
+	}
+
 	TEST(interactions_rules, export_fails_on_problems) {
 		gfx::group root{};
 		auto& frame = root.add_group({.name = "frame"});
