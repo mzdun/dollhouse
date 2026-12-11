@@ -107,4 +107,14 @@ namespace pyxel::testing {
 		view.set_subject(bigger);
 		EXPECT_GT(view.camera().far_plane, inside.far_plane);
 	}
+
+	TEST(free_flight, field_of_view_reaches_the_camera) {
+		free_flight view{};
+		EXPECT_EQ(doom_fov_y(), view.fov_y());
+
+		auto const wide = math::radians{pi / 2.0};
+		view.set_fov_y(wide);
+		EXPECT_EQ(wide, view.fov_y());
+		EXPECT_EQ(wide, view.camera().fov_y);
+	}
 }  // namespace pyxel::testing

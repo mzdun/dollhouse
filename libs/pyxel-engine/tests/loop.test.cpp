@@ -13,6 +13,7 @@
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 namespace pyxel::app::testing {
@@ -222,6 +223,42 @@ namespace pyxel::app::testing {
 
 		app.set_title("after");
 		EXPECT_EQ("during", backends.window_.title_);
+	}
+
+	TEST(loop, window_api_reaches_window_while_running) {
+		journal log{};
+		fake_stack backends{log};
+		backends.platform_.script = {{}};
+		test_app app{log};
+
+		std::vector<std::optional<std::filesystem::path>> chosen{};
+		auto const ask = [&](test_app& self) {
+			self.open_file({.location = "models"},
+			               [&](std::optional<std::filesystem::path> path) { chosen.push_back(std::move(path)); });
+		};
+
+		app.raise_window();
+		ask(app);
+		EXPECT_EQ((extent{}), app.pixel_size());
+		EXPECT_EQ((extent{}), app.window_size());
+
+		app.on_update = [&](test_app& self) {
+			self.raise_window();
+			ask(self);
+			EXPECT_EQ((extent{1280, 800}), self.pixel_size());
+			EXPECT_EQ((extent{640, 400}), self.window_size());
+		};
+		app.run(backends);
+
+		EXPECT_EQ(1, backends.window_.raised_);
+		EXPECT_EQ(std::filesystem::path{"models"}, backends.window_.dialog_at_);
+		EXPECT_THAT(chosen, ElementsAre(std::nullopt, std::filesystem::path{"chosen.glb"}));
+	}
+
+	TEST(loop, renderer_outputs_sdr_by_default) {
+		journal log{};
+		fake_renderer renderer{log};
+		EXPECT_THAT(renderer.outputs(), ElementsAre(output_mode::sdr));
 	}
 
 	TEST(loop, ui_keeps_the_input_it_wants) {
@@ -548,6 +585,21 @@ namespace pyxel::app::testing {
 		app.settings_changed();
 		app.run(backends);
 		app.write_settings();
+	}
+
+	TEST(settings, current_settings_read_the_file_again) {
+		temp_dir dir{};
+		journal log{};
+		settings_app app{log};
+		EXPECT_EQ(settings{}, app.current_settings());  // no path, no file
+
+		app.file = dir.path / ".settings";
+		app.read_settings();
+		ASSERT_TRUE(write_text(app.file, "[other]\nvalue = by another instance\n"));
+		auto const current = app.current_settings();
+		auto const* other = current.find("other");
+		ASSERT_NE(nullptr, other);
+		EXPECT_EQ("by another instance", other->get("value"));
 	}
 
 	TEST(main, opens_the_window_where_it_was_left) {

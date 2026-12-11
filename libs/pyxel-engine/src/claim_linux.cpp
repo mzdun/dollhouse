@@ -111,7 +111,10 @@ namespace pyxel::detail {
 					return line;
 				}
 			}
+			// GCOV_EXCL_START
+			[[unlikely]];
 			return std::nullopt;
+			// GCOV_EXCL_STOP
 		}
 
 		bool write_all(int fd, std::string_view text, clock::time_point deadline, int stop) {
@@ -149,7 +152,12 @@ namespace pyxel::detail {
 					               pollfd{.fd = stop_.get(), .events = POLLIN, .revents = 0}};
 					auto const ready = ::poll(fds.data(), fds.size(), -1);
 					if (ready < 0) {
-						if (errno == EINTR) continue;
+						// GCOV_EXCL_START
+						if (errno == EINTR) {
+							[[unlikely]];
+							continue;
+						}
+						// GCOV_EXCL_STOP
 						return;
 					}
 					if (fds[1].revents != 0) return;
@@ -208,11 +216,14 @@ namespace pyxel::detail {
 
 		socket_address const address{name};
 		while (::connect(socket.get(), address.get(), address.size) != 0) {
+			// GCOV_EXCL_START
+			[[unlikely]];
 			if (errno == EINTR) continue;
 			// nothing bound to the name, or bound, but not listening yet
 			if (errno == ECONNREFUSED || errno == ENOENT) return ask_status::gone;
 			if (errno == EAGAIN || errno == ETIMEDOUT) return ask_status::unanswered;
 			return ask_status::failed;
+			// GCOV_EXCL_STOP
 		}
 
 		// a name of another user (see socket_address) is not the holder

@@ -190,6 +190,33 @@ namespace pyxel::input::testing {
 		EXPECT_EQ(input.value(zoom_in, frame), axis_value{.moved = 1.0f});
 	}
 
+	TEST(bindings, wheel_goes_sideways) {
+		bindings input{};
+		input.add_cmd_mappings(turn_right, mouse_wheel::right);
+		input.add_cmd_mappings(turn_left, mouse_wheel::left);
+
+		input.handle(app::mouse_wheel_scrolled{.dx = 2.0f});
+		EXPECT_EQ(input.value(turn_right, frame), axis_value{.moved = 2.0f});
+		EXPECT_EQ(input.value(turn_left, frame), axis_value{});
+		input.handle(app::mouse_wheel_scrolled{.dx = -5.0f});
+		EXPECT_EQ(input.value(turn_right, frame), axis_value{});
+		EXPECT_EQ(input.value(turn_left, frame), axis_value{.moved = 3.0f});
+	}
+
+	TEST(bindings, held_gamepad_button_counts_the_time) {
+		bindings input{};
+		input.add_cmd_mappings(zoom_in, gamepad_button::south, key::z);
+
+		EXPECT_EQ(input.value(zoom_in, frame), axis_value{});
+		input.handle(app::gamepad_button_pressed{.gamepad = 1, .button = gamepad_button::south});
+		EXPECT_EQ(input.value(zoom_in, frame), axis_value{.held = 0.5f});
+		input.handle(app::gamepad_button_released{.gamepad = 1, .button = gamepad_button::south});
+		EXPECT_EQ(input.value(zoom_in, frame), axis_value{});
+
+		input.handle(app::key_pressed{.key = key::z});
+		EXPECT_EQ(input.value(zoom_in, frame), axis_value{.held = 0.5f});
+	}
+
 	TEST(bindings, update_calls_the_listeners_and_forgets_the_motion) {
 		bindings input{};
 		std::vector<axis_value> seen{};

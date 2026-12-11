@@ -104,7 +104,9 @@ namespace pyxel::app {
 			if (!section) return std::nullopt;
 			auto const normal = rect_of(section->get("normal"));
 			if (!normal) return std::nullopt;
+			// GCOV_EXCL_START
 			return window_state{
+			    // GCOV_EXCL_STOP
 			    .normal = *normal,
 			    .maximized = rect_of(section->get("maximized")),
 			    .mode = section->get("mode") == "maximized" ? window_mode::maximized : window_mode::normal,

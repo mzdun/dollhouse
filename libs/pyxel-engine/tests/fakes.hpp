@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <deque>
+#include <filesystem>
 #include <functional>
 #include <optional>
 #include <pyxel/app/application.hpp>
@@ -35,6 +36,17 @@ namespace pyxel::app::testing {
 		// each lock_mouse(), in order
 		std::vector<bool> mouse_locks_{};
 		void lock_mouse(bool locked) override { mouse_locks_.push_back(locked); }
+
+		int raised_{0};
+		void raise() override { ++raised_; }
+
+		// the location of the last dialog; the file chosen is `chosen_`
+		std::optional<std::filesystem::path> dialog_at_{};
+		std::filesystem::path chosen_{"chosen.glb"};
+		void open_file(open_file_options const& options, open_file_callback done) override {
+			dialog_at_ = options.location;
+			done(chosen_);
+		}
 	};
 
 	// each poll() hands over the next batch of events; once the script runs

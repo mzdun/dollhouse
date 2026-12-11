@@ -345,4 +345,23 @@ namespace pyxel::testing {
 		dir.write("textures/wood.png", "png");
 		EXPECT_TRUE(changed.try_acquire_for(2s));
 	}
+
+	TEST(watcher, native_backend_polls_after_its_directory_is_gone) {
+		temp_dir dir{"pyxel-watcher-dir-gone-test"};
+		std::filesystem::create_directories(dir.path / "textures");
+		auto const texture = dir.write("textures/wood.png", "png");
+		std::counting_semaphore<> changed{0};
+		watcher watch{[&] { changed.release(); }, 20ms};
+		watch.watch({temp_dir::source(texture)}, mode::replace);
+		EXPECT_FALSE(changed.try_acquire_for(200ms));
+
+		// the system stops telling about the directory removed
+		std::filesystem::remove_all(texture.parent_path());
+		EXPECT_TRUE(changed.try_acquire_for(2s));
+
+		// the watcher polls, as nothing listens there anymore
+		std::filesystem::create_directories(texture.parent_path());
+		dir.write("textures/wood.png", "png");
+		EXPECT_TRUE(changed.try_acquire_for(2s));
+	}
 }  // namespace pyxel::testing
