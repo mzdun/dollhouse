@@ -452,6 +452,49 @@ namespace plans::testing {
 		EXPECT_EQ(hidden, 1u);
 	}
 
+	TEST(wall_faces, taller_wall_shows_above_a_lower_one_sunk_into_it) {
+		// the frame from 5 to 25, its back 5 cm deep in the north wall
+		auto walls = square_room();
+		auto sunk = at("frame", 80, 15, 0, 40);
+		sunk.height = as_cm(120);
+		walls.push_back(sunk);
+		auto const cycles = cycles_of(std::move(walls));
+		ASSERT_EQ(cycles.size(), 2u);
+		for (auto const& cycle : cycles) {
+			expect_closed(cycle);
+		}
+
+		// the back of the frame is inside the north wall
+		EXPECT_FALSE(find(cycles, {80, 5, 120, 5, true}));
+
+		// the north wall inside the frame still shows above it
+		auto const behind = find(cycles, {120, 10, 80, 10, true});
+		ASSERT_TRUE(behind);
+		auto const& cycle = cycles[behind->cycle];
+		auto const& face = cycle[behind->index];
+		ASSERT_TRUE(face.hidden_below);
+		EXPECT_NEAR(face.hidden_below->count(), 120, near);
+		ASSERT_GT(behind->index, 0u);
+		EXPECT_TRUE(matches(cycle[behind->index - 1], {190, 10, 120, 10, true}));
+
+		// the room walks around what sticks out of the wall
+		EXPECT_TRUE(find(cycles, {120, 10, 120, 25, false}));
+		EXPECT_TRUE(find(cycles, {120, 25, 80, 25, true}));
+		EXPECT_TRUE(find(cycles, {80, 25, 80, 10, false}));
+	}
+
+	TEST(wall_faces, wall_as_tall_sunk_into_another_hides_its_face) {
+		auto walls = square_room();
+		walls.push_back(at("frame", 80, 15, 0, 40));
+		auto const cycles = cycles_of(std::move(walls));
+		EXPECT_FALSE(find(cycles, {120, 10, 80, 10, true}));
+		for (auto const& cycle : cycles) {
+			for (auto const& face : cycle) {
+				EXPECT_FALSE(face.hidden_below);
+			}
+		}
+	}
+
 	TEST(wall_faces, wall_as_tall_hides_the_face_behind_it) {
 		auto const cycles = room_with_frame(250);
 		ASSERT_EQ(cycles.size(), 2u);

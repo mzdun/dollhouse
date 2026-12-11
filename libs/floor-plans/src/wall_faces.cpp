@@ -164,18 +164,36 @@ namespace plans {
 			return true;
 		}
 
+		// how much of a face the walls around it hide
+		struct burial {
+			// a wall at least as tall as the face's own wall hides all of it
+			bool whole{};
+			// the tallest of the lower walls, which hide the face up to their height
+			std::optional<length> below{};
+		};
+
 		// After split_crossing_faces(), no face crosses an edge of a wall between
 		// its ends, so it lies wholly inside a wall, wholly outside it, or along
 		// its edge, and its midpoint tells which. Checking the ends alone would
 		// miss a face running across a wall from one of its faces to the other.
-		bool fully_inside(wall_face const& face, std::span<wall_shape const> const& placed_walls) {
+		// A wall lower than the face's own one, like an installation frame sunk
+		// into a full wall, hides the face only up to its height.
+		burial buried_in(wall_face const& face, std::span<wall_shape const> const& placed_walls) {
+			burial result{};
+			auto const& own = placed_walls[face.parent];
 			auto const middle = 0.5 * (as_vec(face.A) + as_vec(face.B));
 			for (size_t index = 0; index < placed_walls.size(); ++index) {
 				if (index == face.parent) continue;
-				if (strictly_inside(placed_walls[index], middle)) return true;
+				auto const& wall = placed_walls[index];
+				if (!strictly_inside(wall, middle)) continue;
+				if (own.invisible || wall.height.count() >= own.height.count() - touch_epsilon) {
+					result.whole = true;
+					break;
+				}
+				if (!result.below || result.below->count() < wall.height.count()) result.below = wall.height;
 			}
 
-			return false;
+			return result;
 		}
 
 		// Splits every face where another one crosses it, ends on it or runs along
@@ -237,7 +255,19 @@ namespace plans {
 		}
 
 		void drop_hidden_faces(std::vector<wall_face>& faces, std::span<wall_shape const> const& placed_walls) {
-			std::erase_if(faces, [placed_walls](wall_face const& face) { return fully_inside(face, placed_walls); });
+			std::vector<std::optional<length>> buried_below{};
+			{
+				std::vector<wall_face> visible{};
+				visible.reserve(faces.size());
+				buried_below.reserve(faces.size());
+				for (auto& face : faces) {
+					auto const burial = buried_in(face, placed_walls);
+					if (burial.whole) continue;
+					visible.push_back(std::move(face));
+					buried_below.push_back(burial.below);
+				}
+				faces = std::move(visible);
+			}
 
 			// Two faces on the same line, walked in opposite directions, stand
 			// back to back, e.g. the end of a wall and the face of the wall it
@@ -246,7 +276,7 @@ namespace plans {
 			// invisible wall itself.
 			std::vector<bool> dropped(faces.size());
 			std::vector<bool> conflicts(faces.size());
-			std::vector<std::optional<length>> hidden_below(faces.size());
+			auto hidden_below = std::move(buried_below);
 
 			// Of two faces back to back, the face of a lower wall is gone, but
 			// the face of a taller one still shows above the lower wall.
