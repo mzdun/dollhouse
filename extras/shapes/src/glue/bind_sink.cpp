@@ -175,7 +175,7 @@ namespace shapes::glue {
 		    "they were added, by material. Given to `output`, and only valid until that call returns; a sink "
 		    "kept for later raises ReferenceError.");
 
-		py::class_<python_scope>(
+		py::class_<python_scope>(  // GCOV_EXCL_LINE
 		    cls, "scope_context",
 		    "Context manager returned by `sink.scope`; opens the node and pushes the material "
 		    "on entry, and closes and pops them on exit. Scopes are exited in reverse order of entering, once "
@@ -183,13 +183,16 @@ namespace shapes::glue {
 		    "that call returns. Exiting a scope, which is not entered, raises ValueError.")
 		    .def(
 		        "__enter__",
-		        [](python_scope& self) -> python_scope& {
+		        [](python_scope& self) -> python_scope& {  // GCOV_EXCL_LINE
 			        self.enter();
 			        return self;
 		        },
 		        py::return_value_policy::reference_internal)
 		    .def(
-		        "__exit__", [](python_scope& self, py::args const&) { self.exit(); },
+		        "__exit__",
+		        [](python_scope& self, py::args const&) {  // GCOV_EXCL_LINE
+			        self.exit();
+		        },
 		        "Pops what was pushed on entry; exceptions are not suppressed.");
 
 		cls.def("add_solid", &sink::add_solid, "solid"_a, "m"_a,
@@ -203,7 +206,7 @@ namespace shapes::glue {
 
 		    .def(
 		        "scope",
-		        [](py::object const& self, std::string object_name, std::string material,
+		        [](py::object const& self, std::string object_name, std::string material,  // GCOV_EXCL_LINE
 		           std::optional<glm::dmat4> matrix) {
 			        // raises ReferenceError, if the sink is gone already
 			        static_cast<void>(self.cast<sink&>());

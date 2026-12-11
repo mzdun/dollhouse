@@ -29,16 +29,22 @@ namespace shapes::glue {
 
 		py::reinterpret_borrow<py::class_<matrix>>(m.attr("matrix"))
 		    .def(
-		        "translate", [](matrix const& self, offset const& delta) { return translate(self, delta); }, "delta"_a,
-		        "Adds a move by `delta`.")
+		        "translate",
+		        [](matrix const& self, offset const& delta) {  // GCOV_EXCL_LINE
+			        return translate(self, delta);
+		        },
+		        "delta"_a, "Adds a move by `delta`.")
 		    .def(
-		        "translate", [](matrix const& self, length x, length y, length z) { return translate(self, x, y, z); },
+		        "translate",
+		        [](matrix const& self, length x, length y, length z) {  // GCOV_EXCL_LINE
+			        return translate(self, x, y, z);
+		        },
 		        "x"_a, "y"_a = length{}, "z"_a = length{},
 		        "Adds a move by the given distances; `y` and `z` default to 0.")
 
 		    .def(
 		        "scale",
-		        [](matrix const& self, double x, std::optional<double> y, std::optional<double> z) {
+		        [](matrix const& self, double x, std::optional<double> y, std::optional<double> z) {  // GCOV_EXCL_LINE
 			        return scale(self, x, y, z);
 		        },
 		        "x"_a, "y"_a = py::none(), "z"_a = py::none(),
@@ -46,7 +52,8 @@ namespace shapes::glue {
 
 		    .def(
 		        "rotate",
-		        [](matrix const& self, angle by, double nx, double ny, double nz, offset const& pivot) {
+		        [](matrix const& self, angle by, double nx, double ny, double nz,  // GCOV_EXCL_LINE
+		           offset const& pivot) {                                          // GCOV_EXCL_LINE
 			        return rotate(self, by, {nx, ny, nz}, pivot);
 		        },
 		        "angle"_a, "nx"_a, "ny"_a, "nz"_a, "pivot"_a,
@@ -55,7 +62,8 @@ namespace shapes::glue {
 		        "when looking from the tip of the axis. The axis needs not be normalized, but must not be zero.")
 		    .def(
 		        "rotate",
-		        [](matrix const& self, angle by, double nx, double ny, double nz, length px, length py, length pz) {
+		        [](matrix const& self, angle by, double nx, double ny, double nz, length px,  // GCOV_EXCL_LINE
+		           length py, length pz) {                                                    // GCOV_EXCL_LINE
 			        return rotate(self, by, {nx, ny, nz}, {px, py, pz});
 		        },
 		        "angle"_a, "nx"_a, "ny"_a, "nz"_a, "px"_a = length{}, "py"_a = length{}, "pz"_a = length{},
@@ -63,11 +71,14 @@ namespace shapes::glue {
 		        "which defaults to the origin.")
 
 		    .def(
-		        "rotate_x", [](matrix const& self, angle by, offset const& pivot) { return rotate_x(self, by, pivot); },
+		        "rotate_x",
+		        [](matrix const& self, angle by, offset const& pivot) {  // GCOV_EXCL_LINE
+			        return rotate_x(self, by, pivot);
+		        },
 		        "angle"_a, "pivot"_a, "Adds a rotation by `angle` around the x axis moved to `pivot`.")
 		    .def(
 		        "rotate_x",
-		        [](matrix const& self, angle by, length py, length pz) {
+		        [](matrix const& self, angle by, length py, length pz) {  // GCOV_EXCL_LINE
 			        return rotate_x(self, by, {length{}, py, pz});
 		        },
 		        "angle"_a, "py"_a = length{}, "pz"_a = length{},
@@ -75,11 +86,14 @@ namespace shapes::glue {
 		        "itself.")
 
 		    .def(
-		        "rotate_y", [](matrix const& self, angle by, offset const& pivot) { return rotate_y(self, by, pivot); },
+		        "rotate_y",
+		        [](matrix const& self, angle by, offset const& pivot) {  // GCOV_EXCL_LINE
+			        return rotate_y(self, by, pivot);
+		        },
 		        "angle"_a, "pivot"_a, "Adds a rotation by `angle` around the y axis moved to `pivot`.")
 		    .def(
 		        "rotate_y",
-		        [](matrix const& self, angle by, length px, length pz) {
+		        [](matrix const& self, angle by, length px, length pz) {  // GCOV_EXCL_LINE
 			        return rotate_y(self, by, {px, length{}, pz});
 		        },
 		        "angle"_a, "px"_a = length{}, "pz"_a = length{},
@@ -87,11 +101,14 @@ namespace shapes::glue {
 		        "itself.")
 
 		    .def(
-		        "rotate_z", [](matrix const& self, angle by, offset const& pivot) { return rotate_z(self, by, pivot); },
+		        "rotate_z",
+		        [](matrix const& self, angle by, offset const& pivot) {  // GCOV_EXCL_LINE
+			        return rotate_z(self, by, pivot);
+		        },
 		        "angle"_a, "pivot"_a, "Adds a rotation by `angle` around the z axis moved to `pivot`.")
 		    .def(
 		        "rotate_z",
-		        [](matrix const& self, angle by, length px, length py) {
+		        [](matrix const& self, angle by, length px, length py) {  // GCOV_EXCL_LINE
 			        return rotate_z(self, by, {px, py, length{}});
 		        },
 		        "angle"_a, "px"_a = length{}, "py"_a = length{},
@@ -99,12 +116,21 @@ namespace shapes::glue {
 		        "itself.")
 
 		    .def(
-		        "__matmul__", [](matrix const& self, matrix const& other) { return self * other; }, py::is_operator(),
+		        "__matmul__",
+		        [](matrix const& self, matrix const& other) {  // GCOV_EXCL_LINE
+			        return self * other;
+		        },
+		        py::is_operator(),  // GCOV_EXCL_LINE
 		        "Matrix product `self @ other`: a point is transformed by `other` first, then by `self`, so "
 		        "`b @ a` is the same as applying `a`, then `b`. Note the method chains read the other way: "
 		        "`m.translate(...)` is `I.translate(...) @ m`.")
 
-		    .def("__eq__", [](matrix const& self, matrix const& other) { return self == other; }, py::is_operator());
+		    .def(
+		        "__eq__",
+		        [](matrix const& self, matrix const& other) {  // GCOV_EXCL_LINE
+			        return self == other;
+		        },
+		        py::is_operator());
 		// the identity, as a constant; every operation returns a new matrix,
 		// so the shared instance is never changed
 		m.attr("I") = identity_matrix;

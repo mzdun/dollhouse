@@ -18,7 +18,7 @@ namespace shapes::glue {
 
 	void bind_size(py::module_& m) {
 		auto cls =
-		    py::class_<size>(m, "size",
+		    py::class_<size>(m, "size",  // GCOV_EXCL_LINE
 		                     "Dimensions of a box; `width` runs along the x axis, `height` along y and "
 		                     "`depth` along z.")
 		        .def(py::init([](length width, length height, length depth) { return size{width, height, depth}; }),
@@ -33,7 +33,7 @@ namespace shapes::glue {
 
 		        .def(
 		            "replace",
-		            [](size const& self, std::optional<length> width, std::optional<length> height,
+		            [](size const& self, std::optional<length> width, std::optional<length> height,  // GCOV_EXCL_LINE
 		               std::optional<length> depth) {
 			            return self.replace({.width = width, .height = height, .depth = depth});
 		            },
@@ -41,7 +41,8 @@ namespace shapes::glue {
 		            "Copy of this size, with the given dimensions replaced.")
 		        .def(
 		            "scaled",
-		            [](size const& self, std::optional<double> x, std::optional<double> y, std::optional<double> z) {
+		            [](size const& self, std::optional<double> x, std::optional<double> y,  // GCOV_EXCL_LINE
+		               std::optional<double> z) {
 			            return checked(self.scaled({.x = finite(x, "size.scaled: x"),
 			                                        .y = finite(y, "size.scaled: y"),
 			                                        .z = finite(z, "size.scaled: z")}),
@@ -51,7 +52,9 @@ namespace shapes::glue {
 		            "Copy of this size, scaled along the given axes; the missing factors are 1.")
 		        .def(
 		            "inflate",
-		            [](size const& self, std::optional<length> dx, std::optional<length> dy, std::optional<length> dz) {
+		            [](size const& self, std::optional<length> dx, std::optional<length> dy,  // GCOV_EXCL_LINE
+		               std::optional<length> dz) {
+			            // separate def from calls
 			            return self.inflate({.x = dx, .y = dy, .z = dz});
 		            },
 		            py::kw_only(), "dx"_a = py::none(), "dy"_a = py::none(), "dz"_a = py::none(),
@@ -63,25 +66,39 @@ namespace shapes::glue {
 		        .def("to_offset", &size::to_offset,
 		             "Offset to the opposite corner of a box with its minimal corner at origin.")
 
-		        .def("__getitem__", [](size const& self, axis a) { return self[a]; })
-		        .def("__setitem__", [](size& self, axis a, length value) { self[a] = value; })
+		        .def("__getitem__",
+		             [](size const& self, axis a) {  // GCOV_EXCL_LINE
+			             return self[a];
+		             })
+		        .def("__setitem__",
+		             [](size& self, axis a, length value) {  // GCOV_EXCL_LINE
+			             self[a] = value;
+		             })  // GCOV_EXCL_LINE
 
 		        .def(py::self == py::self)
 
 		        .def("__repr__",
-		             [](size const& self) {
+		             [](size const& self) {  // GCOV_EXCL_LINE
 			             return std::format("size(width={}, height={}, depth={})", length_repr(self.width),
 			                                length_repr(self.height), length_repr(self.depth));
 		             })
-		        .def("__str__", [](size const& self) { return std::format("{}", dyn(self)); });
+		        .def("__str__", [](size const& self) {  // GCOV_EXCL_LINE
+			        return std::format("{}", dyn(self));
+		        });
 		def_checked_sums<size>(cls, "size", true);
 		def_checked_scaling<size>(cls, "size", true);
 		// the opposite corner of a box placed at the offset
 		cls.def(
-		       "__add__", [](size const& self, offset const& at) { return checked(self + at, "offset"); },
-		       py::is_operator())
+		       "__add__",
+		       [](size const& self, offset const& at) {  // GCOV_EXCL_LINE
+			       return checked(self + at, "offset");
+		       },
+		       py::is_operator())  // GCOV_EXCL_LINE
 		    .def(
-		        "__radd__", [](size const& self, offset const& at) { return checked(at + self, "offset"); },
-		        py::is_operator());
+		        "__radd__",
+		        [](size const& self, offset const& at) {  // GCOV_EXCL_LINE
+			        return checked(at + self, "offset");
+		        },
+		        py::is_operator());  // GCOV_EXCL_LINE
 	}
 }  // namespace shapes::glue

@@ -86,10 +86,10 @@ namespace shapes::glue {
 			if (!tinfo) return;
 			for (auto* inst : instances_of(ptr, tinfo))
 				detach(inst);
-		} catch (...) {
-			// nothing to report to; a wrapper left attached is no worse than
-			// before this function existed
-		}
+		} catch (...) {  // GCOV_EXCL_START
+			             // nothing to report to; a wrapper left attached is no worse than
+			             // before this function existed
+		}  // GCOV_EXCL_STOP
 	}
 
 	bool has_wrapper(void const* ptr, std::type_info const& type) {

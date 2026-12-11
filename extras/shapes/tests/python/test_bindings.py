@@ -16,6 +16,7 @@ from conftest import BuildModel
 from shapes import (
     I,
     area,
+    axis,
     channel,
     cm,
     deg,
@@ -80,6 +81,9 @@ class TestMatrix:
         assert turn @ move == move.rotate_z(deg(90))
         assert I @ move == move
 
+    def test_translate_by_offset(self):
+        assert I.translate(self.pivot) == I.translate(cm(1), cm(2), cm(3))
+
 
 class TestOffset:
     def test_replace(self):
@@ -89,6 +93,22 @@ class TestOffset:
 
     def test_repr(self):
         assert repr(offset(cm(1), cm(2), cm(3))) == "offset(x=cm(1), y=cm(2), z=cm(3))"
+
+    def test_str(self):
+        assert str(offset(cm(1), cm(2), cm(3))) == "(1 cm, 2 cm, 3 cm)"
+
+    def test_items(self):
+        value = offset(cm(1), cm(2), cm(3))
+        assert [value[axis.x], value[axis.y], value[axis.z]] == [cm(1), cm(2), cm(3)]
+        value[axis.y] = cm(5)
+        assert value == offset(cm(1), cm(5), cm(3))
+
+    def test_point_functions(self):
+        lhs = offset(cm(1), cm(2), cm(3))
+        rhs = offset(cm(4), cm(-2), cm(3))
+        assert shapes.distance(lhs, rhs).to_cm() == pytest.approx(5)
+        assert shapes.min_pt(lhs, rhs) == offset(cm(1), cm(-2), cm(3))
+        assert shapes.max_pt(lhs, rhs) == offset(cm(4), cm(2), cm(3))
 
     def test_free_functions(self):
         start = offset()
@@ -124,6 +144,15 @@ class TestSize:
     def test_repr(self):
         box = size(cm(1), cm(2), cm(3))
         assert repr(box) == "size(width=cm(1), height=cm(2), depth=cm(3))"
+
+    def test_str(self):
+        assert str(size(cm(1), cm(2), cm(3))) == "1 cm × 2 cm × 3 cm"
+
+    def test_items(self):
+        box = size(cm(1), cm(2), cm(3))
+        assert [box[axis.x], box[axis.y], box[axis.z]] == [cm(1), cm(2), cm(3)]
+        box[axis.x] = cm(5)
+        assert box == size(cm(5), cm(2), cm(3))
 
     def test_opposite_corner(self):
         box = size(cm(1), cm(2), cm(3))
@@ -170,6 +199,11 @@ class TestSized:
         assert box.grow_by(cm(1), cm(1), cm(1)).size == size(cm(5), cm(3), cm(4))
         assert box.scale(x=2.0).size == size(cm(10), cm(3), cm(4))
         assert box.scale(0.5).size == size(cm(5), cm(1.5), cm(2))
+
+    def test_grow_by_size(self):
+        box = Box(cm(1), cm(2), cm(3))
+        assert box.grow_by(size(cm(1), cm(-1), cm(0))) is box
+        assert box.size == size(cm(2), cm(1), cm(3))
 
     @pytest.mark.xfail(
         reason="pybind11 picks no overload of `scale` for int keyword arguments",

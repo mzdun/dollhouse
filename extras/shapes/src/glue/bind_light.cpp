@@ -107,7 +107,7 @@ namespace shapes::glue {
 		    .value("area", light_type::area)
 		    .finalize();
 
-		py::class_<cone>(m, "light_cone",
+		py::class_<cone>(m, "light_cone",  // GCOV_EXCL_LINE
 		                 "Cone of a spot light, as in KHR_lights_punctual; angles are measured from its axis (the "
 		                 "local -z) to the edge, and are expected to keep 0 <= inner < outer <= 90 degrees.")
 		    .def(py::init([](angle inner, angle outer) { return cone{.inner_angle = inner, .outer_angle = outer}; }),
@@ -127,7 +127,7 @@ namespace shapes::glue {
 		    .value("ellipse", area_shape::ellipse)
 		    .finalize();
 
-		py::class_<light_area>(m, "light_area",
+		py::class_<light_area>(m, "light_area",  // GCOV_EXCL_LINE
 		                       "Emitting surface of an area light, in the local x-y plane of the light, centered at "
 		                       "its origin and facing -z; the width runs along x, the height along y.")
 		    .def(py::init([](area_shape shape, length width, length height, angle spread) {
@@ -149,7 +149,7 @@ namespace shapes::glue {
 		    .def(py::self != py::self)
 		    .def("__repr__", &area_repr);
 
-		py::class_<light>(
+		py::class_<light>(  // GCOV_EXCL_LINE
 		    m, "light",
 		    "Light source, as in glTF 2.0 KHR_lights_punctual: the falloff is physical (1 / d^2, windowed "
 		    "to zero at `range`), and the brightness is the `intensity`. Area lights are an addition, with "

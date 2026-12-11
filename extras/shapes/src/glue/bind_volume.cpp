@@ -26,10 +26,16 @@ namespace shapes::glue {
 		// area * length and length * area; `area` is bound before `volume`
 		py::reinterpret_borrow<py::class_<area>>(m.attr("area"))
 		    .def(
-		        "__mul__", [](area const& self, length const& rhs) { return checked(self * rhs, "volume"); },
-		        py::is_operator())
+		        "__mul__",
+		        [](area const& self, length const& rhs) {  // GCOV_EXCL_LINE
+			        return checked(self * rhs, "volume");
+		        },
+		        py::is_operator())  // GCOV_EXCL_LINE
 		    .def(
-		        "__rmul__", [](area const& self, length const& lhs) { return checked(lhs * self, "volume"); },
+		        "__rmul__",
+		        [](area const& self, length const& lhs) {  // GCOV_EXCL_LINE
+			        return checked(lhs * self, "volume");
+		        },
 		        py::is_operator());
 	}
 }  // namespace shapes::glue

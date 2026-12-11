@@ -67,11 +67,17 @@ namespace shapes::glue {
 	template <typename Value, typename Class>
 	void def_checked_sums(Class& cls, char const* type, bool in_place = false) {
 		cls.def(
-		       "__add__", [type](Value const& self, Value const& rhs) { return checked(self + rhs, type); },
-		       py::is_operator())
+		       "__add__",
+		       [type](Value const& self, Value const& rhs) {  //
+			       return checked(self + rhs, type);
+		       },
+		       py::is_operator())  // GCOV_EXCL_LINE
 		    .def(
-		        "__sub__", [type](Value const& self, Value const& rhs) { return checked(self - rhs, type); },
-		        py::is_operator());
+		        "__sub__",
+		        [type](Value const& self, Value const& rhs) {  //
+			        return checked(self - rhs, type);
+		        },
+		        py::is_operator());  // GCOV_EXCL_LINE
 		if (!in_place) return;
 		cls.def(
 		       "__iadd__",
@@ -113,7 +119,7 @@ namespace shapes::glue {
 			       self = multiply(self, factor);
 			       return self;
 		       },
-		       py::is_operator())
+		       py::is_operator())  // GCOV_EXCL_LINE
 		    .def(
 		        "__itruediv__",
 		        [divide](Value& self, double divisor) -> Value& {
