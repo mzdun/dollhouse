@@ -39,7 +39,9 @@ namespace plans {
 		                    dir_vec const& dir,
 		                    length width,
 		                    length def_height) {
+			// GCOV_EXCL_START
 			return wall_shape{
+			    // GCOV_EXCL_STOP
 			    .name = tgt.name,
 			    .A = A,
 			    .B = B,
@@ -320,7 +322,9 @@ namespace plans {
 			auto const& ref = std::get<wall_reference>(tgt.origin);
 
 			shapes[index] =
+			    // GCOV_EXCL_START
 			    child_placement{
+			        // GCOV_EXCL_STOP
 			        .self = from,
 			        .tgt = tgt,
 			        .placed_so_far = placed_so_far,

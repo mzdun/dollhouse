@@ -2,6 +2,8 @@
 // This code is licensed under MIT license (see LICENSE for details)
 
 #include <gtest/gtest.h>
+#include <cmath>
+#include <numbers>
 #include <optional>
 #include <plans/blueprint.hpp>
 #include <plans/wall_shapes.hpp>
@@ -251,5 +253,59 @@ namespace plans::testing {
 		EXPECT_POINT(named(shapes, "right").B.origin, 163.640, 73.640);
 		// turned the other way, the left face is the one starting closer
 		EXPECT_POINT(named(shapes, "left-back").B.origin, 36.360, 73.640);
+	}
+
+	TEST(point_2d, arithmetic) {
+		auto moved = pt(1, 2);
+		moved -= pt(3, 5);
+		EXPECT_EQ(moved, pt(-2, -3));
+		EXPECT_EQ(pt(1, 2) - pt(1, 1), pt(0, 1));
+		EXPECT_EQ(pt(1, 2) + pt(1, 1), pt(2, 3));
+	}
+
+	TEST(wall_shapes, standalone_wall_measured_along_a_face) {
+		// the origin lies on the face measured, the midline 10 cm off it
+		auto left = at("left", 0, 0, 0, 100);
+		left.measurement = measurement_line::left;
+		auto right = at("right", 0, 100, 0, 100);
+		right.measurement = measurement_line::right;
+		auto const shapes = place({left, right});
+
+		EXPECT_POINT(named(shapes, "left").A.origin, 0, 10);
+		EXPECT_POINT(named(shapes, "left").A.exposed_left, 0, 0);
+		EXPECT_POINT(named(shapes, "right").A.origin, 0, 90);
+		EXPECT_POINT(named(shapes, "right").A.exposed_right, 0, 100);
+	}
+
+	wall anchored(std::string name, double degrees, measurement_line line) {
+		auto result = from(std::move(name), "parent", wall_side::right, 100, 100);
+		result.direction = as_deg(degrees);
+		std::get<wall_reference>(result.origin).anchor = line;
+		return result;
+	}
+
+	TEST(wall_shapes, slanted_child_anchored_on_a_face) {
+		// the offset is measured to the face of the child, which meets the
+		// parent 10 / sin 45° cm from its midline
+		auto const shapes = place({
+		    at("parent", 0, 0, 0, 400),
+		    anchored("inner", 45, measurement_line::inner),
+		    anchored("left", 45, measurement_line::left),
+		    anchored("right", 45, measurement_line::right),
+		});
+
+		auto const& inner = named(shapes, "inner").A.origin;
+		auto const half_projection = 10.0 / std::sin(std::numbers::pi / 4);
+		EXPECT_POINT(named(shapes, "left").A.origin, inner.x.count() - half_projection, inner.y.count());
+		EXPECT_POINT(named(shapes, "right").A.origin, inner.x.count() + half_projection, inner.y.count());
+	}
+
+	TEST(wall_shapes, child_turned_the_other_way) {
+		// the mirror image of "inner" in measured_along_a_face_of_a_slanted_child
+		auto child = from("child", "parent", wall_side::left, 100, 100);
+		child.direction = as_deg(-45);
+		auto const shapes = place({at("parent", 0, 0, 0, 400), child});
+
+		EXPECT_POINT(named(shapes, "child").B.origin, 160.711, -70.711);
 	}
 }  // namespace plans::testing

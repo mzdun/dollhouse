@@ -212,6 +212,33 @@ namespace plans::testing {
 		                                });
 	}
 
+	TEST(wall_faces, unnamed_wall_gives_way_on_one_line) {
+		// the faces along the shared part are only kept on the named wall,
+		// whichever one comes first
+		for (auto const unnamed_first : {true, false}) {
+			SCOPED_TRACE(unnamed_first ? "unnamed first" : "unnamed second");
+			auto walls = std::vector{at("", 0, 0, 0, 200), at("named", 100, 0, 0, 200)};
+			if (!unnamed_first) std::swap(walls[0], walls[1]);
+			auto const unnamed = unnamed_first ? 0u : 1u;
+			auto const faces = faces_of(walls);
+
+			for (auto const& face : faces)
+				EXPECT_FALSE(face.conflicts_with);
+			expect_faces(of_wall(faces, unnamed), {
+			                                          {0, -10, 100, -10, true},
+			                                          {100, 10, 0, 10, true},
+			                                          {0, 10, 0, -10, false},
+			                                      });
+			expect_faces(of_wall(faces, 1 - unnamed), {
+			                                              {100, -10, 200, -10, true},
+			                                              {200, -10, 300, -10, true},
+			                                              {300, -10, 300, 10, false},
+			                                              {300, 10, 200, 10, true},
+			                                              {200, 10, 100, 10, true},
+			                                          });
+		}
+	}
+
 	TEST(wall_faces, faces_lying_on_each_other_point_to_each_other) {
 		auto const cycles = cycles_of({
 		    at("first", 0, 0, 0, 200),

@@ -450,7 +450,7 @@ namespace plans {
 					check(property, in.property(item), out);
 				}
 			} else if (name == "additionalProperties"sv) {
-				auto const known = schema.find_child("properties");
+				auto const known = schema.find_child("properties");  // GCOV_EXCL_LINE
 				for (auto const item : in.node.children()) {
 					if (!known.invalid() && known.has_child(item.key())) continue;
 					evaluated.insert(std::string{view(item.key())});

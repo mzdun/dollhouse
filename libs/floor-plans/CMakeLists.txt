@@ -85,6 +85,7 @@ set_target_properties(floor-plans PROPERTIES
 # #################################################################
 if(DOLLHOUSE_TESTING)
     set(TEST_SRCS
+        tests/blueprint.test.cpp
         tests/file_system.test.cpp
         tests/floor_plan.test.cpp
         tests/json_schema.test.cpp
