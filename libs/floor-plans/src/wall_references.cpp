@@ -104,8 +104,10 @@ namespace plans {
 					chain += std::format("{} -> ", name_of(walls_[index], index));
 				chain += name_of(walls_[cycle.front()], cycle.front());
 
-				throw wall_cycle_error{std::format("the walls start from one another in a cycle: {}", chain),
-				                       std::move(cycle)};
+				throw wall_cycle_error{
+				    std::format("the walls start from one another in a cycle: {}", chain),  // GCOV_EXCL_LINE
+				    std::move(cycle),
+				};
 			}
 
 			// the `from` of the wall, if any, is resolved already

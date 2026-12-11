@@ -198,6 +198,14 @@ namespace plans::testing {
 		EXPECT_EQ(door.wires[1].inputs[1].input, slot_name{.object = "frame"s});
 
 		EXPECT_EQ(door.wires[2].output, (slot_name{.object = "knob"s, .slot = "turned"s}));
+
+		// a wire is equal to its copy only
+		auto changed = door.wires[1];
+		EXPECT_EQ(changed, door.wires[1]);
+		changed.inputs[1].node = "window"s;
+		EXPECT_NE(changed, door.wires[1]);
+		EXPECT_NE(changed.inputs[1], door.wires[1].inputs[1]);
+		EXPECT_EQ(changed.inputs[0], door.wires[1].inputs[0]);
 		ASSERT_EQ(door.wires[2].inputs.size(), 1u);
 		EXPECT_EQ(door.wires[2].inputs[0].input, (slot_name{.object = "bulb"s, .slot = "intensity"s}));
 

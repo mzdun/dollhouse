@@ -170,6 +170,13 @@ defaults:
 		EXPECT_EQ(sky_box.side(cube_side::left).where.line, 3u);
 
 		EXPECT_EQ(sky_box.sun, (sunlight{.yaw = 157.5_deg, .pitch = 35.0_deg, .intensity = 70000.0}));
+
+		// a sky box is equal to its copy only
+		auto changed = sky_box;
+		EXPECT_EQ(changed, sky_box);
+		changed.pictures[0].path = "other.png";
+		EXPECT_NE(changed, sky_box);
+		EXPECT_NE(changed.pictures[0], sky_box.pictures[0]);
 	}
 
 	TEST(settings, sky_box_pictures) {
@@ -272,6 +279,13 @@ defaults:
 		EXPECT_EQ(result.cameras[2].name, "Wrong fovy"s);
 		EXPECT_EQ(result.cameras[2].fovy, camera::default_fovy);
 		EXPECT_EQ(result.cameras[2].pitch, 0.0_deg);
+
+		// a camera is equal to its copy only
+		auto changed = front;
+		EXPECT_EQ(changed, front);
+		changed.roll = 1.0_deg;
+		EXPECT_NE(changed, front);
+		EXPECT_NE(above, front);
 	}
 
 	TEST(settings, materials_are_shared) {

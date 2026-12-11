@@ -59,8 +59,10 @@ namespace plans {
 			auto const documents = top.num_children();
 			if (documents > 1) {
 				throw parse_error{
+				    // GCOV_EXCL_START
 				    .message = "the file holds more than one YAML document",
 				    .where = where(top.child(1)),
+				    // GCOV_EXCL_STOP
 				};
 			}
 			// invalid, with no documents
@@ -191,14 +193,15 @@ namespace plans {
 							error(where, std::format("cannot read `{}`", key));
 							continue;
 						case read_status::other_case:
-							if (result.actual.empty())
+							if (result.actual.empty()) {
 								error(where, std::format("cannot find `{}` with `{}` named in this case; paths are "
 								                         "case-sensitive",
 								                         key, result.asked));
-							else
+							} else {
 								error(where, std::format("cannot find `{}`: `{}` is named `{}`; paths are "
 								                         "case-sensitive",
 								                         key, result.asked, result.actual));
+							}
 							continue;
 					}
 

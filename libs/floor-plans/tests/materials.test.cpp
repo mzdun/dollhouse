@@ -127,6 +127,13 @@ namespace plans::testing {
 		EXPECT_EQ(plain->offset_y, -2_cm);
 		// narrower than 1 millimeter
 		EXPECT_EQ(plain->grout, std::nullopt);
+
+		// tiles are equal to their copy only
+		auto changed = *brick;
+		EXPECT_EQ(changed, *brick);
+		changed.offset_y = 1_cm;
+		EXPECT_NE(changed, *brick);
+		EXPECT_NE(*plain, *brick);
 	}
 
 	TEST(materials, replaced_by_name) {

@@ -218,4 +218,20 @@ namespace plans::testing {
 		ASSERT_FALSE(root) << *root;
 		EXPECT_EQ(root.error(), "the project does not exist");
 	}
+
+	TEST(root_file, name_too_long) {
+		temp_dir const dir{"too-long"};
+
+		auto const root = root_file(dir.path / std::string(1000, 'a'));
+		ASSERT_FALSE(root) << *root;
+		EXPECT_EQ(root.error(), "the project does not exist");
+	}
+
+#ifdef __linux__
+	TEST(root_file, neither_a_file_nor_a_directory) {
+		auto const root = root_file("/dev/null");
+		ASSERT_FALSE(root) << *root;
+		EXPECT_EQ(root.error(), "the project needs to be a file or a directory");
+	}
+#endif
 }  // namespace plans::testing
