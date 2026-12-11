@@ -73,6 +73,26 @@ namespace plans::testing {
 
 		bool same(glm::vec3 const& lhs, glm::vec3 const& rhs) { return glm::all(glm::epsilonEqual(lhs, rhs, near)); }
 
+		constexpr glm::vec3 up{0.0f, 1.0f, 0.0f};
+		constexpr glm::vec3 down{0.0f, -1.0f, 0.0f};
+
+		// the area, in square meters, of the flat triangles lying at the given
+		// height and looking the given way
+		float area_of(pyxel::gfx::loaded_model::mesh const& mesh, float height, glm::vec3 const& normal) {
+			auto result = 0.0f;
+			for (size_t index = 0; index + 2 < mesh.indices.size(); index += 3) {
+				auto const& a = mesh.positions[mesh.indices[index]];
+				auto const& b = mesh.positions[mesh.indices[index + 1]];
+				auto const& c = mesh.positions[mesh.indices[index + 2]];
+				if (std::abs(a.y - height) > near || std::abs(b.y - height) > near || std::abs(c.y - height) > near)
+					continue;
+				auto const cross = glm::cross(b - a, c - a);
+				if (glm::dot(cross, normal) <= 0.0f) continue;
+				result += glm::length(cross) / 2;
+			}
+			return result;
+		}
+
 		std::optional<quad> find(std::vector<quad> const& quads, glm::vec3 const& low_A, glm::vec3 const& high_B) {
 			for (auto const& item : quads) {
 				if (same(item.low_A, low_A) && same(item.high_B, high_B)) return item;
@@ -81,12 +101,14 @@ namespace plans::testing {
 		}
 	}  // namespace
 
-	TEST(rough_model, lone_wall_is_a_box_without_a_lid) {
+	TEST(rough_model, lone_wall_is_a_box_plugged_from_both_ends) {
 		auto const model = model_of({at("lone", 0, 0, 0, 100)});
 		ASSERT_EQ(model.nodes.size(), 1u);
-		ASSERT_EQ(model.meshes.size(), 1u);
-		ASSERT_EQ(model.materials.size(), 1u);
-		EXPECT_EQ(model.nodes.front().meshes, (std::vector<size_t>{0}));
+		ASSERT_EQ(model.meshes.size(), 2u);
+		ASSERT_EQ(model.materials.size(), 2u);
+		EXPECT_EQ(model.nodes.front().meshes, (std::vector<size_t>{0, 1}));
+		EXPECT_EQ(model.meshes[1].material, 1u);
+		EXPECT_EQ(model.materials[1].base_color, (glm::vec4{0.0f, 0.0f, 0.0f, 1.0f}));
 
 		auto const& mesh = model.meshes.front();
 		EXPECT_EQ(mesh.positions.size(), 16u);
@@ -102,20 +124,62 @@ namespace plans::testing {
 		auto const top = find(quads, {0.0f, 0.0f, -0.1f}, {1.0f, 2.5f, -0.1f});
 		ASSERT_TRUE(top);
 		EXPECT_TRUE(same(top->normal, {0.0f, 0.0f, -1.0f}));
+
+		// the whole footprint, at the top and at the bottom
+		EXPECT_NEAR(area_of(model.meshes[1], 2.5f, up), 0.2f, near);
+		EXPECT_NEAR(area_of(model.meshes[1], 0.0f, down), 0.2f, near);
 	}
 
 	TEST(rough_model, triangles_face_where_the_normals_look) {
-		auto const model = model_of(square_room());
-		ASSERT_EQ(model.meshes.size(), 1u);
-		auto const& mesh = model.meshes.front();
-		ASSERT_EQ(mesh.indices.size() % 3, 0u);
-		for (size_t index = 0; index < mesh.indices.size(); index += 3) {
-			auto const& a = mesh.positions[mesh.indices[index]];
-			auto const& b = mesh.positions[mesh.indices[index + 1]];
-			auto const& c = mesh.positions[mesh.indices[index + 2]];
-			auto const winding = glm::normalize(glm::cross(b - a, c - a));
-			EXPECT_TRUE(same(winding, mesh.normals[mesh.indices[index]])) << "triangle #" << index / 3;
+		auto walls = square_room();
+		walls.push_back(at("frame", 80, 20, 0, 40, 120));
+		auto const model = model_of(std::move(walls));
+		ASSERT_EQ(model.meshes.size(), 2u);
+		for (auto const& mesh : model.meshes) {
+			ASSERT_EQ(mesh.indices.size() % 3, 0u);
+			ASSERT_EQ(mesh.normals.size(), mesh.positions.size());
+			for (size_t index = 0; index < mesh.indices.size(); index += 3) {
+				auto const& a = mesh.positions[mesh.indices[index]];
+				auto const& b = mesh.positions[mesh.indices[index + 1]];
+				auto const& c = mesh.positions[mesh.indices[index + 2]];
+				auto const winding = glm::normalize(glm::cross(b - a, c - a));
+				EXPECT_TRUE(same(winding, mesh.normals[mesh.indices[index]]))
+				    << "material " << mesh.material << ", triangle #" << index / 3;
+			}
 		}
+	}
+
+	TEST(rough_model, plugs_close_the_walls_around_the_room) {
+		// 220 by 220 around, 180 by 180 inside
+		auto const model = model_of(square_room());
+		ASSERT_EQ(model.meshes.size(), 2u);
+		auto const& plugs = model.meshes[1];
+		EXPECT_NEAR(area_of(plugs, 2.5f, up), 1.6f, near);
+		EXPECT_NEAR(area_of(plugs, 0.0f, down), 1.6f, near);
+		EXPECT_NEAR(area_of(plugs, 2.5f, down) + area_of(plugs, 0.0f, up), 0.0f, near);
+
+		// no wall is lower than the others, so there are no lids
+		EXPECT_NEAR(area_of(model.meshes.front(), 2.5f, up), 0.0f, near);
+	}
+
+	TEST(rough_model, lower_wall_has_a_lid_and_no_plug_on_top) {
+		auto walls = square_room();
+		walls.push_back(at("frame", 80, 20, 0, 40, 120));
+		auto const model = model_of(std::move(walls));
+		ASSERT_EQ(model.meshes.size(), 2u);
+
+		// the frame, 40 by 20, closed at its own height
+		auto const& wall_mesh = model.meshes.front();
+		EXPECT_NEAR(area_of(wall_mesh, 1.2f, up), 0.08f, near);
+		auto const lid = find(quads_of(model), {0.8f, 1.2f, 0.1f}, {0.8f, 1.2f, 0.3f});
+		ASSERT_TRUE(lid);
+		EXPECT_TRUE(same(lid->normal, up));
+
+		// the plug on top leaves the frame out, the one at the bottom has it
+		auto const& plugs = model.meshes[1];
+		EXPECT_NEAR(area_of(plugs, 2.5f, up), 1.6f, near);
+		EXPECT_NEAR(area_of(plugs, 1.2f, up), 0.0f, near);
+		EXPECT_NEAR(area_of(plugs, 0.0f, down), 1.68f, near);
 	}
 
 	TEST(rough_model, face_behind_a_lower_wall_starts_above_it) {

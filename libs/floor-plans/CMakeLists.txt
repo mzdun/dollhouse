@@ -75,6 +75,7 @@ target_include_directories(floor-plans
 
 # the combined project hands out the nodes of rapidyaml
 target_link_libraries(floor-plans PUBLIC pyxel-engine ryml::ryml)
+target_link_libraries(floor-plans PRIVATE earcut_hpp::earcut_hpp)
 set_target_properties(floor-plans PROPERTIES
     VERSION ${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}
 )
