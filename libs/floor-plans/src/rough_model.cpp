@@ -145,11 +145,20 @@ namespace plans {
 			return inside;
 		}
 
-		// What the walls stand on, seen from above: the outlines of the
-		// outside, the cycle group zero of room_faces(), with the floors of
-		// the rooms taken away. The structures standing free in a room are
-		// outlines of their own, inside the hole the floor of the room makes.
-		std::vector<polygon> footprint(std::vector<wall_shape> const& walls) {
+		// The plan, seen from above, split into what the walls stand on and
+		// what lies between them.
+		struct floor_plan_shapes {
+			// the outlines of the outside, the cycle group zero of
+			// room_faces(), with the floors of the rooms taken away; the
+			// structures standing free in a room are outlines of their own,
+			// inside the hole the floor of the room makes
+			std::vector<polygon> footprint{};
+			// the floors of the rooms, with the structures standing free in
+			// them taken away
+			std::vector<polygon> rooms{};
+		};
+
+		floor_plan_shapes shapes_of(std::vector<wall_shape> const& walls) {
 			auto const cycles = outlines(walls);
 			auto const groups = room_faces(cycles, walls, {});
 
@@ -159,20 +168,25 @@ namespace plans {
 			};
 			std::vector<solid> solids{};
 			std::vector<ring> floors{};
+			floor_plan_shapes result{};
 
 			for (size_t group = 0; group < groups.size(); ++group) {
 				auto const& ids = groups[group].cycles;
+				polygon room{};
 				for (size_t index = 0; index < ids.size(); ++index) {
 					auto area = 0.0;
 					auto outline = ring_of(cycles[ids[index]], area);
 					if (outline.empty()) continue;
 					// a room starts with the cycle around its floor
 					if (group > 0 && index == 0) {
+						room.push_back(outline);
 						floors.push_back(std::move(outline));
 					} else {
+						if (!room.empty()) room.push_back(outline);
 						solids.push_back({.shape = {std::move(outline)}, .area = std::abs(area)});
 					}
 				}
+				if (!room.empty()) result.rooms.push_back(std::move(room));
 			}
 
 			// each floor is a hole in the smallest outline around it
@@ -185,10 +199,9 @@ namespace plans {
 				if (parent) parent->shape.push_back(std::move(floor));
 			}
 
-			std::vector<polygon> result{};
-			result.reserve(solids.size());
+			result.footprint.reserve(solids.size());
 			for (auto& item : solids) {
-				result.push_back(std::move(item.shape));
+				result.footprint.push_back(std::move(item.shape));
 			}
 			return result;
 		}
@@ -213,6 +226,7 @@ namespace plans {
 		result.nodes.push_back({.name = "walls"});
 		result.materials.push_back({.name = "walls", .base_color = {0.8f, 0.8f, 0.8f, 1.0f}});
 		result.materials.push_back({.name = "plugs", .base_color = {0.0f, 0.0f, 0.0f, 1.0f}});
+		result.materials.push_back({.name = "rooms", .base_color = {1.0f, 1.0f, 1.0f, 1.0f}});
 
 		pyxel::gfx::loaded_model::mesh walls{.material = 0};
 		for (auto const& cycle : layout.cycles) {
@@ -241,6 +255,7 @@ namespace plans {
 		}
 
 		pyxel::gfx::loaded_model::mesh plugs{.material = 1};
+		pyxel::gfx::loaded_model::mesh rooms{.material = 2};
 		if (tallest) {
 			// a lower wall ends with a top of its own, which shows; any part
 			// of it inside a taller wall stays hidden in there
@@ -254,16 +269,26 @@ namespace plans {
 				}
 			}
 
-			// the walls up to the ceiling are cut there, and at the floor
-			for (auto const& shape : footprint(full_height)) {
+			// the walls up to the ceiling are cut there, and at the floor; a
+			// room gets a ceiling only where the walls around it reach it
+			auto const top = shapes_of(full_height);
+			for (auto const& shape : top.footprint) {
 				lay(plugs, shape, *tallest, up);
 			}
-			for (auto const& shape : footprint(visible)) {
+			for (auto const& shape : top.rooms) {
+				lay(rooms, shape, *tallest, down);
+			}
+
+			auto const bottom = shapes_of(visible);
+			for (auto const& shape : bottom.footprint) {
 				lay(plugs, shape, 0.0, down);
+			}
+			for (auto const& shape : bottom.rooms) {
+				lay(rooms, shape, 0.0, up);
 			}
 		}
 
-		for (auto* mesh : {&walls, &plugs}) {
+		for (auto* mesh : {&walls, &plugs, &rooms}) {
 			if (mesh->indices.empty()) continue;
 			result.nodes.front().meshes.push_back(result.meshes.size());
 			result.meshes.push_back(std::move(*mesh));
