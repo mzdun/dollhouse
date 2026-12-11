@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <memory>
 #include <plans/diagnostics.hpp>
 #include <plans/floor_plan.hpp>
 #include <plans/settings.hpp>
