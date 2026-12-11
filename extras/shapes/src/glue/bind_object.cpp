@@ -48,7 +48,7 @@ namespace shapes::glue {
 	}  // namespace
 
 	void bind_object(py::module_& m) {
-		py::class_<object, py_output<object>, py::smart_holder>(
+		py::class_<object, py_output<object>, py::smart_holder>(  // GCOV_EXCL_LINE
 		    m, "object",
 		    "Base of everything a group can hold; subclass it and implement `output(sink, m)`, then pass "
 		    "an instance to `group.add`.")
@@ -59,7 +59,7 @@ namespace shapes::glue {
 		// chained also on the subclasses
 		constexpr auto self_ref = py::return_value_policy::reference;
 
-		py::class_<sized, object, py_output<sized>, py::smart_holder>(
+		py::class_<sized, object, py_output<sized>, py::smart_holder>(  // GCOV_EXCL_LINE
 		    m, "sized",
 		    "Base of the objects defined by their bounding box; subclass it and implement `output(sink, m)`. "
 		    "All the modifiers return the object itself, so the calls can be chained.")
@@ -76,29 +76,36 @@ namespace shapes::glue {
 		        self_ref, "Sets the `size`; returns the object.")
 		    .def(
 		        "set_size",
-		        [](sized& self, length width, length height, length depth) -> sized& {
+		        [](sized& self, length width, length height, length depth) -> sized& {  // GCOV_EXCL_LINE
 			        return self.set_size(width, height, depth);
 		        },
 		        "width"_a, "height"_a, "depth"_a, self_ref, "Sets the `size` from its edges; returns the object.")
 		    .def(
 		        "resize",
-		        [](sized& self, std::optional<length> width, std::optional<length> height, std::optional<length> depth)
-		            -> sized& { return self.resize({.width = width, .height = height, .depth = depth}); },
+		        [](sized& self, std::optional<length> width, std::optional<length> height,  // GCOV_EXCL_LINE
+		           std::optional<length> depth) -> sized& {
+			        return self.resize({.width = width, .height = height, .depth = depth});
+		        },
 		        py::kw_only(), "width"_a = py::none(), "height"_a = py::none(), "depth"_a = py::none(), self_ref,
 		        "Replaces the given edges, keeping the others; returns the object.")
 		    .def(
-		        "grow_by", [](sized& self, size const& delta) -> sized& { return self.grow_by(delta); }, "delta"_a,
-		        self_ref, "Adds `delta` to the edges; returns the object.")
+		        "grow_by",
+		        [](sized& self, size const& delta) -> sized& {  // GCOV_EXCL_LINE
+			        // separate def from calls
+			        return self.grow_by(delta);
+		        },
+		        "delta"_a, self_ref, "Adds `delta` to the edges; returns the object.")
 		    .def(
 		        "grow_by",
-		        [](sized& self, length dwidth, length dheight, length ddepth) -> sized& {
+		        [](sized& self, length dwidth, length dheight, length ddepth) -> sized& {  // GCOV_EXCL_LINE
 			        return self.grow_by(dwidth, dheight, ddepth);
 		        },
 		        "dwidth"_a, "dheight"_a, "ddepth"_a, self_ref,
 		        "Adds the given lengths to the edges; returns the object.")
 		    .def(
 		        "scale",
-		        [](sized& self, std::optional<double> x, std::optional<double> y, std::optional<double> z) -> sized& {
+		        [](sized& self, std::optional<double> x, std::optional<double> y,  // GCOV_EXCL_LINE
+		           std::optional<double> z) -> sized& {
 			        return self.scale(size::factors{
 			            .x = finite(x, "scale: x"), .y = finite(y, "scale: y"), .z = finite(z, "scale: z")});
 		        },

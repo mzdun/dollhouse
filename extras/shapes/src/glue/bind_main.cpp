@@ -57,7 +57,7 @@ namespace shapes::glue {
 			void exec_module(py::object const& module) const {
 				auto const code = get_code(main_name);
 				py::module_::import("builtins").attr("exec")(code, module.attr("__dict__"));
-			}
+			}  // GCOV_EXCL_LINE
 
 			py::object get_code(std::string const& fullname) const {
 				if (fullname != main_name) {

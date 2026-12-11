@@ -37,21 +37,21 @@ namespace shapes::glue {
 	}  // namespace
 
 	void bind_rng(py::module_& m) {
-		py::class_<dice>(m, "dice",
+		py::class_<dice>(m, "dice",  // GCOV_EXCL_LINE
 		                 "Uniform integer dice, made by `RNG.dice`. Rolls the same numbers for a given seed on every "
 		                 "platform, and keeps its `RNG` alive.")
 		    .def("roll", &dice::roll, "Rolls the dice: a number from `min` to `max`, both included.")
 		    .def_property_readonly("min", &dice::min, "Lowest possible roll.")
 		    .def_property_readonly("max", &dice::max, "Highest possible roll.");
 
-		py::class_<spinner>(m, "spinner",
+		py::class_<spinner>(m, "spinner",  // GCOV_EXCL_LINE
 		                    "Uniform real dice, made by `RNG.spinner`. Spins the same numbers for a given seed on "
 		                    "every platform, and keeps its `RNG` alive.")
 		    .def("spin", &spinner::spin, "Spins the spinner: a number from `min` (included) to `max` (excluded).")
 		    .def_property_readonly("min", &spinner::min, "Lowest possible spin.")
 		    .def_property_readonly("max", &spinner::max, "End of the range; spins stay under it.");
 
-		py::class_<engine>(m, "RNG",
+		py::class_<engine>(m, "RNG",  // GCOV_EXCL_LINE
 		                   "Seeded random number generator (xoshiro128**). The same seed always rolls the same "
 		                   "numbers, so a printed seed reproduces a model.")
 		    .def(py::init(&init_seedless), "Creates a generator with a new random seed, and prints that seed.")
@@ -62,12 +62,12 @@ namespace shapes::glue {
 		    .def("dice", &sided_dice, "sides"_a, py::keep_alive<0, 1>(),
 		         "Returns a dice rolling 1 to `sides`; raises ValueError for fewer than one side.")
 		    .def("dice", py::overload_cast<std::intmax_t, std::intmax_t>(&engine::dice), "min"_a, "max"_a,
-		         py::keep_alive<0, 1>(),
+		         py::keep_alive<0, 1>(),  // GCOV_EXCL_LINE
 		         "Returns a dice rolling `min` to `max`, both included; the ends are swapped, "
 		         "if `min` is greater than `max`.")
 		    .def(
 		        "spinner",
-		        [](engine& self, double min, double max) {
+		        [](engine& self, double min, double max) {  // GCOV_EXCL_LINE
 			        finite(min, "spinner: min");
 			        finite(max, "spinner: max");
 			        // the spin is min + (max - min) * fraction

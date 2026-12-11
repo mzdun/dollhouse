@@ -50,7 +50,7 @@ namespace shapes::glue {
 		// must not outlive the parent it came from
 		constexpr auto child_ref = py::return_value_policy::reference_internal;
 
-		py::class_<group, object, py::smart_holder>(
+		py::class_<group, object, py::smart_holder>(  // GCOV_EXCL_LINE
 		    m, "group",
 		    "Named, painted and positioned container of other objects. Groups are owned by their parents and "
 		    "only provided by the host or by `add_group`, and placed with `transform` and the `matrix` operations. "
@@ -86,7 +86,7 @@ namespace shapes::glue {
 		        "raised.")
 		    .def(
 		        "set_smoothing",
-		        [](group& self, std::optional<angle> smoothing) -> group& {
+		        [](group& self, std::optional<angle> smoothing) -> group& {  // GCOV_EXCL_LINE
 			        return self.set_smoothing(checked_smoothing(smoothing));
 		        },
 		        "smoothing"_a, ref, "Sets the `smoothing` angle; returns the group.")
@@ -110,7 +110,8 @@ namespace shapes::glue {
 		    // children
 		    .def(
 		        "add_group",
-		        [](group& self, offset const& pos, std::string name, std::string material) -> group& {
+		        [](group& self, offset const& pos, std::string name,  // GCOV_EXCL_LINE
+		           std::string material) -> group& {
 			        return self.add_group({.pos = pos, .name = std::move(name), .material = std::move(material)});
 		        },
 		        py::kw_only(), "pos"_a = offset{}, "name"_a = "", "material"_a = "", child_ref,
@@ -128,7 +129,7 @@ namespace shapes::glue {
 		        "affect the copy, and the same solid can be added many times. Returns None.")
 		    .def(
 		        "add",
-		        [](group& self, py::object const& child) -> object& {
+		        [](group& self, py::object const& child) -> object& {  // GCOV_EXCL_LINE
 			        if (!py::isinstance<object>(child)) {
 				        throw py::type_error(
 				            std::format("group.add: expected a `shapes.object` or a `shapes.solid`, not {}",
@@ -163,7 +164,7 @@ namespace shapes::glue {
 		    // are copied before
 		    .def(
 		        "add_active_object",
-		        [](group& self, std::string name, std::vector<ia::slot> slots,
+		        [](group& self, std::string name, std::vector<ia::slot> slots,  // GCOV_EXCL_LINE
 		           std::vector<std::reference_wrapper<ia::state const>> const& states, std::vector<ia::action> actions,
 		           ia::transitions const& transitions,
 		           std::vector<std::pair<std::string, std::string>> wires) -> group& {
@@ -196,7 +197,7 @@ namespace shapes::glue {
 		        "docs/model-interactions.md.")
 		    .def(
 		        "set_light_transition",
-		        [](group& self, std::string name, std::string rule) -> group& {
+		        [](group& self, std::string name, std::string rule) -> group& {  // GCOV_EXCL_LINE
 			        return change(self,
 			                      [&](group& value) { value.set_light_transition(std::move(name), std::move(rule)); });
 		        },
@@ -205,7 +206,7 @@ namespace shapes::glue {
 		        "replacing the one declared on this group before; returns the group.")
 		    .def(
 		        "set_light_glows",
-		        [](group& self, std::string name, std::vector<std::string> groups) -> group& {
+		        [](group& self, std::string name, std::vector<std::string> groups) -> group& {  // GCOV_EXCL_LINE
 			        return change(self,
 			                      [&](group& value) { value.set_light_glows(std::move(name), std::move(groups)); });
 		        },

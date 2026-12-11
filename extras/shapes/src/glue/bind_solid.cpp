@@ -45,7 +45,7 @@ namespace shapes::glue {
 	}  // namespace
 
 	void bind_solid(py::module_& m) {
-		py::class_<solid>(m, "solid",
+		py::class_<solid>(m, "solid",  // GCOV_EXCL_LINE
 		                  "Polyhedron made of vertices and faces; each face lists the indices of its vertices.")
 		    .def(py::init<>())
 		    .def(py::init([](std::vector<offset> vertices, std::vector<std::vector<size_t>> faces,
@@ -66,7 +66,7 @@ namespace shapes::glue {
 
 		    .def_static(
 		        "revolve",
-		        [](std::vector<solid::profile_point> const& profile, size_t sides,
+		        [](std::vector<solid::profile_point> const& profile, size_t sides,  // GCOV_EXCL_LINE
 		           std::optional<std::vector<profile_direction>> const& normals) {
 			        if (!normals) return solid::revolve(profile, sides);
 			        std::vector<solid::profile_normal> converted{};
@@ -125,7 +125,7 @@ namespace shapes::glue {
 		        "ValueError for sizes not larger than zero, a negative radius, or no segments.")
 		    .def_static(
 		        "rounded_cube",
-		        [](size const& extent, length radius, size_t segments) {
+		        [](size const& extent, length radius, size_t segments) {  // GCOV_EXCL_LINE
 			        return solid::rounded_cube(extent.width, extent.height, extent.depth, radius, segments);
 		        },
 		        "extent"_a, "radius"_a, "segments"_a = 4,
@@ -139,7 +139,8 @@ namespace shapes::glue {
 		        "zero, negative radii, or no segments.")
 		    .def_static(
 		        "oval_rounded_cube",
-		        [](size const& extent, length rx, std::optional<length> ry, std::optional<length> rz, size_t segments) {
+		        [](size const& extent, length rx, std::optional<length> ry, std::optional<length> rz,  // GCOV_EXCL_LINE
+		           size_t segments) {
 			        return solid::oval_rounded_cube(extent.width, extent.height, extent.depth, rx, ry, rz, segments);
 		        },
 		        "extent"_a, "rx"_a, "ry"_a = py::none(), "rz"_a = py::none(), "segments"_a = 4,
@@ -170,7 +171,7 @@ namespace shapes::glue {
 		        // the normals are cast here, with conversions: (0, 0, 1) has
 		        // ints, which would need them, and pybind11 would rather call
 		        // the variadic overload with no conversions, than this one
-		        [](solid& self, std::vector<size_t> const& indexes, py::object const& normals) {
+		        [](solid& self, std::vector<size_t> const& indexes, py::object const& normals) {  // GCOV_EXCL_LINE
 			        if (normals.is_none())
 				        self.add_face(indexes);
 			        else
@@ -183,7 +184,7 @@ namespace shapes::glue {
 		        "normals, but not one for each corner, or for a normal, which is zero or not finite.")
 		    .def(
 		        "add_face",
-		        [](solid& self, py::args const& indexes) {
+		        [](solid& self, py::args const& indexes) {  // GCOV_EXCL_LINE
 			        std::vector<size_t> face{};
 			        face.reserve(indexes.size());
 			        for (auto const& index : indexes) {

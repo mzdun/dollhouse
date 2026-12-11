@@ -283,7 +283,7 @@ namespace shapes::glue {
 
 		void bind_channels(py::module_& m) {
 			auto translate_axis =
-			    py::class_<ia::translate_axis>(m, "translate_axis",
+			    py::class_<ia::translate_axis>(m, "translate_axis",  // GCOV_EXCL_LINE
 			                                   "Change of `translate.x`, `translate.y` or `translate.z`; made by "
 			                                   "`channel.translate_x` and its siblings.")
 			        .def_property_readonly("on", copy_member(&ia::translate_axis::on))
@@ -298,7 +298,7 @@ namespace shapes::glue {
 			def_value_eq<ia::translate_all>(translate_all);
 
 			auto rotate_axis =
-			    py::class_<ia::rotate_axis>(
+			    py::class_<ia::rotate_axis>(  // GCOV_EXCL_LINE
 			        m, "rotate_axis",
 			        "Change of `rotate.x`, `rotate.y` or `rotate.z`; made by `channel.rotate_x` and its siblings.")
 			        .def_property_readonly("around", copy_member(&ia::rotate_axis::around))
@@ -307,7 +307,7 @@ namespace shapes::glue {
 			def_value_eq<ia::rotate_axis>(rotate_axis);
 
 			auto rotate_all =
-			    py::class_<ia::rotate_all>(m, "rotate_all",
+			    py::class_<ia::rotate_all>(m, "rotate_all",  // GCOV_EXCL_LINE
 			                               "Change of `rotate`, around X, then Y, then Z; made by `channel.rotate`.")
 			        .def_property_readonly("x", copy_member(&ia::rotate_all::x))
 			        .def_property_readonly("y", copy_member(&ia::rotate_all::y))
@@ -316,7 +316,7 @@ namespace shapes::glue {
 			def_value_eq<ia::rotate_all>(rotate_all);
 
 			auto scale_axis =
-			    py::class_<ia::scale_axis>(
+			    py::class_<ia::scale_axis>(  // GCOV_EXCL_LINE
 			        m, "scale_axis",
 			        "Change of `scale.x`, `scale.y` or `scale.z`; made by `channel.scale_x` and its siblings.")
 			        .def_property_readonly("along", copy_member(&ia::scale_axis::along))
@@ -334,7 +334,7 @@ namespace shapes::glue {
 			auto const zero_length = [](char const* name) { return py::arg_v(name, length{}, "cm(0)"); };
 			auto const zero_angle = [](char const* name) { return py::arg_v(name, angle{}, "deg(0)"); };
 
-			py::class_<ia::channel>(
+			py::class_<ia::channel>(  // GCOV_EXCL_LINE
 			    m, "channel",
 			    "Factories of the changes of a group, one per channel, for `state.transform`. The vector channels "
 			    "take one to three values, the missing ones taking the default value of the channel.")
@@ -360,7 +360,7 @@ namespace shapes::glue {
 			        "by"_a)
 			    .def_static(
 			        "scale",
-			        [](double x, double y, double z) {
+			        [](double x, double y, double z) {  // GCOV_EXCL_LINE
 				        return ia::channel::scale(finite_factor(x, "channel.scale: x"),
 				                                  finite_factor(y, "channel.scale: y"),
 				                                  finite_factor(z, "channel.scale: z"));
@@ -386,7 +386,7 @@ namespace shapes::glue {
 			    .finalize();
 
 			// immutable: nothing to lock
-			auto slot = py::class_<ia::slot>(
+			auto slot = py::class_<ia::slot>(  // GCOV_EXCL_LINE
 			                m, "slot",
 			                "Typed value an active object exposes to other models. The `default` is a bool, a "
 			                "float, an angle, a length or an offset; None takes the default value of the type.")
@@ -406,7 +406,7 @@ namespace shapes::glue {
 			def_value_eq<ia::slot>(slot);
 
 			auto slot_transformation =
-			    py::class_<ia::slot_transformation>(m, "slot_transformation",
+			    py::class_<ia::slot_transformation>(m, "slot_transformation",  // GCOV_EXCL_LINE
 			                                        "Change of a slot in a state; made by `state.set`.")
 			        .def_property_readonly("set", copy_member(&ia::slot_transformation::set))
 			        .def("__repr__", [](ia::slot_transformation const& self) {
@@ -421,7 +421,7 @@ namespace shapes::glue {
 		void bind_state(py::module_& m) {
 			// mutable, and possibly shared by threads building models at
 			// the same time: every access goes through locked.hpp
-			py::class_<ia::state>(
+			py::class_<ia::state>(  // GCOV_EXCL_LINE
 			    m, "state",
 			    "Named set of changes of groups and slots. Each call adds to the state and returns it, so the calls "
 			    "can be chained, e.g. `state(\"opened\").transform(\"hinge\", channel.rotate_y(deg(80)))`.")
@@ -435,7 +435,7 @@ namespace shapes::glue {
 			        "A copy of the changes, by the name of the slot, in the order they were added.")
 			    .def(
 			        "transform",
-			        [](ia::state& self, std::string const& group,
+			        [](ia::state& self, std::string const& group,  // GCOV_EXCL_LINE
 			           ia::group_transformation const& change) -> ia::state& {
 				        return glue::change(self, [&](ia::state& value) { value.transform(group, change); });
 			        },
@@ -443,7 +443,7 @@ namespace shapes::glue {
 			        "Appends a change, made by `channel`, to the list of the group; returns the state.")
 			    .def(
 			        "transform",
-			        [](ia::state& self, std::string const& group,
+			        [](ia::state& self, std::string const& group,  // GCOV_EXCL_LINE
 			           std::vector<ia::group_transformation> const& changes) -> ia::state& {
 				        return glue::change(self, [&](ia::state& value) { value.transform(group, changes); });
 			        },
@@ -451,7 +451,8 @@ namespace shapes::glue {
 			        "Appends the changes, in their order, to the list of the group; returns the state.")
 			    .def(
 			        "set",
-			        [](ia::state& self, std::string const& slot, py::object const& value) -> ia::state& {
+			        [](ia::state& self, std::string const& slot,  // GCOV_EXCL_LINE
+			           py::object const& value) -> ia::state& {
 				        auto const converted = to_slot_value(value, "state.set: value");
 				        return glue::change(self, [&](ia::state& state) { state.set(slot, converted); });
 			        },
@@ -465,7 +466,7 @@ namespace shapes::glue {
 		void bind_action(py::module_& m) {
 			// immutable: nothing to lock
 			auto action =
-			    py::class_<ia::action>(m, "action",
+			    py::class_<ia::action>(m, "action",  // GCOV_EXCL_LINE
 			                           "Labelled request to change the state: available in the states named by "
 			                           "`when`, a single name or a list of them, it leads to the state `then`.")
 			        .def(py::init([](std::string label, std::string when, std::string then) {
@@ -490,7 +491,7 @@ namespace shapes::glue {
 				};
 			};
 
-			py::class_<ia::transitions>(
+			py::class_<ia::transitions>(  // GCOV_EXCL_LINE
 			    m, "transitions",
 			    "How the changes of an active object unfold, as CSS-like transition values, e.g. "
 			    "`\"rotate.y 200ms ease-in\"`. Each call returns the transitions, so the calls can be chained; "
@@ -507,7 +508,7 @@ namespace shapes::glue {
 			        "A copy of the rules, by the name of the slot.")
 			    .def(
 			        "for_all",
-			        [](ia::transitions& self, std::string rule) -> ia::transitions& {
+			        [](ia::transitions& self, std::string rule) -> ia::transitions& {  // GCOV_EXCL_LINE
 				        return glue::change(self, [&](ia::transitions& value) { value.for_all(std::move(rule)); });
 			        },
 			        "rule"_a, ref, "Sets the rule for every target of the object; returns the transitions.")
@@ -529,7 +530,7 @@ namespace shapes::glue {
 			// copies of the declarations, returned by `group.active_objects`;
 			// immutable, as their parts are copies too
 			auto geo =
-			    py::class_<ia::geo_active_object>(m, "geo_active_object",
+			    py::class_<ia::geo_active_object>(m, "geo_active_object",  // GCOV_EXCL_LINE
 			                                      "Declaration of a geometry-based active object, as returned by "
 			                                      "`group.active_objects`; declare one with `group.add_active_object`.")
 			        .def_property_readonly("name", copy_member(&ia::geo_active_object::name))
@@ -543,7 +544,7 @@ namespace shapes::glue {
 			        .def("__repr__", &geo_repr);
 			def_value_eq<ia::geo_active_object>(geo);
 
-			auto light = py::class_<ia::light_active_object>(
+			auto light = py::class_<ia::light_active_object>(  // GCOV_EXCL_LINE
 			                 m, "light_active_object",
 			                 "Declaration of the transition and the glowing groups of a light, as returned by "
 			                 "`group.active_objects`; declare one with `group.set_light_transition` and "

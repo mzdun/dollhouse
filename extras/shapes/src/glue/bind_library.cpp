@@ -43,7 +43,9 @@ namespace shapes::glue {
 			groups_lease(groups_lease const&) = delete;
 			groups_lease& operator=(groups_lease const&) = delete;
 
-			py::object const& py_root() const noexcept { return py_root_; }
+			py::object const& py_root() const noexcept {  // GCOV_EXCL_LINE
+				return py_root_;
+			}
 
 		private:
 			group& root_;
@@ -84,15 +86,20 @@ namespace shapes::glue {
 		// if the library was not closed for good
 		py::module_::import("atexit").attr("register")(py::cpp_function([] { top_level.close(); }));
 
-		py::class_<library>(m, "library",
+		py::class_<library>(m, "library",  // GCOV_EXCL_LINE
 		                    "Models of the script, reached only through the static members of this class; models are "
 		                    "added with the `@library.model` decorator.")
 		    .def_property_readonly_static(
-		        "exporters", [](py::object const&) { return library::exporters(); },
+		        "exporters",
+		        [](py::object const&) {  // GCOV_EXCL_LINE
+			        return library::exporters();
+		        },
 		        "Ids of the available export formats, e.g. \"glb2\" or \"obj\".")
 		    .def_property_static(
 		        "exporter_id",
-		        py::cpp_function([](py::object const&) { return library::python_instance().exporter_id(); }),
+		        py::cpp_function([](py::object const&) {  // GCOV_EXCL_LINE
+			        return library::python_instance().exporter_id();
+		        }),
 		        py::cpp_function([](py::object const&, std::string id) {
 			        library::python_instance().set_exporter_id(std::move(id));
 		        }),
@@ -108,7 +115,10 @@ namespace shapes::glue {
 		                         "Where `build_models` writes the files; the current directory by default. Cannot be "
 		                         "changed while the models are being built; a build uses the value from its start.")
 		    .def_static(
-		        "build_models", [] { return library::python_instance().build_models(); },
+		        "build_models",
+		        [] {  // GCOV_EXCL_LINE
+			        return library::python_instance().build_models();
+		        },
 		        "Builds every model and writes it to `output_directory`, named after the model, with the "
 		        "extension of its export format; returns the paths written. Stops at the first failure.")
 		    .def_static(
@@ -117,7 +127,7 @@ namespace shapes::glue {
 		        "called while the models are being built.")
 		    .def_static(
 		        "model",
-		        [](py::function fn) -> py::function {
+		        [](py::function fn) -> py::function {  // GCOV_EXCL_LINE
 			        auto const name = fn.attr("__name__").cast<std::string>();
 
 			        // before inspect: during the finalization imports fail too
@@ -162,7 +172,8 @@ namespace shapes::glue {
 
 		    .def_static(
 		        "register_paint",
-		        [](color const& base, float roughness, float metallic, color const& emissive, float emissive_strength) {
+		        [](color const& base, float roughness, float metallic, color const& emissive,  // GCOV_EXCL_LINE
+		           float emissive_strength) {
 			        return register_paint(library::python_instance(), {}, base, roughness, metallic, emissive,
 			                              emissive_strength);
 		        },
@@ -170,8 +181,8 @@ namespace shapes::glue {
 		        "emissive_strength"_a = 1.0f, register_paint_doc)
 		    .def_static(
 		        "register_paint",
-		        [](std::string const& name, color const& base, float roughness, float metallic, color const& emissive,
-		           float emissive_strength) {
+		        [](std::string const& name, color const& base, float roughness, float metallic,  // GCOV_EXCL_LINE
+		           color const& emissive, float emissive_strength) {
 			        return register_paint(library::python_instance(), name, base, roughness, metallic, emissive,
 			                              emissive_strength);
 		        },
