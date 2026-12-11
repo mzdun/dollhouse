@@ -119,6 +119,23 @@ namespace pyxel::app::testing {
 		EXPECT_EQ((setting{.key = "header", .value = "value"}), section.entries[0]);
 	}
 
+	TEST(settings, children) {
+		setting header{.key = "header"};
+		header.set("a", "1");
+		EXPECT_EQ("1"sv, header.get("a"));
+		EXPECT_FALSE(header.get("b"));
+	}
+
+	TEST(settings, entry_changed_in_place) {
+		auto file = settings::parse("[a]\nx = 1\n"sv);
+		auto& section = file.section("a");
+		auto* entry = section.find("x");
+		ASSERT_NE(nullptr, entry);
+		entry->value = "2";
+		EXPECT_EQ("2"sv, section.get("x"));
+		EXPECT_EQ(nullptr, section.find("y"));
+	}
+
 	TEST(settings, words) {
 		EXPECT_THAT(split_words("  one\ttwo  \"three four\" \"a \\\"quote\\\" and \\\\\" \"\" last"sv),
 		            ElementsAre("one", "two", "three four", "a \"quote\" and \\", "", "last"));
@@ -151,6 +168,12 @@ namespace pyxel::app::testing {
 		EXPECT_EQ(1, std::distance(std::filesystem::directory_iterator{dir}, std::filesystem::directory_iterator{}));
 
 		EXPECT_FALSE(write_text(dir / "missing" / ".settings", "text"sv));
+
+		// a directory, which is not empty, cannot be replaced by a file; the
+		// temporary file goes away
+		std::filesystem::create_directories(dir / "taken" / "inside");
+		EXPECT_FALSE(write_text(dir / "taken", "text"sv));
+		EXPECT_EQ(2, std::distance(std::filesystem::directory_iterator{dir}, std::filesystem::directory_iterator{}));
 
 		std::filesystem::remove_all(dir, ignored);
 	}

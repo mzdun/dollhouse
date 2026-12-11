@@ -32,6 +32,13 @@ namespace pyxel::app::testing {
 		EXPECT_TRUE((rect{.width = 0, .height = 5}).empty());
 	}
 
+	TEST(text_area, equality) {
+		text_area const area{.x = 1, .y = 2, .width = 3, .height = 4};
+		EXPECT_EQ(area, (text_area{.x = 1, .y = 2, .width = 3, .height = 4}));
+		EXPECT_NE(area, (text_area{.x = 0, .y = 2, .width = 3, .height = 4}));
+		EXPECT_NE(area, (text_area{.x = 1, .y = 2, .width = 3, .height = 5}));
+	}
+
 	TEST(fit_on_displays, stays_inside_a_display) {
 		auto const on_primary = normal_at(100, 100);
 		EXPECT_EQ(on_primary, fit_on_displays(on_primary, frame, two_displays));

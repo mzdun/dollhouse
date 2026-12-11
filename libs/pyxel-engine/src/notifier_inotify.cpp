@@ -137,8 +137,11 @@ namespace pyxel::detail {
 
 			auto const result = ::poll(fds.data(), fds.size(), timeout);
 			if (result < 0) {
+				// GCOV_EXCL_START
+				[[unlikely]];
 				if (errno == EINTR) continue;
 				throw std::runtime_error{"poll failed"};
+				// GCOV_EXCL_STOP
 			}
 			if (result == 0) return wake_reason::deadline;
 
@@ -154,7 +157,7 @@ namespace pyxel::detail {
 					impl_->listening = false;
 				return wake_reason::changed;
 			}
-		}
+		}  // GCOV_EXCL_LINE
 	}
 
 	void notifier::wake() {

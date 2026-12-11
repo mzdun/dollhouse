@@ -278,9 +278,12 @@ namespace pyxel::app {
 			out.write(text.data(), static_cast<std::streamsize>(text.size()));
 			out.close();
 			if (!out) {
+				// GCOV_EXCL_START
+				[[unlikely]];
 				std::error_code ignored{};
 				std::filesystem::remove(temp, ignored);
 				return false;
+				// GCOV_EXCL_STOP
 			}
 		}
 

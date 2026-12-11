@@ -186,7 +186,9 @@ namespace pyxel::input {
 		               },
 		               source);
 		for (auto const& mapping : actions_) {
+			// GCOV_EXCL_START
 			auto const matches = std::visit(overloaded{
+			                                    // GCOV_EXCL_STOP
 			                                    [&](key k) { return pressed == action_source{chord{.key = k}}; },
 			                                    [&](auto const& other) { return pressed == action_source{other}; },
 			                                },

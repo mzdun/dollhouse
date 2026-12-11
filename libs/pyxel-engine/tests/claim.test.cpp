@@ -2,6 +2,7 @@
 // This code is licensed under MIT license (see LICENSE for details)
 
 #include <gtest/gtest.h>
+#include <chrono>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -9,6 +10,18 @@
 #include <random>
 #include <string>
 #include <utility>
+
+#ifdef __linux__
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <unistd.h>
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstring>
+#include <thread>
+#endif
 
 #include "claim.hpp"
 
@@ -133,6 +146,97 @@ namespace pyxel::app::testing {
 		EXPECT_EQ(first.status(), claim_status::owned);
 		EXPECT_EQ(second.status(), claim_status::owned);
 		EXPECT_EQ(other_app.status(), claim_status::owned);
+	}
+
+	TEST(document_claim, moves_into_a_new_object) {
+		auto const app = unique_app();
+		auto first = document_claim::claim(app, document);
+		ASSERT_EQ(first.status(), claim_status::owned);
+		document_claim const kept{std::move(first)};
+		EXPECT_EQ(kept.status(), claim_status::owned);
+		EXPECT_EQ(document_claim::claim(app, document).status(), claim_status::activated);
+	}
+#endif
+
+#ifdef __linux__
+	namespace {
+		// A socket under the name a claim of `app` for `document` asks for,
+		// bound by the test, not by a claim: "\0pyxel.<uid>.<name>", as
+		// socket_address in claim_linux.cpp spells it.
+		class squatter {
+		public:
+			explicit squatter(std::string const& app) : fd_{::socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0)} {
+				auto const name = detail::claim_name(app, detail::document_key(document));
+				auto const text = std::format("pyxel.{}.{}", ::getuid(), name);
+				sockaddr_un address{};
+				address.sun_family = AF_UNIX;
+				auto const length = std::min(text.size(), sizeof(address.sun_path) - 1);
+				std::memcpy(address.sun_path + 1, text.data(), length);
+				auto const size = static_cast<socklen_t>(offsetof(sockaddr_un, sun_path) + 1 + length);
+				bound_ = ::bind(fd_, reinterpret_cast<sockaddr const*>(&address), size) == 0;
+			}
+			~squatter() {
+				// wakes an accept(), which no claim came to
+				::shutdown(fd_, SHUT_RDWR);
+				if (thread_.joinable()) thread_.join();
+				::close(fd_);
+			}
+			squatter(squatter const&) = delete;
+			squatter& operator=(squatter const&) = delete;
+
+			bool bound() const noexcept { return bound_; }
+			bool listen() const noexcept { return ::listen(fd_, 1) == 0; }
+
+			// accepts one connection, reads up to the end of the line and
+			// answers with `reply`
+			void answer_once(std::string reply) {
+				thread_ = std::jthread{[this, reply = std::move(reply)] {
+					auto const client = ::accept4(fd_, nullptr, nullptr, SOCK_CLOEXEC);
+					if (client < 0) return;
+					std::array<char, 512> chunk{};
+					std::string line{};
+					while (!line.contains('\n')) {
+						auto const read = ::recv(client, chunk.data(), chunk.size(), 0);
+						if (read <= 0) break;
+						line.append(chunk.data(), static_cast<size_t>(read));
+					}
+					[[maybe_unused]] auto const written = ::send(client, reply.data(), reply.size(), MSG_NOSIGNAL);
+					::close(client);
+				}};
+			}
+
+		private:
+			int fd_;
+			bool bound_{false};
+			std::jthread thread_{};
+		};
+	}  // namespace
+
+	TEST(document_claim, name_bound_but_not_listening) {
+		// the holder bound the name, but never listens: after a few rounds,
+		// the claim gives up
+		auto const app = unique_app();
+		squatter const holder{app};
+		ASSERT_TRUE(holder.bound());
+		EXPECT_EQ(document_claim::claim(app, document).status(), claim_status::unclaimed);
+	}
+
+	TEST(document_claim, holder_never_answers) {
+		auto const app = unique_app();
+		squatter const holder{app};
+		ASSERT_TRUE(holder.bound());
+		ASSERT_TRUE(holder.listen());
+		EXPECT_EQ(document_claim::claim(app, document, std::chrono::milliseconds{50}).status(),
+		          claim_status::unanswered);
+	}
+
+	TEST(document_claim, holder_answers_something_else) {
+		auto const app = unique_app();
+		squatter holder{app};
+		ASSERT_TRUE(holder.bound());
+		ASSERT_TRUE(holder.listen());
+		holder.answer_once("no\n");
+		EXPECT_EQ(document_claim::claim(app, document).status(), claim_status::unclaimed);
 	}
 #endif
 
