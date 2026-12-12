@@ -189,6 +189,19 @@ namespace pyxel::detail {
 			return true;
 		}
 
+		// until the other end lets the pipe go, the deadline or the stop
+		// event; whatever comes in the meantime is not needed
+		void wait_for_close(HANDLE pipe, HANDLE event, HANDLE stop, clock::time_point deadline) {
+			std::array<char, 64> chunk{};
+			while (true) {
+				OVERLAPPED overlapped{.hEvent = event};
+				DWORD read{};
+				auto const started =
+				    ReadFile(pipe, chunk.data(), static_cast<DWORD>(chunk.size()), nullptr, &overlapped);
+				if (!finish(pipe, overlapped, started, deadline, stop, read)) return;
+			}
+		}
+
 		class pipe_listener final : public claim_listener {
 		public:
 			pipe_listener(std::wstring path,
@@ -241,7 +254,11 @@ namespace pyxel::detail {
 				auto activation = parse_activation(*line);
 				if (!activation) return;
 				queue_->push(std::move(*activation));
-				write_all(pipe, std::string{answer} + "\n", io_.get(), stop_.get(), deadline);
+				if (!write_all(pipe, std::string{answer} + "\n", io_.get(), stop_.get(), deadline)) return;
+				// DisconnectNamedPipe() throws away what the client has not
+				// read yet, the answer included: the client closes the pipe,
+				// once it has it
+				wait_for_close(pipe, io_.get(), stop_.get(), deadline);
 			}
 
 			std::wstring path_;
