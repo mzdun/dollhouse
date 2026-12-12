@@ -206,6 +206,72 @@ def test_search_path_is_restored(module_env, tmp_path, scripts):
     assert count == "1"
 
 
+def test_search_path_is_restored_past_an_entry_failing_to_compare(
+    module_env, tmp_path, scripts
+):
+    # the entry after ours fails to compare: the error is reported, as one
+    # in __del__ is, the entry is skipped, and ours is removed
+    write(
+        scripts,
+        "a.model.py",
+        MODEL.format(name="a")
+        + textwrap.dedent(
+            """\
+
+
+            class Uncomparable:
+                __hash__ = object.__hash__
+
+                def __eq__(self, other):
+                    raise RuntimeError("cannot compare")
+
+
+            import sys
+
+            sys.path.append(Uncomparable())
+            """
+        ),
+    )
+    write(
+        scripts,
+        "b.model.py",
+        "import sys\n"
+        "sys.path[:] = [entry for entry in sys.path if isinstance(entry, str)]\n"
+        "print(sys.path.count(sys.path[-1]))\n" + MODEL.format(name="b"),
+    )
+    proc = run_in(module_env, tmp_path, scripts)
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout.splitlines() == [
+        "    a: a.glb",
+        "1",
+        "    b: b.glb",
+    ]
+    assert f"Exception ignored in: \"removing '{scripts}' from sys.path\"" in proc.stderr
+    assert "RuntimeError: cannot compare" in proc.stderr
+
+
+def test_search_path_stays_when_the_script_fails(run_python, tmp_path, scripts):
+    # an error on its way out of the script: sys.path is left as it is
+    write(scripts, "fail.model.py", "raise RuntimeError('script failed')\n")
+    proc = run_python(
+        f"""\
+        import sys
+
+        scripts = {str(scripts)!r}
+        try:
+            shapes._main_importer.main(
+                ["shapes", "-d", scripts, "-o", {str(tmp_path / "out")!r}]
+            )
+        except RuntimeError as error:
+            print(error)
+        print(sys.path.count(scripts), sys.path[-1] == scripts)
+        """
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout.splitlines() == ["script failed", "1 True"]
+    assert proc.stderr == ""
+
+
 def test_script_without_models(module_env, tmp_path, scripts):
     write(scripts, "empty.model.py", "pass\n")
     proc = run_in(module_env, tmp_path, scripts)
