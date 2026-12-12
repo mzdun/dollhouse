@@ -16,6 +16,7 @@ set(SRCS
     include/plans/root_file.hpp
     include/plans/rough_model.hpp
     include/plans/settings.hpp
+    include/plans/sky_box.hpp
     include/plans/values.hpp
     include/plans/verify.hpp
     include/plans/wall_faces.hpp
@@ -38,6 +39,7 @@ set(SRCS
     src/root_file.cpp
     src/rough_model.cpp
     src/settings.cpp
+    src/sky_box.cpp
     src/verify.cpp
     src/wall_faces.cpp
     src/wall_references.cpp
@@ -96,6 +98,7 @@ if(DOLLHOUSE_TESTING)
         tests/root_file.test.cpp
         tests/rough_model.test.cpp
         tests/settings.test.cpp
+        tests/sky_box.test.cpp
         tests/verify.test.cpp
         tests/wall_faces.test.cpp
         tests/wall_references.test.cpp
