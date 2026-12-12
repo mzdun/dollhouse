@@ -761,8 +761,11 @@ namespace pyxel::io {
 				for (auto const& [material, solid] : out.at(id).meshes) {
 					auto* mesh = make_mesh(path_name(out, id), solid, table.index_of(material));
 					if (mesh->mNumFaces == 0) {
+						// GCOV_EXCL_START
+						[[unlikely]];
 						delete mesh;
 						continue;
+						// GCOV_EXCL_STOP
 					}
 					tree.meshes[id].push_back(static_cast<unsigned>(meshes.size()));
 					meshes.push_back(mesh);

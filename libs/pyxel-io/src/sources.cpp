@@ -28,8 +28,10 @@ namespace pyxel::io {
 			std::error_code ec{};
 			auto result = std::filesystem::weakly_canonical(path, ec);
 			if (!ec) return result;
+			// GCOV_EXCL_START[WIN32]
 			result = std::filesystem::absolute(path, ec);
 			return (ec ? path : result).lexically_normal();
+			// GCOV_EXCL_STOP
 		}
 	}  // namespace
 

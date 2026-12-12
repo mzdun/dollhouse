@@ -45,13 +45,11 @@ namespace pyxel::io::gltf2 {
 			throw DeadlyExportError(std::format("{}: {}", exporter, message));
 		}
 
-		[[noreturn]] void fail(std::string const& message) { fail(bin_format_id, message); }
-
 		std::vector<glb::chunk> read_chunks(std::span<std::byte const> bytes) {
 			try {
 				return glb::read_chunks(bytes);
 			} catch (std::runtime_error const& error) {
-				fail(std::format("the glTF 2 exporter wrote a broken binary: {}", error.what()));
+				fail(bin_format_id, std::format("the glTF 2 exporter wrote a broken binary: {}", error.what()));
 			}
 		}
 
@@ -349,7 +347,7 @@ namespace pyxel::io::gltf2 {
 			// this function
 			Assimp::Exporter base{};
 			auto const* blob = base.ExportToBlob(scene, bin_base_format_id, 0u, properties);
-			if (!blob) fail(base.GetErrorString());
+			if (!blob) fail(bin_format_id, base.GetErrorString());
 
 			auto const bytes = rebuild({static_cast<std::byte const*>(blob->data), blob->size}, *scene, properties);
 			write_file(bin_format_id, *io, path, "wb", bytes.data(), bytes.size());
