@@ -99,7 +99,10 @@ namespace shapes {
 			for (auto const id : {"glb2", "glb"}) {
 				if (find_format(id)) return id;
 			}
+			// GCOV_EXCL_START
+			[[unlikely]];
 			return {};
+			// GCOV_EXCL_STOP
 		}
 	}  // namespace
 

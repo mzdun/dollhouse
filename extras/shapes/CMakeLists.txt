@@ -26,12 +26,31 @@ set_target_properties(shapes-core PROPERTIES
     POSITION_INDEPENDENT_CODE ON
 )
 
+# the command line of `python -m shapes` and its listing, free of Python,
+# so the C++ tests can link them without the module
+set(MAIN_SRCS
+    src/__main__/config.cpp
+    src/__main__/config.hpp
+    src/__main__/yaml.hpp
+)
+
+source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${MAIN_SRCS})
+
+add_library(shapes-main STATIC ${MAIN_SRCS})
+target_compile_options(shapes-main PRIVATE ${DOLLHOUSE_ADDITIONAL_COMPILE_FLAGS})
+target_link_options(shapes-main PUBLIC ${DOLLHOUSE_ADDITIONAL_LINK_FLAGS})
+target_include_directories(shapes-main PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_link_libraries(shapes-main PUBLIC pyxel-models pyxel-io PRIVATE mbits::args)
+set_target_properties(shapes-main PROPERTIES
+    FOLDER libs/extras
+    # linked into the `shapes` Python module, a shared library
+    POSITION_INDEPENDENT_CODE ON
+)
+
 set(SRCS
     include/shapes/__main__/main.hpp
     include/shapes/glue/glue.hpp
     src/__init__.cpp
-    src/__main__/config.cpp
-    src/__main__/config.hpp
     src/__main__/main.cpp
     src/glue/bind_angle.cpp
     src/glue/bind_area.cpp
@@ -57,6 +76,7 @@ set(SRCS
     src/glue/lifetime.hpp
     src/glue/locked.hpp
     src/glue/measure.hpp
+    src/glue/reference_error.hpp
     src/glue/sink_lease.hpp
 )
 
@@ -96,7 +116,7 @@ target_include_directories(shapes
     PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
     PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
-target_link_libraries(shapes PRIVATE shapes-core mbits::args)
+target_link_libraries(shapes PRIVATE shapes-core shapes-main)
 
 if(SHAPES_NOTIFIER_SRC)
     target_compile_definitions(shapes PRIVATE SHAPES_HAS_NOTIFIER)
@@ -159,12 +179,17 @@ endif()
 # #################################################################
 if(DOLLHOUSE_TESTING)
     set(TEST_SRCS
+        tests/cpp/config.test.cpp
         tests/cpp/library_mt.test.cpp
+        tests/cpp/reference_error.test.cpp
+        tests/cpp/yaml.test.cpp
     )
     source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/tests FILES ${TEST_SRCS})
 
     add_project_test(shapes ${TEST_SRCS})
-    target_link_libraries(shapes-test PRIVATE shapes-core GTest::gmock_main)
+    target_link_libraries(shapes-test PRIVATE shapes-core shapes-main GTest::gmock_main)
+    # the parts of the glue, which are free of Python
+    target_include_directories(shapes-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
     add_test(NAME shapes COMMAND shapes-test "--gtest_output=xml:${TEST_REPORT_DIR}/shapes/${TEST_REPORT_FILE}")
 

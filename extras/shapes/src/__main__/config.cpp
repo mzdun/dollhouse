@@ -118,10 +118,10 @@ namespace shapes::__main__ {
 			std::cout << "known formats:\n";
 			for (auto const& format : formats) {
 				auto const ext = "." + format.extension;
-				auto line = std::format("  {:<{}}  {:<{}}", format.id, id_width, ext, ext_width);
-				if (!format.description.empty()) line += "  " + format.description;
-				while (!line.empty() && line.back() == ' ')
-					line.pop_back();
+				auto line =
+				    std::format("  {:<{}}  {:<{}}  {}", format.id, id_width, ext, ext_width, format.description);
+				// with no description, the padding of the extension is left over
+				line.erase(line.find_last_not_of(' ') + 1);
 				std::cout << line << '\n';
 			}
 			throw exit_request{0};
@@ -205,10 +205,14 @@ namespace shapes::__main__ {
 				}
 			} else {
 				std::filesystem::directory_iterator it{dir, ec};
-				if (ec) {
+				// the directory was there a moment ago, when the input was
+				// checked; only a race, or the lack of rights, ends up here
+				if (ec) [[unlikely]] {
+					// GCOV_EXCL_START
 					usage_error(parser, std::format("cannot list the scripts in `{}`: {}", as_text(dir),
 					                                pyxel::message_u8(ec)));
 				}
+				// GCOV_EXCL_STOP
 
 				// only the model scripts; other .py files are helpers, which
 				// the scripts import, and are never run on their own

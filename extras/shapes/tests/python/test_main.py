@@ -292,6 +292,30 @@ def test_no_model_scripts(module_env, tmp_path, scripts):
     assert "no `*.model.py` scripts" in proc.stderr
 
 
+def test_chosen_format(module_env, tmp_path, scripts):
+    write(scripts, "chair.model.py", MODEL.format(name="chair"))
+    proc = run_in(module_env, tmp_path, scripts, "-f", "objnomtl")
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout.splitlines() == ["    chair: chair.obj"]
+    assert sorted(p.name for p in (tmp_path / "out").iterdir()) == ["chair.obj"]
+
+
+def test_output_directory_cannot_be_made(module_env, tmp_path, scripts):
+    # a directory inside a file: the path is no directory yet, so it passes
+    # the arguments, but cannot be made
+    write(scripts, "chair.model.py", MODEL.format(name="chair"))
+    blocker = write(tmp_path, "blocker.txt", "not a directory\n")
+    outdir = blocker / "out"
+    proc = run_shapes(module_env, "-d", str(scripts), "-o", str(outdir))
+    assert proc.returncode == 1
+    assert proc.stdout == ""
+    assert (
+        f"python -m shapes: error: cannot create output directory `{outdir}`: "
+        in proc.stderr
+    )
+    assert blocker.is_file()
+
+
 def test_models_built_by_the_script_are_listed_once(module_env, tmp_path, scripts):
     write(
         scripts,
