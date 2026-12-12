@@ -36,6 +36,19 @@ namespace pyxel::testing {
 		EXPECT_NEAR(actual.far_plane, expected.far_plane, eps);
 	}
 
+	TEST(free_flight, framing_from_a_side_keeps_the_distance) {
+		auto const box = unit_box();
+		auto const expected = camera::framing(box, 1.5f);
+		auto const distance = glm::length(expected.eye - expected.target);
+		// from +Z, 45 degrees up
+		auto const actual = free_flight::framing(box, 1.5f, doom_fov_y(), {0.0f, 2.0f, 2.0f}).camera();
+
+		expect_near(actual.eye, expected.target + glm::vec3{0.0f, 1.0f, 1.0f} * (distance / std::sqrt(2.0f)));
+		expect_near(glm::normalize(actual.target - actual.eye), glm::normalize(glm::vec3{0.0f, -1.0f, -1.0f}));
+		EXPECT_NEAR(actual.near_plane, expected.near_plane, eps);
+		EXPECT_NEAR(actual.far_plane, expected.far_plane, eps);
+	}
+
 	TEST(free_flight, starts_looking_along_minus_z) {
 		free_flight view{};
 		expect_near(view.forward(), {0.0f, 0.0f, -1.0f});

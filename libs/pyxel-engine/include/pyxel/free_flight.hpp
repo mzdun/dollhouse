@@ -21,6 +21,9 @@ namespace pyxel {
 		// looks at the box from where camera::framing() puts the eye, and
 		// keeps the box for the near and the far planes
 		static free_flight framing(AABB const& box, float aspect, math::radians fov_y = doom_fov_y()) noexcept;
+		// as framing() above, at the same distance, with the eye on the side
+		// of `from`, a direction from the middle of the box
+		static free_flight framing(AABB const& box, float aspect, math::radians fov_y, glm::vec3 const& from) noexcept;
 
 		// Clockwise turns the view to the right, as seen from above; up
 		// raises it, up to looking straight up, or down. Both in radians.
