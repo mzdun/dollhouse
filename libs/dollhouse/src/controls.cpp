@@ -40,9 +40,9 @@ namespace house {
 		// as in the Inspector
 		input.add_cmd_mappings(cmd::zoom_in, key::home, mouse_wheel::up, +gamepad_axis::left_trigger);
 		input.add_cmd_mappings(cmd::zoom_out, key::end, mouse_wheel::down, +gamepad_axis::right_trigger);
-		input.add_cmd_mappings(cmd::truck_up, key::w, +gamepad_axis::left_y);
+		input.add_cmd_mappings(cmd::truck_forward, key::w, +gamepad_axis::left_y);
 		input.add_cmd_mappings(cmd::truck_left, key::a, -gamepad_axis::left_x);
-		input.add_cmd_mappings(cmd::truck_down, key::s, -gamepad_axis::left_y);
+		input.add_cmd_mappings(cmd::truck_back, key::s, -gamepad_axis::left_y);
 		input.add_cmd_mappings(cmd::truck_right, key::d, +gamepad_axis::left_x);
 	}
 }  // namespace house

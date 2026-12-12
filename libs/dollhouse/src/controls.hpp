@@ -21,9 +21,9 @@ namespace house {
 		inline constexpr axis_command turn_down{"turn-down"};
 		inline constexpr axis_command zoom_in{"zoom-in"};
 		inline constexpr axis_command zoom_out{"zoom-out"};
-		inline constexpr axis_command truck_up{"truck-up"};
+		inline constexpr axis_command truck_forward{"truck-forward"};
 		inline constexpr axis_command truck_left{"truck-left"};
-		inline constexpr axis_command truck_down{"truck-down"};
+		inline constexpr axis_command truck_back{"truck-back"};
 		inline constexpr axis_command truck_right{"truck-right"};
 	}  // namespace cmd
 
