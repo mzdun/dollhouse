@@ -426,8 +426,10 @@ namespace house {
 			camera_changed_ = true;
 			return value.held * speeds_.truck_per_second;
 		};
-		keys.add_listener(cmd::truck_up, [this, truck](auto value) { flight_.truck(0.0f, truck(value)); });
-		keys.add_listener(cmd::truck_down, [this, truck](auto value) { flight_.truck(0.0f, -truck(value)); });
+		// as in the games: forward and back along the view, strafing left
+		// and right
+		keys.add_listener(cmd::truck_forward, [this, truck](auto value) { flight_.truck(0.0f, 0.0f, truck(value)); });
+		keys.add_listener(cmd::truck_back, [this, truck](auto value) { flight_.truck(0.0f, 0.0f, -truck(value)); });
 		keys.add_listener(cmd::truck_left, [this, truck](auto value) { flight_.truck(-truck(value), 0.0f); });
 		keys.add_listener(cmd::truck_right, [this, truck](auto value) { flight_.truck(truck(value), 0.0f); });
 	}

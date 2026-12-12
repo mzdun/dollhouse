@@ -38,7 +38,7 @@ _TODO:_ It should reject the bindings, or forward them to the player it follows.
 
 ### Free-flying camera (Dollhouse)
 
-The free-flying camera does not roll. Zooming flies along the view, forward or back, as there is no origin to come closer to; trucking up, down, left and right moves across the view. The zoom keeps the bindings of the [Inspector](#orbiting-camera-inspector).
+The free-flying camera does not roll. Zooming flies along the view, forward or back, as there is no origin to come closer to; trucking forward and back flies along the view, as the zoom does, and trucking left and right moves across it, as the games have it. The zoom keeps the bindings of the [Inspector](#orbiting-camera-inspector).
 
 The mouse looks around only while it is locked to the view. A click on the view, outside of the panels and the menu, locks it: the pointer hides, the UI stops seeing the mouse, and each move of the mouse turns the camera the same way, as a move by the whole height of the window turns the view by its vertical field of view. Esc lets the mouse go, and so does the window losing the focus or opening a project. The gamepad behaves as if it was always locked: its right stick turns the camera with no click first.
 
@@ -52,9 +52,9 @@ The mouse looks around only while it is locked to the view. A click on the view,
 | Turn down | Down | Move down, locked | Right stick down |
 | Zoom in (fly forward) | Home | Wheel away from you (positive delta) | Left trigger |
 | Zoom out (fly back) | End | Wheel toward you (negative delta) | Right trigger |
-| Truck up | W | | Left stick up |
+| Truck forward (fly along the view) | W | | Left stick up |
 | Truck left | A | | Left stick left |
-| Truck down | S | | Left stick down |
+| Truck back (fly back along the view) | S | | Left stick down |
 | Truck right | D | | Left stick right |
 
 ### Orbiting camera (Inspector)
