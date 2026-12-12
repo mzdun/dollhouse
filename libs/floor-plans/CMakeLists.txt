@@ -90,6 +90,7 @@ if(DOLLHOUSE_TESTING)
         tests/blueprint.test.cpp
         tests/file_system.test.cpp
         tests/floor_plan.test.cpp
+        tests/geometry.test.cpp
         tests/json_schema.test.cpp
         tests/materials.test.cpp
         tests/paths.test.cpp
