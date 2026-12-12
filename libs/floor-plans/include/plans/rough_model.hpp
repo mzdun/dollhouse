@@ -22,7 +22,18 @@ namespace plans {
 	// the tallest ones, a ceiling at their top, in a third, white material,
 	// the same for every room. The structures standing free in a room cut
 	// holes in its floor, and in its ceiling, when they reach it. There are
-	// no openings or materials of the rooms yet.
+	// no materials of the rooms yet.
+	//
+	// Each opening cuts a hole through its wall, where the two overlap: out
+	// of the faces of the wall, but where they lie in another wall, or
+	// along it, as the other wall stays whole. The sides of the hole, its
+	// sill and its head close it, in the material of the walls, but where
+	// they open into another hole, or lie in another wall. A hole from the
+	// floor up is taken away from the plug below the wall, and opens the
+	// floor into it; a hole up to the top of its wall is taken away from the
+	// plug or the top of the wall above it, and opens the ceiling into it,
+	// when the wall reaches the ceiling. The faces of the other walls buried
+	// in the wall stay hidden, also where they show through the hole.
 	//
 	// The walls come in the first mesh, the plugs in the second one, the
 	// floors and ceilings in the third; a mesh with nothing in it is left
