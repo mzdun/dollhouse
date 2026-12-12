@@ -2,6 +2,7 @@
 // This code is licensed under MIT license (see LICENSE for details)
 
 #include <algorithm>
+#include <exception>
 #include <filesystem>
 #include <format>
 #include <iostream>
@@ -27,7 +28,9 @@ namespace shapes::__main__ {
 		class search_path {
 		public:
 			explicit search_path(py::str dir)
-			    : path_{py::module_::import("sys").attr("path").cast<py::list>()}, dir_{std::move(dir)} {
+			    : path_{py::module_::import("sys").attr("path").cast<py::list>()}
+			    , dir_{std::move(dir)}
+			    , context_{std::format("removing {} from sys.path", py::repr(dir_).cast<std::string>())} {
 				path_.append(dir_);
 			}
 
@@ -35,23 +38,38 @@ namespace shapes::__main__ {
 			search_path& operator=(search_path const&) = delete;
 
 			~search_path() {
-				// the last entry equal to ours, in case the script added
-				// more after it, or the same one earlier
-				try {
-					for (auto index = py::len(path_); index > 0; --index) {
-						if (py::object{path_[index - 1]}.equal(dir_)) {
-							path_.attr("pop")(index - 1);
-							break;
-						}
-					}
-				} catch (py::error_already_set&) {
-					// nothing to restore; the run is ending with an error
-				}
+				// an exception on its way out: the run ends with it, and any
+				// call into Python could raise another one; sys.path stays
+				if (std::uncaught_exceptions() > unwinding_) return;
+				remove_entry();
 			}
 
 		private:
+			// The last entry equal to ours, in case the script added more
+			// after it, or the same one earlier. Through the C API, which
+			// throws nothing: an entry failing to compare is reported as
+			// Python reports an error in __del__, and skipped.
+			void remove_entry() noexcept {
+				auto* const list = path_.ptr();
+				for (auto index = PyList_Size(list); index > 0; --index) {
+					// a new reference: the comparison may change the list
+					auto const item = py::reinterpret_steal<py::object>(PySequence_GetItem(list, index - 1));
+					auto const same = item ? PyObject_RichCompareBool(item.ptr(), dir_.ptr(), Py_EQ) : -1;
+					if (same < 0) {
+						PyErr_WriteUnraisable(context_.ptr());
+						continue;
+					}
+					if (same == 0) continue;
+					if (PySequence_DelItem(list, index - 1) < 0) PyErr_WriteUnraisable(context_.ptr());
+					return;
+				}
+			}
+
 			py::list path_;
 			py::str dir_;
+			// for the message of an error, "Exception ignored in: ..."
+			py::str context_;
+			int unwinding_{std::uncaught_exceptions()};
 		};
 
 		// ---- YAML scalars ---------------------------------------------------
