@@ -465,7 +465,7 @@ namespace pyxel::io {
 				auto const* known = index < known_normals.size() && known_normals[index].size() == face.size()
 				                        ? &known_normals[index]
 				                        : nullptr;
-				faces.push_back({.corners = &face,
+				faces.push_back({.corners = &face,  // GCOV_EXCL_LINE[GCC]
 				                 .normal = plane->normal,
 				                 .area = plane->area,
 				                 .solid = shade.solid,
@@ -536,7 +536,7 @@ namespace pyxel::io {
 				for (size_t corner = 0; corner < corners.size(); ++corner) {
 					auto const vertex = corners[corner];
 
-					auto const normal = [&] {
+					auto const normal = [&] {  // GCOV_EXCL_LINE[GCC]
 						if (face.known) return known_normal(index, corner);
 
 						glm::dvec3 sum{};

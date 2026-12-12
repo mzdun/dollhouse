@@ -70,6 +70,7 @@ if(DOLLHOUSE_TESTING)
         tests/interactions.test.cpp
         tests/interactions_rules.test.cpp
         tests/memory_io.test.cpp
+        tests/picture.test.cpp
         tests/pose.test.cpp
         tests/rule_breakers.test.cpp
         tests/sources.test.cpp
