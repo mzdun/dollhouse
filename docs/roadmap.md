@@ -58,6 +58,7 @@ Independent of stages 1 and 2; a library, tested without UI.
   - [ ] Build the setup matrix once per model and draw each placed copy with the matrix of its node times the setup matrix, in place of a synthesized node
 - [ ] Spectator camera
   - [ ] Jump between the project cameras
+  - [ ] **Bug:** the mouse gets stuck panning, when the mouse lock is interrupted by an ImGui focus change, from the West face button of a gamepad (PlayStation Square; Xbox X, Nintendo Y)
 - [ ] Pick the active object under the crosshair
 - [x] Move the runtime into the libraries and run the full tick of one placement: wires, changed outputs, queued actions, lights per tick and the startup burst
 - [ ] Wire nodes (distinct placed models) together, with one tick and one startup burst over all the placements
