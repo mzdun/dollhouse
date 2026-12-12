@@ -4,11 +4,15 @@
 #include "images.hpp"
 
 #include <assimp/texture.h>
+#include <algorithm>
+#include <array>
 #include <climits>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <fstream>
 #include <memory>
+#include <pyxel/io/picture.hpp>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -37,6 +41,37 @@ namespace pyxel::io::images {
 		};
 		using pixels_ptr = std::unique_ptr<stbi_uc, stbi_free>;
 		static_assert(sizeof(pixels_ptr) == sizeof(stbi_uc*));
+
+		struct stbi_free_float {
+			void operator()(float* pixels) const noexcept { stbi_image_free(pixels); }
+		};
+		using float_pixels_ptr = std::unique_ptr<float, stbi_free_float>;
+		static_assert(sizeof(float_pixels_ptr) == sizeof(float*));
+
+		std::optional<std::vector<unsigned char>> bytes_of(std::filesystem::path const& path) {
+			std::ifstream file{path, std::ios::binary};
+			if (!file) return std::nullopt;
+			// not through std::istreambuf_iterator: inlined at -O2 and up, it
+			// trips GCC's -Wnull-dereference inside <streambuf>
+			std::ostringstream buffer{};
+			buffer << file.rdbuf();
+			auto const text = std::move(buffer).str();
+			return std::vector<unsigned char>{text.begin(), text.end()};
+		}
+
+		// the sRGB transfer function, undone, for every 8-bit value
+		std::array<float, 256> const& srgb_to_linear() {
+			static auto const table = [] {
+				std::array<float, 256> result{};
+				for (size_t index = 0; index < result.size(); ++index) {
+					auto const value = static_cast<double>(index) / 255.0;
+					result[index] =
+					    static_cast<float>(value <= 0.04045 ? value / 12.92 : std::pow((value + 0.055) / 1.055, 2.4));
+				}
+				return result;
+			}();
+			return table;
+		}
 	}  // namespace
 
 	std::optional<image> decode(std::span<unsigned char const> bytes, std::string name) {
@@ -59,15 +94,9 @@ namespace pyxel::io::images {
 	}
 
 	std::optional<image> read(std::filesystem::path const& path, std::string name) {
-		std::ifstream file{path, std::ios::binary};
-		if (!file) return std::nullopt;
-		// not through std::istreambuf_iterator: inlined at -O2 and up, it
-		// trips GCC's -Wnull-dereference inside <streambuf>
-		std::ostringstream buffer{};
-		buffer << file.rdbuf();
-		auto const text = std::move(buffer).str();
-		std::vector<unsigned char> const bytes{text.begin(), text.end()};
-		return decode(bytes, std::move(name));
+		auto const bytes = bytes_of(path);
+		if (!bytes) return std::nullopt;
+		return decode(*bytes, std::move(name));
 	}
 
 	std::optional<image> from_embedded(aiTexture const& texture, std::string name) {
@@ -87,3 +116,47 @@ namespace pyxel::io::images {
 		return result;
 	}
 }  // namespace pyxel::io::images
+
+namespace pyxel::io {
+	std::optional<radiance_picture> decode_radiance(std::span<unsigned char const> bytes) {
+		if (bytes.empty() || bytes.size() > static_cast<size_t>(INT_MAX)) return std::nullopt;
+		auto const length = static_cast<int>(bytes.size());
+
+		int width{};
+		int height{};
+		int channels{};
+		radiance_picture result{.hdr = stbi_is_hdr_from_memory(bytes.data(), length) != 0};
+		if (result.hdr) {
+			images::float_pixels_ptr const pixels{
+			    stbi_loadf_from_memory(bytes.data(), length, &width, &height, &channels, 3)};
+			if (!pixels || width <= 0 || height <= 0) return std::nullopt;
+			auto const count = static_cast<size_t>(width) * static_cast<size_t>(height);
+			result.texels.reserve(count);
+			for (size_t index = 0; index < count; ++index) {
+				auto const* texel = pixels.get() + index * 3;
+				// a negative or a broken value lights nothing
+				auto const clean = [](float value) { return std::isfinite(value) ? std::max(value, 0.0f) : 0.0f; };
+				result.texels.emplace_back(clean(texel[0]), clean(texel[1]), clean(texel[2]));
+			}
+		} else {
+			images::pixels_ptr const pixels{stbi_load_from_memory(bytes.data(), length, &width, &height, &channels, 3)};
+			if (!pixels || width <= 0 || height <= 0) return std::nullopt;
+			auto const& linear = images::srgb_to_linear();
+			auto const count = static_cast<size_t>(width) * static_cast<size_t>(height);
+			result.texels.reserve(count);
+			for (size_t index = 0; index < count; ++index) {
+				auto const* texel = pixels.get() + index * 3;
+				result.texels.emplace_back(linear[texel[0]], linear[texel[1]], linear[texel[2]]);
+			}
+		}
+		result.width = static_cast<unsigned>(width);
+		result.height = static_cast<unsigned>(height);
+		return result;
+	}
+
+	std::optional<radiance_picture> read_radiance(std::filesystem::path const& path) {
+		auto const bytes = images::bytes_of(path);
+		if (!bytes) return std::nullopt;
+		return decode_radiance(*bytes);
+	}
+}  // namespace pyxel::io
