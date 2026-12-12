@@ -159,7 +159,10 @@ namespace pyxel {
 				sum += weight;
 				if (sum >= total / 2) return value;
 			}
+			// GCOV_EXCL_START
+			[[unlikely]];
 			return values.empty() ? 0.0 : values.back().first;
+			// GCOV_EXCL_STOP
 		}
 
 		// The sun: the texels near the brightest spot, brighter than most of
@@ -218,7 +221,7 @@ namespace pyxel {
 						auto const luminance = luminance_of(value);
 						if (!near(direction, luminance)) continue;
 						auto const kept = value * (limit / luminance);
-						illuminance += (value - kept) *
+						illuminance += (value - kept) *  // GCOV_EXCL_LINE -- next is visited, this one is not...
 						               (solid_angle(map.size, s, t) * std::max(glm::dot(direction, towards), 0.0));
 						value = kept;
 					}
