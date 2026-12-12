@@ -14,11 +14,22 @@ namespace pyxel {
 
 	free_flight free_flight::framing(AABB const& box, float aspect, math::radians fov_y) noexcept {
 		auto const view = camera::framing(box, aspect, fov_y);
-		auto const direction = glm::normalize(view.target - view.eye);
+		return framing(box, aspect, fov_y, view.eye - view.target);
+	}
+
+	free_flight free_flight::framing(AABB const& box,
+	                                 float aspect,
+	                                 math::radians fov_y,
+	                                 glm::vec3 const& from) noexcept {
+		auto const view = camera::framing(box, aspect, fov_y);
+		auto const length = glm::length(from);
+		auto const back = length > 0.0f ? from / length : glm::normalize(view.eye - view.target);
+		auto const direction = -back;
 
 		free_flight result{};
 		result.fov_y_ = fov_y;
-		result.look(view.eye, std::atan2(-direction.x, -direction.z), std::asin(std::clamp(direction.y, -1.0f, 1.0f)));
+		result.look(view.target + back * glm::length(view.eye - view.target), std::atan2(-direction.x, -direction.z),
+		            std::asin(std::clamp(direction.y, -1.0f, 1.0f)));
 		result.set_subject(box);
 		return result;
 	}
