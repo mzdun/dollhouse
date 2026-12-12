@@ -214,9 +214,7 @@ def test_search_path_is_restored_past_an_entry_failing_to_compare(
     write(
         scripts,
         "a.model.py",
-        MODEL.format(name="a")
-        + textwrap.dedent(
-            """\
+        MODEL.format(name="a") + textwrap.dedent("""\
 
 
             class Uncomparable:
@@ -229,8 +227,7 @@ def test_search_path_is_restored_past_an_entry_failing_to_compare(
             import sys
 
             sys.path.append(Uncomparable())
-            """
-        ),
+            """),
     )
     write(
         scripts,
@@ -246,15 +243,16 @@ def test_search_path_is_restored_past_an_entry_failing_to_compare(
         "1",
         "    b: b.glb",
     ]
-    assert f"Exception ignored in: \"removing '{scripts}' from sys.path\"" in proc.stderr
+    # the context is the repr of the message, which holds the repr of the path
+    context = f"removing {str(scripts)!r} from sys.path"
+    assert f"Exception ignored in: {context!r}" in proc.stderr
     assert "RuntimeError: cannot compare" in proc.stderr
 
 
 def test_search_path_stays_when_the_script_fails(run_python, tmp_path, scripts):
     # an error on its way out of the script: sys.path is left as it is
     write(scripts, "fail.model.py", "raise RuntimeError('script failed')\n")
-    proc = run_python(
-        f"""\
+    proc = run_python(f"""\
         import sys
 
         scripts = {str(scripts)!r}
@@ -265,8 +263,7 @@ def test_search_path_stays_when_the_script_fails(run_python, tmp_path, scripts):
         except RuntimeError as error:
             print(error)
         print(sys.path.count(scripts), sys.path[-1] == scripts)
-        """
-    )
+        """)
     assert proc.returncode == 0, proc.stderr
     assert proc.stdout.splitlines() == ["script failed", "1 True"]
     assert proc.stderr == ""
