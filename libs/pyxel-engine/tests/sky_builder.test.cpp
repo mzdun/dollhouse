@@ -24,6 +24,15 @@ namespace pyxel::testing {
 
 		// 1 as R11G11B10_UFLOAT
 		constexpr std::uint32_t one = 0x3C0u | (0x3C0u << 11) | (0x1E0u << 22);
+
+		// one 11-bit channel of R11G11B10_UFLOAT, 5 bits of the exponent
+		// and 6 of the mantissa
+		float unpack11(std::uint32_t bits) {
+			auto const exponent = static_cast<int>((bits >> 6) & 0x1Fu);
+			auto const mantissa = static_cast<float>(bits & 0x3Fu);
+			if (exponent == 0) return std::ldexp(mantissa, -20);
+			return std::ldexp(1.0f + mantissa / 64.0f, exponent - 15);
+		}
 	}  // namespace
 
 	TEST(build_sky, even_sky_is_one_everywhere) {
@@ -101,6 +110,34 @@ namespace pyxel::testing {
 		auto const map = read_sky_map(built->bytes);
 		ASSERT_TRUE(map);
 		EXPECT_EQ(texel(*map, 0, 0, 0), one);
+	}
+
+	TEST(build_sky, keeps_dim_channels_as_subnormals) {
+		// green ends up below the smallest normal half, 2^-14
+		constexpr float dim = 1e-5f;
+		auto const built = build_sky([](glm::vec3 const&) { return glm::vec3{1.0f, dim, 1.0f}; }, small);
+		ASSERT_TRUE(built);
+		auto const map = read_sky_map(built->bytes);
+		ASSERT_TRUE(map);
+		auto const value = texel(*map, 0, 0, 0);
+		auto const red = unpack11(value & 0x7FFu);
+		auto const green = unpack11((value >> 11) & 0x7FFu);
+		EXPECT_EQ((value >> 17) & 0x1Fu, 0u) << "green is not subnormal";
+		EXPECT_LT(green, std::ldexp(1.0f, -14));
+		// a subnormal step is 2^-20; red brings its own 6 bits of error
+		EXPECT_NEAR(green, red * dim, std::ldexp(1.0f, -20) + red * dim / 64.0f);
+	}
+
+	TEST(build_sky, drops_channels_below_the_half_range) {
+		// green ends up below 2^-25, half of the smallest subnormal half
+		constexpr float dim = 5e-9f;
+		auto const built = build_sky([](glm::vec3 const&) { return glm::vec3{1.0f, dim, 1.0f}; }, small);
+		ASSERT_TRUE(built);
+		auto const map = read_sky_map(built->bytes);
+		ASSERT_TRUE(map);
+		auto const value = texel(*map, 0, 0, 0);
+		EXPECT_NE(value & 0x7FFu, 0u);
+		EXPECT_EQ((value >> 11) & 0x7FFu, 0u);
 	}
 
 	TEST(build_sky, stops_when_asked) {
