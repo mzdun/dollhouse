@@ -5,10 +5,13 @@
 
 #include <atomic>
 #include <filesystem>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <plans/diagnostics.hpp>
+#include <plans/settings.hpp>
 #include <pyxel/handoff.hpp>
+#include <pyxel/sky_builder.hpp>
 #include <pyxel/task_thread.hpp>
 #include <pyxel/watcher.hpp>
 #include <stop_token>
@@ -37,7 +40,28 @@ namespace house {
 		plans::diagnostics diagnostics{};
 		pyxel::gfx::loaded_model house{};
 		std::vector<flatten_node> nodes{};
+		plans::angle north{};
 		unsigned resets{};
+		unsigned long long cookie{};
+	};
+
+	// The sky box of a run, after its house: the sky and its light, or
+	// none, for a project without a sky box, or with one, which cannot be
+	// read; the viewer's own sky and sun take its place then.
+	struct loaded_sky {
+		struct failed {
+			// the picture, which cannot be read
+			std::filesystem::path path{};
+			std::string message{};
+			unsigned long long cookie{};
+		};
+
+		// the map, for pyxel::read_sky_map(); shared with the loader, which
+		// keeps it for the next run, if the pictures do not change
+		std::shared_ptr<pyxel::built_sky const> sky{};
+		// the settings, for plans::light_of(), with the `north` of the house
+		// of the same run
+		plans::sky box{};
 		unsigned long long cookie{};
 	};
 
@@ -61,8 +85,9 @@ namespace house {
 	// The loader thread of Dollhouse (see Loader thread in docs/threads.md).
 	// Each time it is woken up, by open() and reload(), or by its watcher,
 	// it reads the project into a blueprint, places the walls and hands
-	// the house over to the render thread, then loads the external models
-	// the house uses, one at a time. Every result carries the cookie of
+	// the house over to the render thread, then builds the sky box and
+	// hands it over, and loads the external models the house uses, one at
+	// a time. Every result carries the cookie of
 	// its run. The watcher gets every file the run read, or looked for, so
 	// a change to any of them wakes the loader up again.
 	class loader {
@@ -79,6 +104,9 @@ namespace house {
 		void reload() { thread_.wake(); }
 		// the house of the newest run not taken yet
 		std::optional<expected<loaded>> take_loaded() { return main_.take(); }
+		// the sky box of the newest run not taken yet; every run hands one
+		// over, after its house
+		std::optional<expected<loaded_sky>> take_sky() { return sky_.take(); }
 		// the external models loaded since the last call, oldest first
 		std::optional<std::vector<expected<external>>> take_external() { return external_.take(); }
 		// a run is going on
@@ -93,6 +121,10 @@ namespace house {
 	private:
 		// the loader thread
 		void load(std::stop_token const& token);
+		void load_sky(std::stop_token const& token,
+		              std::vector<pyxel::io::source_file>& collected,
+		              plans::sky const& sky,
+		              unsigned long long cookie) noexcept;
 		void load_external_model(std::stop_token const& token,
 		                         std::vector<pyxel::io::source_file>& collected,
 		                         size_t id,
@@ -103,11 +135,26 @@ namespace house {
 		// adds the result of one external model to the ones not taken yet
 		void post_external(expected<external>);
 
+		// The sky map of the last run, kept by the loader thread: building it
+		// takes long, and a project changes its pictures less often than
+		// its plan or its sun.
+		struct built_sky_map {
+			plans::sky::layout kind{};
+			std::vector<plans::resource> pictures{};
+			// the pictures, with the stats they had when they were read
+			std::vector<pyxel::io::source_file> files{};
+			std::shared_ptr<pyxel::built_sky const> sky{};
+
+			// the same pictures, unchanged since they were read
+			bool fits(plans::sky const& box) const;
+		};
+
 		std::mutex path_mutex_{};
 		std::optional<std::filesystem::path> path_{};
 		unsigned long long next_cookie_{1ull};
-		// TODO: handoff sky
+		std::optional<built_sky_map> sky_map_{};
 		pyxel::handoff<expected<loaded>> main_{};
+		pyxel::handoff<expected<loaded_sky>> sky_{};
 		pyxel::handoff<std::vector<expected<external>>> external_{};
 		std::atomic<bool> loading_{false};
 		std::atomic<unsigned> resets_requested_{0};

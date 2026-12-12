@@ -6,11 +6,16 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <plans/settings.hpp>
+#include <plans/sky_box.hpp>
+#include <plans/values.hpp>
 #include <pyxel/app/application.hpp>
 #include <pyxel/camera.hpp>
 #include <pyxel/free_flight.hpp>
 #include <pyxel/handoff.hpp>
+#include <pyxel/math/glm.hpp>
 #include <pyxel/scene.hpp>
+#include <pyxel/sky_builder.hpp>
 #include <pyxel/sun.hpp>
 #include <span>
 #include <string>
@@ -22,6 +27,7 @@
 #include "panels/camera.hpp"
 #include "panels/gpu_perf.hpp"
 #include "panels/log.hpp"
+#include "panels/sky.hpp"
 
 namespace pyxel::sdl3::gpu {
 	class scene_pass;
@@ -35,6 +41,19 @@ namespace house {
 	// the default of the cameras of a project (see Cameras in
 	// docs/plans-schema.md)
 	inline constexpr float default_fov_y = 60.0f;
+	// the Reset of the Sky panel: the sun of the Inspector, close to the
+	// default of pyxel::sun, and the seam of the sky box in the south
+	inline constexpr plans::compass_aim default_sun{.yaw = plans::as_deg(18.4), .pitch = plans::as_deg(51.7)};
+	// The Reset of the Camera panel. The light of a sky box shows a white
+	// surface facing the sun as pyxel::sun does: with its ambient light of
+	// 0.2, at about 1.2 / π, which 2^1.4 brings up to about 1, as in the
+	// Inspector.
+	inline constexpr float default_exposure_stops = 1.4f;
+	// the range of the exposure and the background, either way
+	inline constexpr float max_stops = 8.0f;
+	// the camera framing the house from the +Y of the plan, 45° up, looking
+	// back at it; +Y of the plan is +Z of the world
+	inline constexpr glm::vec3 default_camera_side{0.0f, 1.0f, 1.0f};
 
 	class application : public pyxel::app::application {
 	public:
@@ -52,8 +71,10 @@ namespace house {
 		void shutdown() override;
 		void report_error(std::string_view message) override;
 
-		// ~/.dollhouse: the panels shown, the field of view and the
-		// rendering options of the GPU Perf panel
+		// ~/.dollhouse: the panels shown, the field of view, the rendering
+		// options of the GPU Perf panel, the light of the Sky panel, the
+		// exposure and tone map of the Camera panel, and where the camera of
+		// each project was
 		std::filesystem::path settings_path() const override;
 		void load_settings(pyxel::app::settings const& file) override;
 		void save_settings(pyxel::app::settings& file) const override;
@@ -105,6 +126,39 @@ namespace house {
 		// max_fov_y; kept in the settings
 		float fov_y() const noexcept { return fov_y_; }
 		void set_fov_y(float degrees);
+		// The Sky panel, kept in the settings: the sun and the seam of the
+		// sky box, by the compass of the project, in place of the sun of
+		// its `sky-box`. The intensity and the ambience still come from
+		// the project, or its HDR picture.
+		plans::compass_aim const& sun_aim() const noexcept { return sun_aim_; }
+		void aim_sun(plans::compass_aim const& aim);
+		// a sky map of the project is shown, to turn and to brighten
+		bool has_sky() const noexcept { return sky_map_ != nullptr; }
+		// the compass direction of the seam of the sky box (see
+		// plans::default_seam)
+		plans::angle sky_yaw() const noexcept { return sky_yaw_; }
+		void set_sky_yaw(plans::angle yaw);
+		// default_sun and plans::default_seam
+		void reset_sky();
+
+		// The Camera panel. The exposure, over the one of the light, the
+		// background, over the brightness of the sky box, and the tone map
+		// are kept in the settings.
+		float exposure_stops() const noexcept { return exposure_stops_; }
+		void set_exposure(float stops);
+		float background_stops() const noexcept { return background_stops_; }
+		void set_background(float stops);
+		pyxel::tone_map tone_map() const noexcept { return tone_map_; }
+		void set_tone_map(pyxel::tone_map tone);
+		// where the camera looks, by the compass of the project
+		plans::compass_aim camera_aim() const noexcept;
+		// turns the camera where it stands
+		void aim_camera(plans::compass_aim const& aim);
+		// a house to frame with reset_camera()
+		bool has_house() const noexcept { return framed_project_.has_value(); }
+		// default_exposure_stops, no change to the background, the neutral
+		// tone map, and the camera on default_camera_side of the house
+		void reset_camera();
 
 	private:
 		void draw_menu();
@@ -122,9 +176,16 @@ namespace house {
 		// hands the camera over to the scene, after it changes or the
 		// window gets a new size
 		void update_camera();
-		// hands house_ over to the scene; with `frame`, points the camera at
-		// all of it
+		// hands house_ over to the scene; with `frame`, puts the camera where
+		// the last run of the project left it, or as reset_camera() does
 		void show_house(bool frame);
+		// the camera on default_camera_side of house_
+		void frame_house();
+		// hands the sky box of the project over to the scene, or, with none,
+		// the viewer's own sun, with no sky map
+		void show_sky(loaded_sky const* sky);
+		// hands the light of the panels over to the scene
+		void relight();
 		void update_title();
 		// --register: the .house files open with this executable
 		void register_file_type();
@@ -137,8 +198,19 @@ namespace house {
 		// the project the camera was last pointed at; a new house of the same
 		// project leaves the camera where it is
 		std::optional<std::filesystem::path> framed_project_{};
-		// the default one, for now
+		// the viewer's own, for a project without a sky box
 		pyxel::sun sun_{};
+		// the light of the project: the sky box with its map, if it can be
+		// shown, and its north, from its house
+		std::optional<plans::sky> sky_box_{};
+		std::shared_ptr<pyxel::built_sky const> sky_map_{};
+		plans::angle north_{plans::settings::default_north};
+		// the Sky and the Camera panels, as chosen, or in the last run
+		plans::compass_aim sun_aim_{default_sun};
+		plans::angle sky_yaw_{plans::default_seam};
+		float exposure_stops_{default_exposure_stops};
+		float background_stops_{};
+		pyxel::tone_map tone_map_{pyxel::tone_map::neutral};
 		// the camera flown by the user, and what the view looks like now, from
 		// it; no project, no cameras of its own
 		pyxel::free_flight flight_{};
@@ -172,9 +244,11 @@ namespace house {
 		bool show_camera_{true};
 		bool show_perf_{true};
 		bool show_log_{true};
+		bool show_sky_{true};
 		panels::log log_{};
 		panels::gpu_perf perf_panel_{};
 		panels::camera camera_panel_{};
+		panels::sky sky_panel_{};
 		// last: its thread stops before anything else here is gone
 		loader loader_{};
 	};

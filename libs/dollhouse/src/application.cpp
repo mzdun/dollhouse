@@ -13,11 +13,13 @@
 #include <numbers>
 #include <optional>
 #include <plans/root_file.hpp>
+#include <plans/sky_box.hpp>
 #include <pyxel/app/file_type.hpp>
 #include <pyxel/base/str.hpp>
 #include <pyxel/dialogs.hpp>
 #include <pyxel/sdl3/gpu/imgui_stack.hpp>
 #include <pyxel/sdl3/gpu/scene_pass.hpp>
+#include <pyxel/sky.hpp>
 #include <pyxel/version.hpp>
 #include <string>
 #include <string_view>
@@ -78,7 +80,8 @@ namespace house {
 		// antialiasing
 		renderer_->set_output(output_);
 		renderer_->set_levels(levels_);
-		scene_->set_lighting(pyxel::lighting_of(sun_));
+		// as loaded with the settings
+		relight();
 		return stack;
 	}
 
@@ -212,6 +215,8 @@ namespace house {
 
 				if (auto* next = std::get_if<loaded>(&*model)) {
 					house_ = std::move(next->house);
+					// for the sky box, which comes next
+					north_ = next->north;
 					show_house(framed_project_ != path);
 					framed_project_ = path;
 					update_title();
@@ -231,10 +236,24 @@ namespace house {
 			}
 		}
 
+		// after the house of its run, so the cookie is known by now
+		if (auto sky = loader_.take_sky(); sky) {
+			auto const sky_cookie = std::visit([](auto const& item) { return item.cookie; }, *sky);
+			if (sky_cookie == project_cookie_) {
+				if (auto const* next = std::get_if<loaded_sky>(&*sky)) {
+					show_sky(next);
+				} else {
+					auto const& error = std::get<loaded_sky::failed>(*sky);
+					log_.warning(std::format("[Sky] {}", error.message));
+					show_sky(nullptr);
+				}
+			}
+		}
+
 		if (auto externals = loader_.take_external(); externals) {
 			for (auto& external : *externals) {
-				auto const project_cookie = std::visit([](auto const& item) { return item.cookie; }, external);
-				if (project_cookie != project_cookie_) continue;
+				auto const model_cookie = std::visit([](auto const& item) { return item.cookie; }, external);
+				if (model_cookie != project_cookie_) continue;
 				// TODO: sift through the external models, add error logs, add placements
 			}
 		}
@@ -271,11 +290,12 @@ namespace house {
 
 	void application::draw_panels() {
 		auto const line = ImGui::GetFrameHeightWithSpacing();
-		auto const camera_height = 3.0f * line;
+		auto const camera_height = 9.0f * line;
 		auto const perf_height = 12.0f * line;
+		auto const sky_height = 5.0f * line;
 		auto const gap = ImGui::GetFontSize();
 
-		auto const before = std::array{show_camera_, show_perf_, show_log_};
+		auto const before = std::array{show_camera_, show_perf_, show_sky_, show_log_};
 		if (show_camera_) {
 			place_first_time(0.0f, camera_height);
 			camera_panel_.draw(*this, show_camera_);
@@ -284,12 +304,16 @@ namespace house {
 			place_first_time(camera_height + gap, perf_height);
 			perf_panel_.draw(*this, show_perf_);
 		}
+		if (show_sky_) {
+			place_first_time(camera_height + perf_height + 2.0f * gap, sky_height);
+			sky_panel_.draw(*this, show_sky_);
+		}
 		if (show_log_) {
 			place_first_time(0.0f, 8.0f * line, true);
 			log_.draw(show_log_);
 		}
 		// closed with its own button
-		if (before != std::array{show_camera_, show_perf_, show_log_}) settings_changed();
+		if (before != std::array{show_camera_, show_perf_, show_sky_, show_log_}) settings_changed();
 	}
 
 	void application::shutdown() {
@@ -321,6 +345,7 @@ namespace house {
 			ImGui::Separator();
 			auto changed = ImGui::MenuItem(panels::camera::title, nullptr, &show_camera_);
 			changed |= ImGui::MenuItem(panels::gpu_perf::title, nullptr, &show_perf_);
+			changed |= ImGui::MenuItem(panels::sky::title, nullptr, &show_sky_);
 			changed |= ImGui::MenuItem(panels::log::title, nullptr, &show_log_);
 			if (changed) settings_changed();
 			ImGui::EndMenu();
@@ -354,6 +379,9 @@ namespace house {
 		}
 
 		if (options_.project_path != *root) {
+			// the project shown keeps its camera, as it is now, before
+			// another one takes its place
+			write_settings();
 			options_.project_path = std::move(*root);
 			loader_.open(*options_.project_path);
 		}
@@ -406,6 +434,8 @@ namespace house {
 
 	void application::update_camera() {
 		frame_size_ = pixel_size();
+		// kept for the next run of the project
+		if (camera_changed_) settings_changed();
 		camera_changed_ = false;
 		auto const aspect = frame_size_.height > 0
 		                        ? static_cast<float>(frame_size_.width) / static_cast<float>(frame_size_.height)
@@ -415,20 +445,106 @@ namespace house {
 		if (scene_) scene_->set_camera(camera_.projection(aspect) * camera_.view(), camera_.eye);
 	}
 
-	void application::show_house(bool frame) {
-		if (!scene_) return;
-		scene_->set_model(house_);
-		scene_->set_draws(pyxel::draw_list(house_));
-
-		camera_changed_ = true;
-		if (!frame) {
-			// the camera stays where it is, with the planes around the house
-			flight_.set_subject(house_.bounds());
-			return;
-		}
+	void application::frame_house() {
 		auto const size = pixel_size();
 		auto const aspect = size.height > 0 ? static_cast<float>(size.width) / static_cast<float>(size.height) : 1.0f;
-		flight_ = pyxel::free_flight::framing(house_.bounds(), aspect, flight_.fov_y());
+		flight_ = pyxel::free_flight::framing(house_.bounds(), aspect, flight_.fov_y(), default_camera_side);
+		camera_changed_ = true;
+	}
+
+	void application::show_sky(loaded_sky const* sky) {
+		if (!scene_) return;
+		std::optional<plans::sky> box{};
+		std::shared_ptr<pyxel::built_sky const> map{};
+		if (sky && sky->sky) {
+			box = sky->box;
+			map = sky->sky;
+		}
+
+		// the texels are copied, so the map does not have to outlive it;
+		// the loader hands the same map over again, while its pictures stay
+		// as they are
+		if (map != sky_map_) scene_->set_sky(map ? pyxel::read_sky_map(map->bytes) : std::nullopt);
+		sky_box_ = std::move(box);
+		sky_map_ = std::move(map);
+		relight();
+	}
+
+	void application::aim_sun(plans::compass_aim const& aim) {
+		sun_aim_ = aim;
+		relight();
+		settings_changed();
+	}
+
+	void application::set_sky_yaw(plans::angle yaw) {
+		sky_yaw_ = yaw;
+		relight();
+		settings_changed();
+	}
+
+	void application::reset_sky() {
+		sun_aim_ = default_sun;
+		sky_yaw_ = plans::default_seam;
+		relight();
+		settings_changed();
+	}
+
+	void application::set_exposure(float stops) {
+		exposure_stops_ = stops;
+		relight();
+		settings_changed();
+	}
+
+	void application::set_background(float stops) {
+		background_stops_ = stops;
+		relight();
+		settings_changed();
+	}
+
+	void application::set_tone_map(pyxel::tone_map tone) {
+		tone_map_ = tone;
+		relight();
+		settings_changed();
+	}
+
+	plans::compass_aim application::camera_aim() const noexcept { return plans::compass_of(flight_.forward(), north_); }
+
+	void application::aim_camera(plans::compass_aim const& aim) {
+		auto const forward = plans::direction_of(aim, north_);
+		flight_.look(flight_.position(), std::atan2(-forward.x, -forward.z),
+		             std::asin(std::clamp(forward.y, -1.0f, 1.0f)));
+		camera_changed_ = true;
+	}
+
+	void application::reset_camera() {
+		exposure_stops_ = default_exposure_stops;
+		background_stops_ = 0.0f;
+		tone_map_ = pyxel::tone_map::neutral;
+		relight();
+		settings_changed();
+
+		if (has_house()) frame_house();
+	}
+
+	void application::relight() {
+		if (!scene_) return;
+		auto light = [this] {
+			if (sky_box_ && sky_map_) {
+				// the sun of the panel, wherever the project, or the picture,
+				// put it
+				auto box = *sky_box_;
+				box.sun.yaw = sun_aim_.yaw;
+				box.sun.pitch = sun_aim_.pitch;
+				return plans::light_of(box, north_, *sky_map_, sky_yaw_);
+			}
+			auto sun = sun_;
+			sun.towards = plans::direction_of(sun_aim_, north_);
+			return pyxel::lighting_of(sun);
+		}();
+		light.exposure *= std::exp2(exposure_stops_);
+		light.background_stops += background_stops_;
+		light.tone = tone_map_;
+		scene_->set_lighting(light);
 	}
 
 	void application::update_title() {
@@ -458,6 +574,26 @@ namespace house {
 		constexpr auto camera_key = "camera"sv;
 		constexpr auto perf_key = "gpu-perf"sv;
 		constexpr auto log_key = "log"sv;
+		constexpr auto sky_key = "sky"sv;
+
+		// the Sky panel: `sun` is the yaw and the pitch, `sky` the yaw of
+		// the seam, in degrees by the compass
+		constexpr auto sky_section = "sky"sv;
+		// the Camera panel: the `exposure` and the `background` in stops,
+		// and the `tone-map`
+		constexpr auto camera_section = "camera"sv;
+
+		// by the values of pyxel::tone_map
+		constexpr std::array tone_map_names{"none"sv, "neutral"sv, "aces"sv, "reinhard"sv};
+
+		// Under the path of each project shown, where its camera was:
+		//
+		//     [projects]
+		//     E:\moi107\moi107.house
+		//         camera = <position x y z> <yaw> <pitch>
+		//
+		// in meters and radians, as pyxel::free_flight::look() takes them.
+		constexpr auto projects_section = "projects"sv;
 
 		// by the values of pyxel::antialiasing
 		constexpr std::array antialiasing_names{"off"sv, "fxaa"sv, "taa"sv};
@@ -498,7 +634,61 @@ namespace house {
 		}
 
 		std::string flag(bool on) { return on ? "true"s : "false"s; }
+
+		// from 0 to 360
+		plans::angle compass_angle(float degrees) noexcept {
+			auto value = std::fmod(static_cast<double>(degrees), 360.0);
+			if (value < 0.0) value += 360.0;
+			return plans::as_deg(value);
+		}
 	}  // namespace
+
+	namespace {
+		struct camera_view {
+			glm::vec3 position{};
+			float yaw{};
+			float pitch{};
+		};
+
+		// where the camera of the project was in the last run
+		std::optional<camera_view> kept_camera(pyxel::app::settings const& file, std::filesystem::path const& project) {
+			auto const* projects = file.find(projects_section);
+			auto const* entry = projects ? projects->find(pyxel::as_str(project.u8string())) : nullptr;
+			auto const line = entry ? entry->get("camera"sv) : std::nullopt;
+			if (!line) return std::nullopt;
+
+			auto const words = pyxel::app::split_words(*line);
+			if (words.size() != 5) return std::nullopt;
+			std::array<float, 5> numbers{};
+			for (size_t index = 0; index < numbers.size(); ++index) {
+				auto const number = float_of(words[index]);
+				if (!number) return std::nullopt;
+				numbers[index] = *number;
+			}
+			return camera_view{
+			    .position = {numbers[0], numbers[1], numbers[2]}, .yaw = numbers[3], .pitch = numbers[4]};
+		}
+	}  // namespace
+
+	void application::show_house(bool frame) {
+		if (!scene_) return;
+		scene_->set_model(house_);
+		scene_->set_draws(pyxel::draw_list(house_));
+
+		camera_changed_ = true;
+		if (frame && options_.project_path) {
+			if (auto const view = kept_camera(current_settings(), *options_.project_path)) {
+				flight_.look(view->position, view->yaw, view->pitch);
+				frame = false;
+			}
+		}
+		if (!frame) {
+			// the camera stays where it is, with the planes around the house
+			flight_.set_subject(house_.bounds());
+			return;
+		}
+		frame_house();
+	}
 
 	void application::load_settings(pyxel::app::settings const& file) {
 		if (auto const* options = file.find(options_section)) {
@@ -524,11 +714,44 @@ namespace house {
 			fov_y_ = std::clamp(fov_y ? float_of(*fov_y).value_or(default_fov_y) : default_fov_y, min_fov_y, max_fov_y);
 		}
 
+		// the defaults of the Resets, unless the file says otherwise
+		sun_aim_ = default_sun;
+		sky_yaw_ = plans::default_seam;
+		if (auto const* sky = file.find(sky_section)) {
+			if (auto const sun = sky->get("sun")) {
+				auto const space = sun->find(' ');
+				auto const yaw = space == std::string_view::npos ? std::nullopt : float_of(sun->substr(0, space));
+				auto const pitch = space == std::string_view::npos ? std::nullopt : float_of(sun->substr(space + 1));
+				if (yaw && pitch)
+					sun_aim_ = {.yaw = compass_angle(*yaw), .pitch = plans::as_deg(std::clamp(*pitch, -90.0f, 90.0f))};
+			}
+			if (auto const yaw = sky->get("sky")) {
+				if (auto const value = float_of(*yaw)) sky_yaw_ = compass_angle(*value);
+			}
+		}
+
+		exposure_stops_ = default_exposure_stops;
+		background_stops_ = 0.0f;
+		tone_map_ = pyxel::tone_map::neutral;
+		if (auto const* camera = file.find(camera_section)) {
+			auto const stops = [&](std::string_view key, float fallback) {
+				auto const text = camera->get(key);
+				return std::clamp(text ? float_of(*text).value_or(fallback) : fallback, -max_stops, max_stops);
+			};
+			exposure_stops_ = stops("exposure"sv, default_exposure_stops);
+			background_stops_ = stops("background"sv, 0.0f);
+			auto const tone = camera->get("tone-map");
+			for (size_t index = 0; index < tone_map_names.size(); ++index) {
+				if (tone == tone_map_names[index]) tone_map_ = static_cast<pyxel::tone_map>(index);
+			}
+		}
+
 		// shown, unless the file says otherwise
 		if (auto const* shown = file.find(panels_section)) {
 			show_camera_ = shown->get(camera_key) != "false"sv;
 			show_perf_ = shown->get(perf_key) != "false"sv;
 			show_log_ = shown->get(log_key) != "false"sv;
+			show_sky_ = shown->get(sky_key) != "false"sv;
 		}
 	}
 
@@ -549,5 +772,26 @@ namespace house {
 		shown.set(camera_key, flag(show_camera_));
 		shown.set(perf_key, flag(show_perf_));
 		shown.set(log_key, flag(show_log_));
+		shown.set(sky_key, flag(show_sky_));
+
+		auto& sky = file.section(sky_section);
+		sky.set("sun", std::format("{} {}", sun_aim_.yaw.count(), sun_aim_.pitch.count()));
+		sky.set("sky", std::format("{}", sky_yaw_.count()));
+
+		auto& camera = file.section(camera_section);
+		camera.set("exposure", std::format("{}", exposure_stops_));
+		camera.set("background", std::format("{}", background_stops_));
+		if (auto const index = static_cast<size_t>(tone_map_); index < tone_map_names.size())
+			camera.set("tone-map", std::string{tone_map_names[index]});
+
+		// before the first house, the entries stay as the last run left them
+		if (framed_project_) {
+			auto& projects = file.section(projects_section);
+			auto const key = pyxel::as_str(framed_project_->u8string());
+			auto* entry = projects.find(key);
+			if (!entry) entry = &projects.entries.emplace_back(pyxel::app::setting{.key = key});
+			auto const& eye = flight_.position();
+			entry->set("camera"sv, std::format("{} {} {} {} {}", eye.x, eye.y, eye.z, flight_.yaw(), flight_.pitch()));
+		}
 	}
 }  // namespace house

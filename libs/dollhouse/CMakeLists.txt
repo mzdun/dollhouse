@@ -17,6 +17,8 @@ set(SRCS
   src/panels/gpu_perf.hpp
   src/panels/log.cpp
   src/panels/log.hpp
+  src/panels/sky.cpp
+  src/panels/sky.hpp
 )
 
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${SRCS})
