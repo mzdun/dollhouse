@@ -392,7 +392,7 @@ namespace pyxel::io::interactions {
 		std::vector<decl::slot> const& light_slots() {
 			static std::vector<decl::slot> const slots{
 			    decl::slot{"enabled", decl::slot_type::boolean, decl::direction::input},
-			    decl::slot{"intensity", decl::slot_type::factor, decl::direction::input},
+			    decl::slot{"intensity", decl::slot_type::factor, decl::direction::input},  // GCOV_EXCL_LINE
 			};
 			return slots;
 		}

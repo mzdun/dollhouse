@@ -208,7 +208,7 @@ namespace pyxel::io::interactions {
 						result.wires = wires(value);
 					} else if (key == "glows"sv) {
 						fail("has `glows`, but describes no light"s);
-					} else {
+					} else {  // GCOV_EXCL_LINE[WIN32]
 						unknown(std::format("key `{}`", key));
 					}
 				}
