@@ -6,11 +6,13 @@
 #include <algorithm>
 #include <atomic>
 #include <iterator>
+#include <memory>
 #include <optional>
 #include <plans/blueprint.hpp>
 #include <plans/floor_layout.hpp>
 #include <plans/room_faces.hpp>
 #include <plans/rough_model.hpp>
+#include <plans/sky_box.hpp>
 #include <pyxel/io/import.hpp>
 #include <string>
 #include <utility>
@@ -58,6 +60,7 @@ namespace house {
 			    // copied: the handlers below report the path, too
 			    .path = *path,
 			    .diagnostics = std::move(blueprint.diagnostics),
+			    .north = blueprint.settings.north,
 			    .resets = resets,
 			    .cookie = cookie,
 			};
@@ -69,7 +72,7 @@ namespace house {
 			//  - [x] visible wall outlines
 			//  - [x] split floor to rooms
 			//  - [x] remove invisible walls
-			//  - [ ] add opening holes
+			//  - [x] add opening holes
 			//  - [ ] build placements, fill requested_models
 			//  - [ ] enumerate and build materials for walls/plinths/moldings
 			//  - [ ] add texture paths to watcher
@@ -101,10 +104,15 @@ namespace house {
 			watcher_.watch(collected, pyxel::watch_list::mode::append);
 			main_.post(std::move(main_model));
 
-			// TODO: build sky-box
-			//       - update house model, with north (lock)
-
 			if (token.stop_requested()) return;
+
+			if (blueprint.settings.sky_box) {
+				load_sky(token, collected, *blueprint.settings.sky_box, cookie);
+				if (token.stop_requested()) return;
+				watcher_.watch(collected, pyxel::watch_list::mode::append);
+			} else {
+				sky_.post(loaded_sky{.cookie = cookie});
+			}
 
 			for (auto& [id, model_path] : requested_models) {
 				load_external_model(token, collected, id, std::move(model_path), resets, cookie);
@@ -120,6 +128,54 @@ namespace house {
 			main_.post(loaded::failed{*path, error.what(), {}, cookie});
 		} catch (...) {
 			main_.post(loaded::failed{*path, "unknown error while loading the floor plan"s, {}, cookie});
+		}
+	}
+
+	bool loader::built_sky_map::fits(plans::sky const& box) const {
+		if (box.kind != kind || box.pictures.size() != pictures.size()) return false;
+		for (size_t index = 0; index < pictures.size(); ++index) {
+			if (box.pictures[index].path != pictures[index].path) return false;
+		}
+		return std::ranges::all_of(
+		    files, [](pyxel::io::source_file const& file) { return pyxel::io::stats_of(file.path) == file.stats; });
+	}
+
+	void loader::load_sky(std::stop_token const& token,
+	                      std::vector<pyxel::io::source_file>& collected,
+	                      plans::sky const& sky,
+	                      unsigned long long cookie) noexcept {
+		try {
+			if (!sky_map_ || !sky_map_->fits(sky)) {
+				sky_map_.reset();
+				pyxel::io::file_list files{};
+				std::optional<pyxel::built_sky> built{};
+				try {
+					built = plans::build_sky_map(sky, files, token);
+				} catch (plans::sky_box_error const& error) {
+					// a picture, which shows up or changes, loads it again
+					std::ranges::move(std::move(files).take(), std::back_inserter(collected));
+					sky_.post(loaded_sky::failed{error.picture().path, error.what(), cookie});
+					return;
+				}
+				if (!built) return;
+				sky_map_ = built_sky_map{
+				    .kind = sky.kind,
+				    .pictures = sky.pictures,
+				    .files = std::move(files).take(),
+				    .sky = std::make_shared<pyxel::built_sky const>(std::move(*built)),
+				};
+			}
+
+			collected.insert(collected.end(), sky_map_->files.begin(), sky_map_->files.end());
+			sky_.post(loaded_sky{
+			    .sky = sky_map_->sky,
+			    .box = sky,
+			    .cookie = cookie,
+			});
+		} catch (std::exception const& error) {
+			sky_.post(loaded_sky::failed{{}, error.what(), cookie});
+		} catch (...) {
+			sky_.post(loaded_sky::failed{{}, "unknown error while building the sky box"s, cookie});
 		}
 	}
 

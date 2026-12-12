@@ -8,7 +8,9 @@ namespace house {
 }  // namespace house
 
 namespace house::panels {
-	// the Camera window: the vertical field of view, in degrees
+	// The Camera window: the vertical field of view, in degrees, the
+	// exposure, the background and the tone map, and where the camera
+	// looks, by the compass of the project.
 	struct camera {
 		static constexpr auto title = "Camera";
 		void draw(application& app, bool& open);
