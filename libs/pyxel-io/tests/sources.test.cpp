@@ -53,7 +53,11 @@ namespace pyxel::io::sources::testing {
 
 		auto const result = std::move(files).take();
 		ASSERT_EQ(result.size(), 1u);
-		EXPECT_EQ(result[0].path, (std::filesystem::absolute(dir) / name).lexically_normal());
+		// MSVC resolves the existing prefix anyway, expanding 8.3 names
+		// (C:\Users\RUNNER~1), so compare the directory, not its spelling
+		EXPECT_TRUE(result[0].path.is_absolute());
+		EXPECT_EQ(result[0].path.filename(), name);
+		EXPECT_TRUE(std::filesystem::equivalent(result[0].path.parent_path(), dir));
 		EXPECT_FALSE(result[0].exists);
 	}
 
