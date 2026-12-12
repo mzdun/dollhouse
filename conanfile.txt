@@ -10,6 +10,7 @@ sdl/3.4.16
 stb/cci.20230920
 imgui/1.93.0-docking
 earcut/2.2.4
+clipper2/2.0.1
 
 [options]
 sdl/*:audio=False

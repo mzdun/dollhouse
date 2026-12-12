@@ -65,6 +65,7 @@ find_package(ryml REQUIRED)
 find_package(SDL3 REQUIRED)
 find_package(stb REQUIRED)
 find_package(earcut_hpp REQUIRED)
+find_package(clipper2 REQUIRED)
 find_package(imgui REQUIRED)
 
 # mbits-args comes from external/args (branch feat/hooks) until a release
