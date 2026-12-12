@@ -20,6 +20,7 @@ set(SRCS
     include/pyxel/orbit.hpp
     include/pyxel/scene.hpp
     include/pyxel/sky.hpp
+    include/pyxel/sky_builder.hpp
     include/pyxel/sun.hpp
     include/pyxel/task_thread.hpp
     include/pyxel/watcher.hpp
@@ -33,6 +34,7 @@ set(SRCS
     src/orbit.cpp
     src/scene.cpp
     src/sky.cpp
+    src/sky_builder.cpp
     src/settings.cpp
     src/sun.cpp
     src/task_thread.cpp
@@ -97,6 +99,7 @@ if(DOLLHOUSE_TESTING)
         tests/scene.test.cpp
         tests/settings.test.cpp
         tests/sky.test.cpp
+        tests/sky_builder.test.cpp
         tests/sun.test.cpp
         tests/task_thread.test.cpp
         tests/watcher.test.cpp
