@@ -4,13 +4,12 @@
 #include "lifetime.hpp"
 #include <Python.h>
 #include <exception>
-#include <format>
-#include <string>
-#include <string_view>
 #include <vector>
+#include "reference_error.hpp"
 
 // Uses pybind11 internals (pybind11/detail); checked against pybind11 3.0.
-// The tests in tests/python/test_ownership.py cover every path through here.
+// The tests in tests/python/test_ownership.py cover every path through here;
+// tests/cpp/reference_error.test.cpp covers the messages of reference_error.hpp.
 
 namespace shapes::glue {
 	namespace {
@@ -52,32 +51,6 @@ namespace shapes::glue {
 				v_h.holder<py::smart_holder>().release_disowned();
 			}
 		}
-
-		constexpr std::string_view missing_value = "Missing value for wrapped C++ type `";
-		constexpr std::string_view disowned = "`: Python instance was disowned.";
-
-		struct gone_message {
-			std::string_view cpp_type;
-			std::string_view message;
-		};
-
-		constexpr gone_message gone_messages[] = {
-		    {"pyxel::gfx::group", "this `group` is gone: the groups of a model live until its model function returns"},
-		    {"pyxel::gfx::sink", "this `sink` is gone: a sink lives until the `output` call it was given to returns"},
-		    {"pyxel::gfx::sized",
-		     "this object is gone: it was added to a group, and the groups of a model live until the model is built"},
-		    {"pyxel::gfx::object",
-		     "this object is gone: it was added to a group, and the groups of a model live until the model is built"},
-		};
-
-		std::string reference_error_message(std::string_view what) {
-			auto const cpp_type =
-			    what.substr(missing_value.size(), what.size() - missing_value.size() - disowned.size());
-			for (auto const& [type, message] : gone_messages) {
-				if (type == cpp_type) return std::string{message};
-			}
-			return std::format("this `{}` is gone", cpp_type);
-		}
 	}  // namespace
 
 	void detach_wrappers(void const* ptr, std::type_info const& type) noexcept {
@@ -106,12 +79,9 @@ namespace shapes::glue {
 			try {
 				std::rethrow_exception(ptr);
 			} catch (py::value_error const& err) {
-				std::string_view const what = err.what();
-				if (what.size() < missing_value.size() + disowned.size() || !what.starts_with(missing_value) ||
-				    !what.ends_with(disowned)) {
-					throw;
-				}
-				PyErr_SetString(PyExc_ReferenceError, reference_error_message(what).c_str());
+				auto const message = reference_error_message(err.what());
+				if (!message) throw;
+				PyErr_SetString(PyExc_ReferenceError, message->c_str());
 			}
 		});
 	}
