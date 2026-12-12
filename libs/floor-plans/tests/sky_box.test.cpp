@@ -301,6 +301,17 @@ namespace plans::testing {
 		EXPECT_NEAR(evening.towards_sun.y, std::sin(15.0f * pi / 180.0f), 1e-4f);
 		EXPECT_LT(evening.towards_sun.x, -0.9f);
 
+		// with the sun's intensity alone, the intensity scales the sky
+		box.sun = {};
+		box.sun.intensity = 50000.0;
+		auto const bright = light_of(box, settings::default_north, built);
+		EXPECT_NEAR(bright.sun_illuminance.g, 50000.0f, 50.0f);
+		// the sky as much darker as it is in the picture; the ambient light
+		// is the ambience over the light of the map from above, times π
+		auto const ambience = 50000.0f / ratio;
+		EXPECT_NEAR(bright.exposure, 1.2f / (50000.0f + ambience), 1e-3f * 1.2f / (50000.0f + ambience));
+		EXPECT_NEAR(bright.ambient_illuminance.g, ambience * pi / irradiance(map_of(built), up).g, ambience * 1e-3f);
+
 		// turned with north, the sun of the picture turns, too
 		box.sun = {};
 		auto const turned = light_of(box, 0.0_deg, built);

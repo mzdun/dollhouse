@@ -451,6 +451,45 @@ namespace plans::testing {
 		EXPECT_NEAR(area_of(rooms, 2.5f, down), 3.24f + 0.1f, near);
 	}
 
+	TEST(rough_model, side_of_a_hole_stops_at_another_wall) {
+		// a window from 100 to 160 across the plan, and a partition going
+		// south from the middle of the north wall, at 90 to 110: the side at
+		// 100 is cut in half, the inner half lies in the partition
+		auto walls = square_room();
+		walls[0] = with_opening(walls[0], 110, 60, 100, 90);
+		walls.push_back(at("partition", 100, 0, 90, 100));
+		auto const model = model_of(std::move(walls));
+		ASSERT_EQ(model.meshes.size(), 3u);
+		expect_windings_follow_normals(model);
+
+		auto const quads = quads_of(model);
+		auto const side = find(quads, {1.0f, 0.9f, -0.1f}, {1.0f, 1.9f, 0.0f});
+		ASSERT_TRUE(side);
+		EXPECT_TRUE(same(side->normal, to_x));
+		EXPECT_FALSE(find(quads, {1.0f, 0.9f, -0.1f}, {1.0f, 1.9f, 0.1f}));
+		EXPECT_FALSE(find(quads, {1.0f, 0.9f, 0.0f}, {1.0f, 1.9f, 0.1f}));
+		// the side at 160 stays whole
+		EXPECT_TRUE(find(quads, {1.6f, 0.9f, 0.1f}, {1.6f, 1.9f, -0.1f}));
+	}
+
+	TEST(rough_model, door_in_a_wall_inside_the_room_keeps_the_floor_a_hole) {
+		// a wall of 140 by 20 inside the room, with a door of 80 in it; the
+		// floor of the room stays a hole in the plugs, with the two parts of
+		// the inner wall as islands in it
+		auto walls = square_room();
+		walls.push_back(with_opening(at("inner", 20, 100, 0, 140), 30, 80, 200));
+		auto const model = model_of(std::move(walls));
+		ASSERT_EQ(model.meshes.size(), 3u);
+		expect_windings_follow_normals(model);
+
+		auto const& plugs = model.meshes[1];
+		EXPECT_NEAR(area_of(plugs, 0.0f, down), 1.6f + 0.28f - 0.16f, near);
+		EXPECT_NEAR(area_of(plugs, 2.5f, up), 1.6f + 0.28f, near);
+		auto const& rooms = model.meshes[2];
+		EXPECT_NEAR(area_of(rooms, 0.0f, up), 3.24f - 0.28f + 0.16f, near);
+		EXPECT_NEAR(area_of(rooms, 2.5f, down), 3.24f - 0.28f, near);
+	}
+
 	TEST(rough_model, nothing_to_raise_gives_no_mesh) {
 		auto const model = model_of({invisible("knife", 0, 0, 0, 100)});
 		ASSERT_EQ(model.nodes.size(), 1u);
