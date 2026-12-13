@@ -29,6 +29,8 @@
 #include <variant>
 #include <vector>
 
+#include "strips.hpp"
+
 namespace plans {
 	namespace {
 		// the plan is in centimeters, the model in meters
@@ -757,6 +759,9 @@ namespace plans {
 		// the three kinds of faces of Materials in plans-schema.md
 		enum class face_kind { floor, wall, ceiling };
 
+		// the two strips of Plinths and moldings in plans-schema.md
+		enum class strip_kind { plinth, molding };
+
 		// a polygon smaller than this, in square centimeters, is a sliver
 		// left by the cuts: a square millimeter
 		constexpr double sliver = 1e-2;
@@ -891,6 +896,48 @@ namespace plans {
 			}
 			mesh& of_cycle(size_t cycle, size_t wall) { return of(room_of_cycle_[cycle], face_kind::wall, wall); }
 			std::deque<mesh>& meshes() noexcept { return meshes_; }
+
+			// the mesh of the material of the strip; the one of the
+			// deliberately distinct material for a strip without one
+			mesh& of(strip const& item) { return item.material ? named(*item.material) : meshes_[unassigned]; }
+
+			// The strip of the given kind along a face of the wall in the
+			// room: the one of the override of the wall in the room's
+			// `faces`, then the room's own, then the default one; nothing,
+			// where the first of them set is `none`, or none is set, and for
+			// the outside.
+			strip const* strip_of(size_t area, size_t wall, strip_kind kind) const {
+				if (outside(area)) return nullptr;
+				// true, when the override settles the strip
+				auto const settles = [](strip_override const& value, strip const*& result) {
+					switch (value.use) {
+						case strip_override::mode::inherit:
+							return false;
+						case strip_override::mode::none:
+							result = nullptr;
+							return true;
+						case strip_override::mode::own:
+							break;
+					}
+					result = &value.own;
+					return true;
+				};
+
+				strip const* result = nullptr;
+				if (auto const* selected = selected_by(area)) {
+					auto const& wall_name = layout_.walls[wall].name;
+					if (auto const it = selected->faces.find(wall_name);
+					    !wall_name.empty() && it != selected->faces.end()) {
+						auto const& item = it->second;
+						if (settles(kind == strip_kind::plinth ? item.plinth : item.molding, result)) return result;
+					}
+					if (settles(kind == strip_kind::plinth ? selected->plinth : selected->molding, result))
+						return result;
+				}
+				auto const& fallback =
+				    kind == strip_kind::plinth ? project_.settings.defaults.plinth : project_.settings.defaults.molding;
+				return fallback ? &*fallback : nullptr;
+			}
 
 			// Where the tiles of a face of the given kind in the room start
 			// (see Where the tiles start in plans-schema.md): the origin of
@@ -1403,6 +1450,253 @@ namespace plans {
 			std::vector<vec2d> ceiling_origins_{};
 		};
 
+		// --- the plinths and the moldings ---
+
+		// The end of the faces lying on each other, starting at `position`:
+		// the faces in conflict follow each other in a cycle.
+		size_t conflict_end(std::vector<wall_face> const& cycle, size_t position) {
+			auto end = position + 1;
+			while (end < cycle.size() && walks_again(cycle[end - 1], cycle[end])) {
+				++end;
+			}
+			return end;
+		}
+
+		// Of the faces lying on each other, starting at `position`, the one
+		// of the visible wall coming first in `walls`, as Materials in
+		// plans-schema.md has the part where walls overlap come from it.
+		size_t first_of_conflict(std::vector<wall_shape> const& walls,
+		                         std::vector<wall_face> const& cycle,
+		                         size_t position) {
+			auto result = position;
+			for (auto index = position + 1; index < conflict_end(cycle, position); ++index) {
+				auto const& face = cycle[index];
+				auto const& best = cycle[result];
+				if (walls[face.parent].invisible) continue;
+				if (walls[best.parent].invisible || face.parent < best.parent) result = index;
+			}
+			return result;
+		}
+
+		// Sweeps the plinths and the moldings of the rooms along their faces
+		// (see Plinths and moldings in plans-schema.md).
+		class strip_layer {
+		public:
+			strip_layer(painter& paints,
+			            floor_layout const& layout,
+			            std::vector<std::vector<hole>> const& holes,
+			            double ceiling)
+			    : paints_{paints}, layout_{layout}, holes_{holes}, ceiling_{ceiling} {}
+
+			void lay() {
+				for (size_t area = 0; area < layout_.rooms.size(); ++area) {
+					if (layout_.rooms[area].room_id == room_cycles::outside) continue;
+					for (auto const cycle : layout_.rooms[area].cycles) {
+						if (cycle >= layout_.cycles.size()) continue;
+						for (auto const kind : {strip_kind::plinth, strip_kind::molding}) {
+							lay(area, layout_.cycles[cycle], kind);
+						}
+					}
+				}
+			}
+
+		private:
+			// a piece of a run, with the strip it carries
+			struct segment {
+				strips::piece piece{};
+				strip const* item{};
+			};
+
+			void lay(size_t area, std::vector<wall_face> const& cycle, strip_kind kind) {
+				std::vector<segment> segments{};
+				for (size_t position = 0; position < cycle.size();) {
+					auto const end = conflict_end(cycle, position);
+					auto const& face = cycle[first_of_conflict(layout_.walls, cycle, position)];
+					auto const* item = reaches(face, kind) ? resolve(area, cycle, position, end, kind) : nullptr;
+					position = end;
+					if (!item) continue;
+
+					auto const A = as_vec(face.A);
+					auto const AB = as_vec(face.B) - A;
+					auto const length = std::hypot(AB.x, AB.y);
+					if (length < touch_epsilon) continue;
+					auto const dir = AB * (1 / length);
+					for (auto const& [low, high] : stretches(face, kind)) {
+						segments.push_back({.piece = {.A = A + low * dir, .B = A + high * dir}, .item = item});
+					}
+				}
+				if (segments.empty()) return;
+
+				// the segments are joined, where one ends where the next one
+				// starts with the same strip; a cycle, which comes back to its
+				// first segment, starts after a break, if it has one
+				auto const joins = [](segment const& lhs, segment const& rhs) {
+					return same_point(as_point(lhs.piece.B), as_point(rhs.piece.A)) && *lhs.item == *rhs.item;
+				};
+				auto const wraps = joins(segments.back(), segments.front());
+				size_t first_break = 0;
+				for (size_t index = 1; index < segments.size() && first_break == 0; ++index) {
+					if (!joins(segments[index - 1], segments[index])) first_break = index;
+				}
+				if (wraps && first_break == 0) {
+					sweep(segments, {.closed = true}, kind);
+					return;
+				}
+				if (wraps) {
+					std::ranges::rotate(segments, segments.begin() + static_cast<std::ptrdiff_t>(first_break));
+				}
+
+				std::vector<segment> current{};
+				for (auto const& item : segments) {
+					if (!current.empty() && !joins(current.back(), item)) {
+						sweep(current, {}, kind);
+						current.clear();
+					}
+					current.push_back(item);
+				}
+				sweep(current, {}, kind);
+			}
+
+			void sweep(std::vector<segment> const& segments, strips::run along, strip_kind kind) {
+				if (segments.empty()) return;
+				for (auto const& item : segments) {
+					along.pieces.push_back(item.piece);
+				}
+				auto const& item = *segments.front().item;
+				auto const plinth = kind == strip_kind::plinth;
+				strips::sweep(paints_.of(item), along, item.profile, plinth ? 0.0 : ceiling_,
+				              plinth ? strips::surface::floor : strips::surface::ceiling);
+			}
+
+			// A plinth runs along a face reaching the floor, which a face
+			// hidden from the floor up by a lower wall does not, and a
+			// molding along a face of a wall reaching the ceiling. No strip
+			// runs along an invisible wall.
+			bool reaches(wall_face const& face, strip_kind kind) const {
+				auto const& wall = layout_.walls[face.parent];
+				if (wall.invisible) return false;
+				if (kind == strip_kind::plinth) return !face.hidden_below;
+				return wall.height.count() >= ceiling_ - touch_epsilon;
+			}
+
+			// The strip of the faces lying on each other between `position`
+			// and `end`: the one strip, where only one of them has it, or
+			// they all have the same, and else the strips merged into one
+			// solid, with the material of the largest profile, and of the
+			// wall first in `walls`, of the profiles of the same size.
+			strip const* resolve(size_t area,
+			                     std::vector<wall_face> const& cycle,
+			                     size_t position,
+			                     size_t end,
+			                     strip_kind kind) {
+				struct candidate {
+					strip const* item;
+					size_t wall;
+				};
+				std::vector<candidate> found{};
+				for (auto index = position; index < end; ++index) {
+					auto const& face = cycle[index];
+					if (!reaches(face, kind)) continue;
+					auto const* item = paints_.strip_of(area, face.parent, kind);
+					if (item && item->profile.size() >= 2) found.push_back({.item = item, .wall = face.parent});
+				}
+				if (found.empty()) return nullptr;
+				std::ranges::sort(found, {}, &candidate::wall);
+
+				auto const* result = found.front().item;
+				auto const differs = [&](candidate const& other) { return *other.item != *result; };
+				if (std::ranges::any_of(found, differs)) {
+					strip merged{.profile = result->profile, .material = result->material};
+					auto largest = strips::area_of(result->profile);
+					for (auto const& other : found | std::views::drop(1)) {
+						merged.profile = strips::union_of(merged.profile, other.item->profile);
+						if (auto const size = strips::area_of(other.item->profile); size > largest + touch_epsilon) {
+							largest = size;
+							merged.material = other.item->material;
+						}
+					}
+					result = &merged_.emplace_back(std::move(merged));
+				}
+				return result;
+			}
+
+			// The stretches of the face, from its point A, where a strip of the
+			// given kind runs along it: but where a hole of its wall reaches
+			// the floor, for a plinth, or the top of the wall, for a molding,
+			// as long as the face does not lie in another wall there, which
+			// stays whole, as raise() has it.
+			std::vector<std::pair<double, double>> stretches(wall_face const& face, strip_kind kind) const {
+				auto const& wall = layout_.walls[face.parent];
+				auto const A = as_vec(face.A);
+				auto const AB = as_vec(face.B) - A;
+				auto const length = std::hypot(AB.x, AB.y);
+				auto const dir = AB * (1 / length);
+				auto const from = along(wall, A);
+				auto const step = dot(dir, as_vec(glm::vec2{wall.dir}));
+
+				std::vector<std::pair<double, double>> cuts{};
+				for (auto const& item : holes_[face.parent]) {
+					auto const opens = kind == strip_kind::plinth ? item.bottom <= touch_epsilon
+					                                              : item.top >= wall.height.count() - touch_epsilon;
+					if (!opens) continue;
+					if (std::abs(step) < 1e-9) {
+						// across the wall, at its end
+						if (from < item.start - touch_epsilon || from > item.end + touch_epsilon) continue;
+						cuts.push_back({0.0, length});
+						continue;
+					}
+					auto const first = (item.start - from) / step;
+					auto const second = (item.end - from) / step;
+					auto const low = std::max(0.0, std::min(first, second));
+					auto const high = std::min(length, std::max(first, second));
+					if (high - low >= touch_epsilon) cuts.push_back({low, high});
+				}
+
+				std::vector<std::pair<double, double>> kept{};
+				for (size_t index = 0; !cuts.empty() && index < layout_.walls.size(); ++index) {
+					auto const& other = layout_.walls[index];
+					if (index == face.parent || other.invisible || other.width.count() <= touch_epsilon) continue;
+					if (kind == strip_kind::molding && other.height.count() < ceiling_ - touch_epsilon) continue;
+					if (auto const part = inside(band_of(other), A, dir, 0, length, true)) kept.push_back(*part);
+				}
+
+				std::vector<double> breaks{0.0, length};
+				for (auto const& [low, high] : std::array{std::span{cuts}, std::span{kept}} | std::views::join) {
+					breaks.push_back(low);
+					breaks.push_back(high);
+				}
+				std::ranges::sort(breaks);
+				auto const covers = [](std::vector<std::pair<double, double>> const& list, double at) {
+					return std::ranges::any_of(
+					    list, [at](auto const& part) { return part.first <= at && at <= part.second; });
+				};
+
+				std::vector<std::pair<double, double>> result{};
+				for (size_t index = 0; index + 1 < breaks.size(); ++index) {
+					auto const low = breaks[index];
+					auto const high = breaks[index + 1];
+					if (high - low < touch_epsilon) continue;
+					auto const middle = (low + high) / 2;
+					if (covers(cuts, middle) && !covers(kept, middle)) continue;
+					if (!result.empty() && result.back().second >= low - touch_epsilon) {
+						result.back().second = high;
+					} else {
+						result.push_back({low, high});
+					}
+				}
+				return result;
+			}
+
+			painter& paints_;
+			floor_layout const& layout_;
+			std::vector<std::vector<hole>> const& holes_;
+			// the height of the ceiling, in centimeters
+			double ceiling_{};
+			// the strips merged from the faces lying on each other, kept in
+			// place for the segments pointing to them
+			std::deque<strip> merged_{};
+		};
+
 		// the project, for a colored model, with the files of its pictures
 		// and their reader
 		struct painting {
@@ -1464,7 +1758,12 @@ namespace plans {
 
 					if (previous && walks_again(*previous, face)) continue;
 					previous = &face;
-					raise(target, layout.walls, face, cuts, 0.0, wall.height.count(),
+					// of the faces lying on each other, the one of the wall
+					// first in `walls` is raised
+					auto const& raised = cycle[first_of_conflict(layout.walls, cycle, position)];
+					auto const& raised_wall = layout.walls[raised.parent];
+					raise(paints ? paints->of_cycle(index, raised.parent) : walls, layout.walls, raised,
+					      holes[raised.parent], 0.0, raised_wall.height.count(),
 					      paints ? paints->tiles_from_cycle(index) : vec2d{});
 				}
 			}
@@ -1625,6 +1924,10 @@ namespace plans {
 					}
 				}
 			}
+
+			// the plinths and the moldings come last, so their materials
+			// follow the ones of the faces
+			if (paints && tallest) strip_layer{*paints, layout, holes, *tallest}.lay();
 
 			std::vector<pyxel::gfx::loaded_model::mesh*> order{&walls, &plugs, &rooms};
 			if (paints) {

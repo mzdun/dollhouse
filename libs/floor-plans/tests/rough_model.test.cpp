@@ -666,7 +666,9 @@ namespace plans::testing {
 		                                    std::vector<room> rooms,
 		                                    std::vector<material> materials = {},
 		                                    face_materials defaults = {},
-		                                    pyxel::io::file_list* files = nullptr) {
+		                                    pyxel::io::file_list* files = nullptr,
+		                                    std::optional<strip> plinth = {},
+		                                    std::optional<strip> molding = {}) {
 			material_library library{};
 			for (auto& item : materials) {
 				auto name = item.name;
@@ -682,6 +684,8 @@ namespace plans::testing {
 			bp.settings.defaults.wall_width = as_cm(20);
 			bp.settings.defaults.wall_height = as_cm(250);
 			bp.settings.defaults.materials = std::move(defaults);
+			bp.settings.defaults.plinth = std::move(plinth);
+			bp.settings.defaults.molding = std::move(molding);
 			bp.floor_plan.walls = std::move(walls);
 			bp.floor_plan.rooms = std::move(rooms);
 			bp.floor_plan.materials = std::make_shared<material_library const>(std::move(library));
@@ -1353,5 +1357,182 @@ namespace plans::testing {
 		EXPECT_NEAR(area_of(*west, 0.0f, up), room_floor + door_floor, near);
 		EXPECT_NEAR(area_of(*west, 2.0f, down), door_floor, near);
 		EXPECT_NEAR(area_of(*east, 2.0f, down), 0.0f, near);
+	}
+
+	namespace {
+		// a plain strip, `depth` deep and `height` tall, in centimeters
+		strip plain_strip(double depth, double height, std::optional<std::string> material = "oak") {
+			return {.profile = {{.depth = as_cm(depth), .height = as_cm(0)},
+			                    {.depth = as_cm(depth), .height = as_cm(height)},
+			                    {.depth = as_cm(0), .height = as_cm(height)}},
+			        .material = std::move(material)};
+		}
+
+		strip_override own(strip item) { return {.use = strip_override::mode::own, .own = std::move(item)}; }
+
+		strip_override const none_set{.use = strip_override::mode::none};
+
+		pyxel::gfx::loaded_model stripped_of(std::vector<wall> walls,
+		                                     std::vector<room> rooms,
+		                                     std::optional<strip> plinth,
+		                                     std::optional<strip> molding = {}) {
+			return colored_of(std::move(walls), std::move(rooms), {painted("oak"), painted("pine"), painted("red")}, {},
+			                  nullptr, std::move(plinth), std::move(molding));
+		}
+
+		// the square room, with its north wall made of two walls overlapping
+		// from x = 90 to 110, in the given order
+		std::vector<wall> overlapping_north(bool west_part_first) {
+			auto walls = square_room();
+			auto west_part = at("north-a", -10, 0, 0, 120);
+			auto east_part = at("north-b", 90, 0, 0, 120);
+			walls[0] = west_part_first ? west_part : east_part;
+			walls.insert(walls.begin() + 1, west_part_first ? east_part : west_part);
+			return walls;
+		}
+	}  // namespace
+
+	TEST(colored_model, plinth_runs_around_the_room_mitred) {
+		auto const model = stripped_of(square_room(), {painted_room("room", {"north"})}, plain_strip(2, 10));
+		auto const* oak = mesh_named(model, "oak");
+		ASSERT_NE(oak, nullptr);
+		// the fronts, 2 cm off the faces, so 176 cm long, meeting at the
+		// corners with no caps
+		for (auto const& normal : {to_x, from_x, to_z, from_z}) {
+			EXPECT_NEAR(area_facing(*oak, normal), 1.76f * 0.1f, near);
+		}
+		EXPECT_NEAR(area_of(*oak, 0.1f, up), 1.8f * 1.8f - 1.76f * 1.76f, near);
+		// the plinth comes after the faces
+		EXPECT_EQ(model.materials.back().name, "oak");
+	}
+
+	TEST(colored_model, strip_without_a_material_stands_out) {
+		auto const model =
+		    stripped_of(square_room(), {painted_room("room", {"north"})}, plain_strip(2, 10, std::nullopt));
+		EXPECT_EQ(mesh_named(model, "oak"), nullptr);
+		EXPECT_NEAR(area_named(model, "unassigned", to_z), 1.76f * 0.1f, near);
+	}
+
+	TEST(colored_model, door_stops_the_plinth) {
+		auto const model = stripped_of(divided_room(std::nullopt), sides(), plain_strip(2, 10));
+		auto const* oak = mesh_named(model, "oak");
+		ASSERT_NE(oak, nullptr);
+		// the west room along the middle wall: 50 cm from the north wall to
+		// the door, and 50 from the door to the south wall, less the mitres;
+		// the east room, along its east wall
+		EXPECT_NEAR(area_facing(*oak, from_x), 0.96f * 0.1f + 1.76f * 0.1f, near);
+		// the north walls of both rooms, with a cap of the plinth of either
+		// room at the door, 2 by 10 cm
+		EXPECT_NEAR(area_facing(*oak, to_z), 2 * 0.76f * 0.1f + 2 * 0.002f, near);
+	}
+
+	TEST(colored_model, window_leaves_the_plinth_whole) {
+		auto walls = square_room();
+		walls[0] = with_opening(walls[0], 30, 40, 100, 90);
+		auto const model = stripped_of(std::move(walls), {painted_room("room", {"north"})}, plain_strip(2, 10));
+		auto const* oak = mesh_named(model, "oak");
+		ASSERT_NE(oak, nullptr);
+		EXPECT_NEAR(area_facing(*oak, to_z), 1.76f * 0.1f, near);
+	}
+
+	TEST(colored_model, room_without_a_plinth_has_none) {
+		auto selected = painted_room("room", {"north"});
+		selected.plinth = none_set;
+		auto const model = stripped_of(square_room(), {std::move(selected)}, plain_strip(2, 10));
+		EXPECT_EQ(mesh_named(model, "oak"), nullptr);
+	}
+
+	TEST(colored_model, face_override_gives_its_wall_a_strip_of_its_own) {
+		auto selected = painted_room("room", {"north"});
+		selected.plinth = none_set;
+		selected.faces["north"] = {.plinth = own(plain_strip(2, 10))};
+		auto const model = stripped_of(square_room(), {std::move(selected)}, std::nullopt);
+		auto const* oak = mesh_named(model, "oak");
+		ASSERT_NE(oak, nullptr);
+		// the whole face, cut square at both corners, and capped
+		EXPECT_NEAR(area_facing(*oak, to_z), 1.8f * 0.1f, near);
+		EXPECT_NEAR(area_facing(*oak, to_x), 0.002f, near);
+		EXPECT_NEAR(area_facing(*oak, from_x), 0.002f, near);
+		EXPECT_NEAR(area_facing(*oak, from_z), 0.0f, near);
+	}
+
+	TEST(colored_model, face_override_takes_the_strip_away_from_its_wall) {
+		auto selected = painted_room("room", {"north"});
+		selected.faces["north"] = {.plinth = none_set};
+		auto const model = stripped_of(square_room(), {std::move(selected)}, plain_strip(2, 10));
+		auto const* oak = mesh_named(model, "oak");
+		ASSERT_NE(oak, nullptr);
+		// the run starts and ends at the north corners, where both caps
+		// look south
+		EXPECT_NEAR(area_facing(*oak, to_z), 0.0f, near);
+		EXPECT_NEAR(area_facing(*oak, from_z), 1.76f * 0.1f + 2 * 0.002f, near);
+	}
+
+	TEST(colored_model, plinth_goes_around_a_lower_wall) {
+		// the frame, 40 cm long and 120 cm tall, against the north wall
+		auto walls = square_room();
+		walls.push_back(at("frame", 80, 20, 0, 40, 120));
+		auto const model = stripped_of(std::move(walls), {painted_room("room", {"north"})}, plain_strip(2, 10));
+		auto const* oak = mesh_named(model, "oak");
+		ASSERT_NE(oak, nullptr);
+		// the north wall on both sides of the frame, 66 cm each, and the
+		// front of the frame, 44 cm, around its corners
+		EXPECT_NEAR(area_facing(*oak, to_z), (0.66f + 0.66f + 0.44f) * 0.1f, near);
+		// the east wall, and the end of the frame, 20 cm, from the corner
+		// in, to the corner out
+		EXPECT_NEAR(area_facing(*oak, from_x), (1.76f + 0.2f) * 0.1f, near);
+	}
+
+	TEST(colored_model, molding_runs_under_the_ceiling_over_a_lower_wall) {
+		auto walls = square_room();
+		walls.push_back(at("frame", 80, 20, 0, 40, 120));
+		auto const model =
+		    stripped_of(std::move(walls), {painted_room("room", {"north"})}, std::nullopt, plain_strip(3, 5));
+		auto const* oak = mesh_named(model, "oak");
+		ASSERT_NE(oak, nullptr);
+		// one ring, under the ceiling, past the frame
+		EXPECT_NEAR(area_of(*oak, 2.45f, down), 1.8f * 1.8f - 1.74f * 1.74f, near);
+		for (auto const& normal : {to_x, from_x, to_z, from_z}) {
+			EXPECT_NEAR(area_facing(*oak, normal), 1.74f * 0.05f, near);
+		}
+		for (auto const& pos : oak->positions) {
+			EXPECT_GE(pos.y, 2.45f - near);
+		}
+	}
+
+	TEST(colored_model, overlapping_walls_take_the_face_of_the_first_one_and_the_strips_of_both) {
+		auto const build = [](bool west_part_first) {
+			auto selected = painted_room("room", {"west"});
+			selected.plinth = none_set;
+			selected.faces["north-a"] = {.plinth = own(plain_strip(2, 10))};
+			selected.faces["north-b"] = {.material = "red"};
+			return stripped_of(overlapping_north(west_part_first), {std::move(selected)}, std::nullopt);
+		};
+
+		// the face of the overlap comes from the first wall: the room's, for
+		// north-a, and red, for north-b; the plinth of north-a runs along the
+		// whole of its wall, as north-b has no strip to merge it with
+		auto const west_first = build(true);
+		EXPECT_NEAR(area_named(west_first, "oak", to_z), 1.0f * 0.1f, near);
+		EXPECT_NEAR(area_named(west_first, "red", to_z), 0.8f * 2.5f, near);
+
+		auto const east_first = build(false);
+		EXPECT_NEAR(area_named(east_first, "oak", to_z), 1.0f * 0.1f, near);
+		EXPECT_NEAR(area_named(east_first, "red", to_z), 1.0f * 2.5f, near);
+	}
+
+	TEST(colored_model, overlapping_strips_merge_into_one_solid) {
+		auto selected = painted_room("room", {"west"});
+		selected.plinth = none_set;
+		selected.faces["north-a"] = {.plinth = own(plain_strip(2, 10, "oak"))};
+		selected.faces["north-b"] = {.plinth = own(plain_strip(4, 6, "pine"))};
+		auto const model = stripped_of(overlapping_north(true), {std::move(selected)}, std::nullopt);
+
+		// from 10 to 90, north-a alone
+		EXPECT_NEAR(area_named(model, "oak", to_z), 0.8f * 0.1f, near);
+		// from 110 to 190, north-b alone, 6 cm tall; from 90 to 110, both,
+		// in the material of the larger profile: 4 cm deep up to 6 cm, then
+		// 2 cm deep up to 10 cm
+		EXPECT_NEAR(area_named(model, "pine", to_z), 0.8f * 0.06f + 0.2f * 0.1f, near);
 	}
 }  // namespace plans::testing

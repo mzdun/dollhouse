@@ -76,7 +76,7 @@ namespace house {
 			//  - [x] add opening holes
 			//  - [ ] build placements, fill requested_models
 			//  - [x] enumerate and build materials for walls
-			//  - [ ] enumerate and build materials for plinths/moldings
+			//  - [x] enumerate and build materials for plinths/moldings
 			//  - [x] add texture paths to watcher
 			//  - [ ] update house model (lock)
 

@@ -42,6 +42,8 @@ set(SRCS
     src/rough_model.cpp
     src/settings.cpp
     src/sky_box.cpp
+    src/strips.cpp
+    src/strips.hpp
     src/verify.cpp
     src/wall_faces.cpp
     src/wall_references.cpp
@@ -103,6 +105,7 @@ if(DOLLHOUSE_TESTING)
         tests/rough_model.test.cpp
         tests/settings.test.cpp
         tests/sky_box.test.cpp
+        tests/strips.test.cpp
         tests/verify.test.cpp
         tests/wall_faces.test.cpp
         tests/wall_references.test.cpp
@@ -112,6 +115,8 @@ if(DOLLHOUSE_TESTING)
 
     add_project_test(floor-plans ${TEST_SRCS})
     target_link_libraries(floor-plans-test PUBLIC floor-plans GTest::gmock_main)
+    # the geometry of the strips is private to the library
+    target_include_directories(floor-plans-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 
     add_test(NAME floor-plans COMMAND floor-plans-test "--gtest_output=xml:${TEST_REPORT_DIR}/floor-plans/${TEST_REPORT_FILE}")
 endif()
