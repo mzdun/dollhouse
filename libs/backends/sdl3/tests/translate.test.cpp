@@ -107,6 +107,8 @@ namespace pyxel::sdl3::testing {
 
 		event.key.scancode = SDL_SCANCODE_MUTE;
 		EXPECT_FALSE(to_input_event(event));
+		event.type = SDL_EVENT_KEY_DOWN;
+		EXPECT_FALSE(to_input_event(event));
 	}
 
 	TEST(translate, mouse_events_know_where_the_pointer_is) {
@@ -254,5 +256,222 @@ namespace pyxel::sdl3::testing {
 		// the full screen is not kept
 		follow(state, SDL_EVENT_WINDOW_RESIZED, 1920, 1080, SDL_WINDOW_FULLSCREEN);
 		EXPECT_EQ((app::rect{.x = 15, .y = 25, .width = 300, .height = 200}), state.normal);
+	}
+
+	namespace {
+		template <typename From, typename To>
+		struct mapping {
+			From from;
+			To to;
+		};
+	}  // namespace
+
+	TEST(translate, every_named_key_by_place) {
+		static constexpr mapping<SDL_Scancode, key> table[] = {
+		    {SDL_SCANCODE_0, key::digit_0},
+		    {SDL_SCANCODE_ESCAPE, key::escape},
+		    {SDL_SCANCODE_RETURN, key::enter},
+		    {SDL_SCANCODE_TAB, key::tab},
+		    {SDL_SCANCODE_BACKSPACE, key::backspace},
+		    {SDL_SCANCODE_SPACE, key::space},
+		    {SDL_SCANCODE_MINUS, key::minus},
+		    {SDL_SCANCODE_EQUALS, key::equals},
+		    {SDL_SCANCODE_INSERT, key::insert},
+		    {SDL_SCANCODE_DELETE, key::del},
+		    {SDL_SCANCODE_HOME, key::home},
+		    {SDL_SCANCODE_END, key::end},
+		    {SDL_SCANCODE_PAGEUP, key::page_up},
+		    {SDL_SCANCODE_PAGEDOWN, key::page_down},
+		    {SDL_SCANCODE_LEFT, key::left},
+		    {SDL_SCANCODE_RIGHT, key::right},
+		    {SDL_SCANCODE_UP, key::up},
+		    {SDL_SCANCODE_DOWN, key::down},
+		    {SDL_SCANCODE_LSHIFT, key::left_shift},
+		    {SDL_SCANCODE_RSHIFT, key::right_shift},
+		    {SDL_SCANCODE_LCTRL, key::left_ctrl},
+		    {SDL_SCANCODE_RCTRL, key::right_ctrl},
+		    {SDL_SCANCODE_LALT, key::left_alt},
+		    {SDL_SCANCODE_RALT, key::right_alt},
+		    {SDL_SCANCODE_GRAVE, key::grave},
+		    {SDL_SCANCODE_LEFTBRACKET, key::left_bracket},
+		    {SDL_SCANCODE_RIGHTBRACKET, key::right_bracket},
+		    {SDL_SCANCODE_BACKSLASH, key::backslash},
+		    {SDL_SCANCODE_SEMICOLON, key::semicolon},
+		    {SDL_SCANCODE_APOSTROPHE, key::apostrophe},
+		    {SDL_SCANCODE_COMMA, key::comma},
+		    {SDL_SCANCODE_PERIOD, key::period},
+		    {SDL_SCANCODE_SLASH, key::slash},
+		    {SDL_SCANCODE_NONUSBACKSLASH, key::non_us_backslash},
+		    {SDL_SCANCODE_CAPSLOCK, key::caps_lock},
+		    {SDL_SCANCODE_SCROLLLOCK, key::scroll_lock},
+		    {SDL_SCANCODE_NUMLOCKCLEAR, key::num_lock},
+		    {SDL_SCANCODE_PRINTSCREEN, key::print_screen},
+		    {SDL_SCANCODE_PAUSE, key::pause},
+		    {SDL_SCANCODE_APPLICATION, key::menu},
+		    {SDL_SCANCODE_LGUI, key::left_super},
+		    {SDL_SCANCODE_RGUI, key::right_super},
+		    {SDL_SCANCODE_KP_0, key::keypad_0},
+		    {SDL_SCANCODE_KP_PERIOD, key::keypad_period},
+		    {SDL_SCANCODE_KP_DIVIDE, key::keypad_divide},
+		    {SDL_SCANCODE_KP_MULTIPLY, key::keypad_multiply},
+		    {SDL_SCANCODE_KP_MINUS, key::keypad_minus},
+		    {SDL_SCANCODE_KP_PLUS, key::keypad_plus},
+		    {SDL_SCANCODE_KP_ENTER, key::keypad_enter},
+		    {SDL_SCANCODE_KP_EQUALS, key::keypad_equals},
+		};
+		for (auto const& [from, to] : table)
+			EXPECT_EQ(to_key(from), to) << SDL_GetScancodeName(from);
+	}
+
+	TEST(translate, every_named_label) {
+		static constexpr mapping<SDL_Keycode, key> table[] = {
+		    {SDLK_0, key::digit_0},
+		    {SDLK_ESCAPE, key::escape},
+		    {SDLK_RETURN, key::enter},
+		    {SDLK_TAB, key::tab},
+		    {SDLK_BACKSPACE, key::backspace},
+		    {SDLK_SPACE, key::space},
+		    {SDLK_DELETE, key::del},
+		    {SDLK_MINUS, key::minus},
+		    {SDLK_EQUALS, key::equals},
+		    {SDLK_GRAVE, key::grave},
+		    {SDLK_LEFTBRACKET, key::left_bracket},
+		    {SDLK_RIGHTBRACKET, key::right_bracket},
+		    {SDLK_BACKSLASH, key::backslash},
+		    {SDLK_SEMICOLON, key::semicolon},
+		    {SDLK_APOSTROPHE, key::apostrophe},
+		    {SDLK_COMMA, key::comma},
+		    {SDLK_PERIOD, key::period},
+		    {SDLK_SLASH, key::slash},
+		};
+		for (auto const& [from, to] : table)
+			EXPECT_EQ(to_label(from, key::unknown), to) << from;
+	}
+
+	TEST(translate, every_mouse_button) {
+		using input::mouse_button;
+		static constexpr mapping<Uint8, mouse_button> table[] = {
+		    {SDL_BUTTON_LEFT, mouse_button::left},   {SDL_BUTTON_MIDDLE, mouse_button::middle},
+		    {SDL_BUTTON_RIGHT, mouse_button::right}, {SDL_BUTTON_X1, mouse_button::x1},
+		    {SDL_BUTTON_X2, mouse_button::x2},
+		};
+		for (auto const& [from, to] : table)
+			EXPECT_EQ(to_mouse_button(from), to) << static_cast<int>(from);
+		EXPECT_EQ(to_mouse_button(0), std::nullopt);
+		EXPECT_EQ(to_mouse_button(SDL_BUTTON_X2 + 1), std::nullopt);
+	}
+
+	TEST(translate, every_gamepad_button) {
+		using input::gamepad_button;
+		static constexpr mapping<SDL_GamepadButton, gamepad_button> table[] = {
+		    {SDL_GAMEPAD_BUTTON_SOUTH, gamepad_button::south},
+		    {SDL_GAMEPAD_BUTTON_EAST, gamepad_button::east},
+		    {SDL_GAMEPAD_BUTTON_WEST, gamepad_button::west},
+		    {SDL_GAMEPAD_BUTTON_NORTH, gamepad_button::north},
+		    {SDL_GAMEPAD_BUTTON_BACK, gamepad_button::back},
+		    {SDL_GAMEPAD_BUTTON_GUIDE, gamepad_button::guide},
+		    {SDL_GAMEPAD_BUTTON_START, gamepad_button::start},
+		    {SDL_GAMEPAD_BUTTON_LEFT_STICK, gamepad_button::left_stick},
+		    {SDL_GAMEPAD_BUTTON_RIGHT_STICK, gamepad_button::right_stick},
+		    {SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, gamepad_button::left_shoulder},
+		    {SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, gamepad_button::right_shoulder},
+		    {SDL_GAMEPAD_BUTTON_DPAD_UP, gamepad_button::dpad_up},
+		    {SDL_GAMEPAD_BUTTON_DPAD_DOWN, gamepad_button::dpad_down},
+		    {SDL_GAMEPAD_BUTTON_DPAD_LEFT, gamepad_button::dpad_left},
+		    {SDL_GAMEPAD_BUTTON_DPAD_RIGHT, gamepad_button::dpad_right},
+		};
+		for (auto const& [from, to] : table)
+			EXPECT_EQ(to_gamepad_button(static_cast<Uint8>(from)), to) << static_cast<int>(from);
+		EXPECT_EQ(to_gamepad_button(SDL_GAMEPAD_BUTTON_MISC1), std::nullopt);
+	}
+
+	TEST(translate, every_gamepad_axis) {
+		using input::gamepad_axis;
+		static constexpr mapping<SDL_GamepadAxis, gamepad_axis> table[] = {
+		    {SDL_GAMEPAD_AXIS_LEFTX, gamepad_axis::left_x},
+		    {SDL_GAMEPAD_AXIS_LEFTY, gamepad_axis::left_y},
+		    {SDL_GAMEPAD_AXIS_RIGHTX, gamepad_axis::right_x},
+		    {SDL_GAMEPAD_AXIS_RIGHTY, gamepad_axis::right_y},
+		    {SDL_GAMEPAD_AXIS_LEFT_TRIGGER, gamepad_axis::left_trigger},
+		    {SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, gamepad_axis::right_trigger},
+		};
+		for (auto const& [from, to] : table)
+			EXPECT_EQ(to_gamepad_axis(static_cast<Uint8>(from)), to) << static_cast<int>(from);
+		EXPECT_EQ(to_gamepad_axis(SDL_GAMEPAD_AXIS_COUNT), std::nullopt);
+	}
+
+	TEST(translate, focus_lost_event) {
+		SDL_Event event{};
+		event.type = SDL_EVENT_WINDOW_FOCUS_LOST;
+		event.window.windowID = 5;
+		auto const translated = to_input_event(event);
+		ASSERT_TRUE(translated);
+		ASSERT_TRUE(std::holds_alternative<app::window_focus_lost>(*translated));
+		EXPECT_EQ(std::get<app::window_focus_lost>(*translated).window, 5u);
+	}
+
+	TEST(translate, mouse_button_released_event) {
+		SDL_Event event{};
+		event.type = SDL_EVENT_MOUSE_BUTTON_UP;
+		event.button.button = SDL_BUTTON_X1;
+		event.button.x = 3.0f;
+		event.button.y = 4.0f;
+		auto const translated = to_input_event(event);
+		ASSERT_TRUE(translated);
+		auto const* released = std::get_if<app::mouse_button_released>(&*translated);
+		ASSERT_NE(released, nullptr);
+		EXPECT_EQ(released->button, input::mouse_button::x1);
+		EXPECT_FLOAT_EQ(released->x, 3.0f);
+		EXPECT_FLOAT_EQ(released->y, 4.0f);
+
+		// a button the engine does not know, either way
+		event.button.button = 0;
+		EXPECT_FALSE(to_input_event(event));
+		event.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+		EXPECT_FALSE(to_input_event(event));
+	}
+
+	TEST(translate, gamepad_button_events) {
+		SDL_Event event{};
+		event.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+		event.gbutton.which = 7;
+		event.gbutton.button = SDL_GAMEPAD_BUTTON_START;
+		auto translated = to_input_event(event);
+		ASSERT_TRUE(translated);
+		auto const* pressed = std::get_if<app::gamepad_button_pressed>(&*translated);
+		ASSERT_NE(pressed, nullptr);
+		EXPECT_EQ(pressed->gamepad, 7u);
+		EXPECT_EQ(pressed->button, input::gamepad_button::start);
+
+		event.type = SDL_EVENT_GAMEPAD_BUTTON_UP;
+		translated = to_input_event(event);
+		ASSERT_TRUE(translated);
+		auto const* released = std::get_if<app::gamepad_button_released>(&*translated);
+		ASSERT_NE(released, nullptr);
+		EXPECT_EQ(released->gamepad, 7u);
+		EXPECT_EQ(released->button, input::gamepad_button::start);
+
+		// a button the engine does not know, either way
+		event.gbutton.button = SDL_GAMEPAD_BUTTON_MISC1;
+		EXPECT_FALSE(to_input_event(event));
+		event.type = SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+		EXPECT_FALSE(to_input_event(event));
+	}
+
+	TEST(translate, unknown_gamepad_axis_event) {
+		SDL_Event event{};
+		event.type = SDL_EVENT_GAMEPAD_AXIS_MOTION;
+		event.gaxis.axis = SDL_GAMEPAD_AXIS_COUNT;
+		EXPECT_FALSE(to_input_event(event));
+	}
+
+	TEST(translate, gamepad_removed_event) {
+		SDL_Event event{};
+		event.type = SDL_EVENT_GAMEPAD_REMOVED;
+		event.gdevice.which = 9;
+		auto const translated = to_input_event(event);
+		ASSERT_TRUE(translated);
+		ASSERT_TRUE(std::holds_alternative<app::gamepad_removed>(*translated));
+		EXPECT_EQ(std::get<app::gamepad_removed>(*translated).gamepad, 9u);
 	}
 }  // namespace pyxel::sdl3::testing
