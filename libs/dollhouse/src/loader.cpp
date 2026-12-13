@@ -159,6 +159,11 @@ namespace house {
 				sky_.post(loaded_sky{.cookie = cookie});
 			}
 
+			// the models this run does not use are forgotten
+			std::erase_if(imports_, [&requested_models](auto const& item) {
+				return std::ranges::find(requested_models, item.first,
+				                         &std::pair<size_t, std::filesystem::path>::second) == requested_models.end();
+			});
 			for (auto& [id, model_path] : requested_models) {
 				load_external_model(token, collected, id, std::move(model_path), resets, cookie);
 				if (token.stop_requested()) return;
@@ -174,6 +179,11 @@ namespace house {
 		} catch (...) {
 			main_.post(loaded::failed{*path, "unknown error while loading the floor plan"s, {}, cookie});
 		}
+	}
+
+	bool loader::imported_external::unchanged() const {
+		return std::ranges::all_of(
+		    files, [](pyxel::io::source_file const& file) { return pyxel::io::stats_of(file.path) == file.stats; });
 	}
 
 	bool loader::built_sky_map::fits(plans::sky const& box) const {
@@ -235,8 +245,24 @@ namespace house {
 			                 std::make_move_iterator(sources.end()));
 		};
 		try {
+			// the files of the model unchanged since the last run: its import
+			// is used again
+			if (auto const it = imports_.find(path); it != imports_.end() && it->second.unchanged()) {
+				auto const& kept = it->second;
+				collect_files(kept.files);
+				post_external(external{id, std::move(path), kept.model, kept.notes, kept.log, resets, cookie});
+				return;
+			}
+			imports_.erase(path);
+
 			auto imported = pyxel::io::import_model(path);
 			if (!token.stop_requested()) {
+				imports_.insert_or_assign(path, imported_external{
+				                                    .files = imported.sources,
+				                                    .model = imported.model,
+				                                    .notes = imported.notes,
+				                                    .log = imported.log,
+				                                });
 				collect_files(std::move(imported.sources));
 				post_external(external{id, std::move(path), std::move(imported.model), std::move(imported.notes),
 				                       std::move(imported.log), resets, cookie});
