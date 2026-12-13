@@ -80,6 +80,8 @@ namespace pyxel::sdl3 {
 		// the portal may need to start first
 		constexpr int portal_timeout_ms = 1000;
 
+		// GCOV_EXCL_START -- what the desktop answers, and if there is one to ask,
+		// depends on the machine running the tests, not on the tests
 		struct dbus_library {
 			dbus_bool_t (*threads_init_default)();
 			void (*error_init)(DBusError*);
@@ -222,6 +224,7 @@ namespace pyxel::sdl3 {
 			dbus_library const* dbus_{dbus_library::get()};
 			connection_ptr connection_{};
 		};
+		// GCOV_EXCL_STOP
 
 		// ===================================================================
 		// fontconfig, the parts of its ABI used here (fontconfig.h)
@@ -315,16 +318,18 @@ namespace pyxel::sdl3 {
 			auto const* family = reinterpret_cast<FcChar8 const*>(request.family.c_str());
 			if (!fc->pattern_add_string(pattern.get(), "family", family) ||
 			    !fc->pattern_add_double(pattern.get(), "size", request.points))
-				return std::nullopt;
+				return std::nullopt;  // GCOV_EXCL_LINE -- out of memory
 			if (fc->weight_from_open_type)
 				fc->pattern_add_integer(pattern.get(), "weight", fc->weight_from_open_type(request.weight));
 			if (request.italic) fc->pattern_add_integer(pattern.get(), "slant", fc_slant_italic);
 
 			if (!fc->config_substitute(config, pattern.get(), fc_match_pattern)) return std::nullopt;
+			// GCOV_EXCL_START -- one or the other, by the version of fontconfig installed
 			if (fc->config_set_default_substitute)
 				fc->config_set_default_substitute(config, pattern.get());
 			else
 				fc->default_substitute(pattern.get());
+			// GCOV_EXCL_STOP
 
 			int result{};
 			pattern_ptr found{fc->font_match(config, pattern.get(), &result)};
@@ -335,7 +340,7 @@ namespace pyxel::sdl3 {
 			int index = 0;
 			if (fc->pattern_get_string(found.get(), "file", 0, &file) != fc_result_match || !file) return std::nullopt;
 			if (fc->pattern_get_string(found.get(), "family", 0, &name) != fc_result_match || !name)
-				name = const_cast<FcChar8*>(family);
+				name = const_cast<FcChar8*>(family);  // GCOV_EXCL_LINE -- a match has a family
 			fc->pattern_get_integer(found.get(), "index", 0, &index);
 
 			return matched_font{
@@ -350,6 +355,8 @@ namespace pyxel::sdl3 {
 		// ===================================================================
 		// the desktop
 
+		// GCOV_EXCL_START -- what the desktop answers, and if there is one to ask,
+		// depends on the machine running the tests, not on the tests
 		bool desktop_is(std::string_view name) {
 			auto const* desktops = std::getenv("XDG_CURRENT_DESKTOP");
 			if (!desktops) return false;
@@ -362,6 +369,7 @@ namespace pyxel::sdl3 {
 			}
 			return false;
 		}
+		// GCOV_EXCL_STOP
 
 		std::optional<std::string> read_text(std::filesystem::path const& path) {
 			std::ifstream file{path, std::ios::binary};
@@ -373,6 +381,8 @@ namespace pyxel::sdl3 {
 			return std::move(buffer).str();
 		}
 
+		// GCOV_EXCL_START -- what the desktop answers, and if there is one to ask,
+		// depends on the machine running the tests, not on the tests
 		std::optional<fonts::request> from_kdeglobals() {
 			std::filesystem::path config{};
 			if (auto const* home = std::getenv("XDG_CONFIG_HOME"); home && *home)
@@ -428,6 +438,7 @@ namespace pyxel::sdl3 {
 			if (auto request = from_kdeglobals()) return desktop_font{.request = std::move(*request)};
 			return std::nullopt;
 		}
+		// GCOV_EXCL_STOP
 
 		std::optional<app::font_file> load_font(FcConfig* config, desktop_font const& wanted) {
 			auto const found = match(config, wanted.request);
@@ -453,11 +464,14 @@ namespace pyxel::sdl3 {
 		auto const config = load_config();
 		if (!config) return std::nullopt;
 
+		// GCOV_EXCL_START -- the font of the desktop, or the fallback, by the
+		// desktop of the machine running the tests
 		if (auto const wanted = font_of_desktop()) {
 			if (auto result = load_font(config.get(), *wanted)) return result;
 		}
 		// the sans serif font of fontconfig, when the desktop does not
 		// tell, or the font it tells about cannot be drawn
 		return load_font(config.get(), {.request = {.family = "sans-serif", .points = fonts::default_points}});
+		// GCOV_EXCL_STOP
 	}
 }  // namespace pyxel::sdl3
