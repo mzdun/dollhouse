@@ -662,13 +662,13 @@ namespace plans::testing {
 			    .name = path.filename().string(), .width = 1, .height = 1, .pixels = {255, 255, 255, 255}};
 		}
 
-		pyxel::gfx::loaded_model colored_of(std::vector<wall> walls,
-		                                    std::vector<room> rooms,
-		                                    std::vector<material> materials = {},
-		                                    face_materials defaults = {},
-		                                    pyxel::io::file_list* files = nullptr,
-		                                    std::optional<strip> plinth = {},
-		                                    std::optional<strip> molding = {}) {
+		pyxel::gfx::loaded_model finished_of(std::vector<wall> walls,
+		                                     std::vector<room> rooms,
+		                                     std::vector<material> materials = {},
+		                                     face_materials defaults = {},
+		                                     pyxel::io::file_list* files = nullptr,
+		                                     std::optional<strip> plinth = {},
+		                                     std::optional<strip> molding = {}) {
 			material_library library{};
 			for (auto& item : materials) {
 				auto name = item.name;
@@ -690,7 +690,7 @@ namespace plans::testing {
 			bp.floor_plan.rooms = std::move(rooms);
 			bp.floor_plan.materials = std::make_shared<material_library const>(std::move(library));
 			pyxel::io::file_list ignored{};
-			return colored_model(bp, lay_out(bp), files ? *files : ignored, fake_picture);
+			return finished_model(bp, lay_out(bp), files ? *files : ignored, fake_picture);
 		}
 
 		// the mesh of the material of the given name, if there is one
@@ -737,9 +737,9 @@ namespace plans::testing {
 		}
 	}  // namespace
 
-	TEST(colored_model, paint_gives_its_color_alpha_roughness_and_metallic) {
-		auto const model = colored_of(square_room(), {painted_room("room", {"north"})},
-		                              {painted("room", {.r = 0x00, .g = 0xaf, .b = 0xff}, 0.5, 0.25, 0.75)});
+	TEST(finished_model, paint_gives_its_color_alpha_roughness_and_metallic) {
+		auto const model = finished_of(square_room(), {painted_room("room", {"north"})},
+		                               {painted("room", {.r = 0x00, .g = 0xaf, .b = 0xff}, 0.5, 0.25, 0.75)});
 		ASSERT_EQ(model.materials.size(), 3u + 1u + 1u);
 		EXPECT_EQ(model.materials[0].name, "walls");
 		EXPECT_EQ(model.materials[3].name, "unassigned");
@@ -757,8 +757,8 @@ namespace plans::testing {
 		EXPECT_NEAR(room.metallic, 0.75f, near);
 	}
 
-	TEST(colored_model, opaque_paint_is_opaque) {
-		auto const model = colored_of(square_room(), {painted_room("room", {"north"})});
+	TEST(finished_model, opaque_paint_is_opaque) {
+		auto const model = finished_of(square_room(), {painted_room("room", {"north"})});
 		auto const* room = mesh_named(model, "room");
 		ASSERT_NE(room, nullptr);
 		EXPECT_EQ(model.materials[room->material].alpha, pyxel::gfx::loaded_model::alpha_mode::opaque);
@@ -781,8 +781,8 @@ namespace plans::testing {
 		}
 	}  // namespace
 
-	TEST(colored_model, tiles_lay_the_picture_of_a_tile) {
-		auto const model = colored_of(square_room(), {painted_room("room", {"north"})}, {tiled("room", "tile.png")});
+	TEST(finished_model, tiles_lay_the_picture_of_a_tile) {
+		auto const model = finished_of(square_room(), {painted_room("room", {"north"})}, {tiled("room", "tile.png")});
 		auto const* room = mesh_named(model, "room");
 		ASSERT_NE(room, nullptr);
 		auto const& look = model.materials[room->material];
@@ -807,8 +807,9 @@ namespace plans::testing {
 		EXPECT_EQ(look.base_color_texture->sampling.wrap_v, pyxel::gfx::loaded_model::wrap::clamp_to_edge);
 	}
 
-	TEST(colored_model, tiles_without_their_picture_stand_out_in_magenta) {
-		auto const model = colored_of(square_room(), {painted_room("room", {"north"})}, {tiled("room", "missing.jpg")});
+	TEST(finished_model, tiles_without_their_picture_stand_out_in_magenta) {
+		auto const model =
+		    finished_of(square_room(), {painted_room("room", {"north"})}, {tiled("room", "missing.jpg")});
 		auto const* room = mesh_named(model, "room");
 		ASSERT_NE(room, nullptr);
 		auto const& look = model.materials[room->material];
@@ -818,9 +819,9 @@ namespace plans::testing {
 		EXPECT_TRUE(look.tiles);
 	}
 
-	TEST(colored_model, each_picture_is_listed_and_read_once) {
+	TEST(finished_model, each_picture_is_listed_and_read_once) {
 		pyxel::io::file_list files{};
-		auto const model = colored_of(
+		auto const model = finished_of(
 		    square_room(),
 		    {{
 		        .name = "room",
@@ -846,9 +847,9 @@ namespace plans::testing {
 		}
 	}  // namespace
 
-	TEST(colored_model, bump_map_gives_the_normals_of_a_tile) {
+	TEST(finished_model, bump_map_gives_the_normals_of_a_tile) {
 		auto const model =
-		    colored_of(square_room(), {painted_room("room", {"north"})}, {bumpy("room", "bumps.png", 0.05_cm)});
+		    finished_of(square_room(), {painted_room("room", {"north"})}, {bumpy("room", "bumps.png", 0.05_cm)});
 		auto const* room = mesh_named(model, "room");
 		ASSERT_NE(room, nullptr);
 		auto const& look = model.materials[room->material];
@@ -863,10 +864,10 @@ namespace plans::testing {
 		EXPECT_EQ(look.normal_texture->sampling.wrap_v, pyxel::gfx::loaded_model::wrap::clamp_to_edge);
 	}
 
-	TEST(colored_model, bump_map_which_cannot_be_read_leaves_the_tiles_flat) {
+	TEST(finished_model, bump_map_which_cannot_be_read_leaves_the_tiles_flat) {
 		pyxel::io::file_list files{};
-		auto const model = colored_of(square_room(), {painted_room("room", {"north"})},
-		                              {bumpy("room", "bumps.jpg", 0.05_cm)}, {}, &files);
+		auto const model = finished_of(square_room(), {painted_room("room", {"north"})},
+		                               {bumpy("room", "bumps.jpg", 0.05_cm)}, {}, &files);
 		auto const* room = mesh_named(model, "room");
 		ASSERT_NE(room, nullptr);
 		auto const& look = model.materials[room->material];
@@ -879,8 +880,8 @@ namespace plans::testing {
 		EXPECT_EQ(listed, (std::vector<std::filesystem::path>{"tile.png", "bumps.jpg"}));
 	}
 
-	TEST(colored_model, normals_are_made_once_for_each_depth) {
-		auto const model = colored_of(
+	TEST(finished_model, normals_are_made_once_for_each_depth) {
+		auto const model = finished_of(
 		    square_room(),
 		    {{
 		        .name = "room",
@@ -902,14 +903,14 @@ namespace plans::testing {
 		EXPECT_NE(normals_of("a"), normals_of("c"));
 	}
 
-	TEST(colored_model, each_kind_of_face_takes_its_material) {
-		auto const model = colored_of(square_room(),
-		                              {{
-		                                  .name = "room",
-		                                  .touches = {"north"},
-		                                  .materials = {.floor = "oak", .walls = "plaster", .ceiling = "white"},
-		                              }},
-		                              {painted("oak"), painted("plaster"), painted("white")});
+	TEST(finished_model, each_kind_of_face_takes_its_material) {
+		auto const model = finished_of(square_room(),
+		                               {{
+		                                   .name = "room",
+		                                   .touches = {"north"},
+		                                   .materials = {.floor = "oak", .walls = "plaster", .ceiling = "white"},
+		                               }},
+		                               {painted("oak"), painted("plaster"), painted("white")});
 		expect_windings_follow_normals(model);
 		EXPECT_EQ(mesh_named(model, "unassigned"), nullptr);
 		EXPECT_EQ(mesh_of(model, 2), nullptr);
@@ -928,31 +929,31 @@ namespace plans::testing {
 		}
 	}
 
-	TEST(colored_model, room_falls_back_on_the_defaults) {
+	TEST(finished_model, room_falls_back_on_the_defaults) {
 		auto const model =
-		    colored_of(square_room(), {{.name = "room", .touches = {"north"}, .materials = {.floor = "oak"}}},
-		               {painted("oak"), painted("plaster"), painted("white"), painted("parquet")},
-		               {.floor = "parquet", .walls = "plaster", .ceiling = "white"});
+		    finished_of(square_room(), {{.name = "room", .touches = {"north"}, .materials = {.floor = "oak"}}},
+		                {painted("oak"), painted("plaster"), painted("white"), painted("parquet")},
+		                {.floor = "parquet", .walls = "plaster", .ceiling = "white"});
 		EXPECT_NEAR(area_named(model, "oak", up), 3.24f, near);
 		EXPECT_EQ(mesh_named(model, "parquet"), nullptr);
 		EXPECT_NEAR(area_named(model, "plaster", to_x), 4.5f, near);
 		EXPECT_NEAR(area_named(model, "white", down), 3.24f, near);
 	}
 
-	TEST(colored_model, area_selected_by_no_room_takes_the_defaults) {
-		auto const model = colored_of(halved_room(), {painted_room("west", {"knife", "west"})},
-		                              {painted("plaster"), painted("parquet"), painted("white")},
-		                              {.floor = "parquet", .walls = "plaster", .ceiling = "white"});
+	TEST(finished_model, area_selected_by_no_room_takes_the_defaults) {
+		auto const model = finished_of(halved_room(), {painted_room("west", {"knife", "west"})},
+		                               {painted("plaster"), painted("parquet"), painted("white")},
+		                               {.floor = "parquet", .walls = "plaster", .ceiling = "white"});
 		EXPECT_NEAR(area_named(model, "west", up), 1.62f, near);
 		EXPECT_NEAR(area_named(model, "parquet", up), 1.62f, near);
 		EXPECT_NEAR(area_named(model, "white", down), 1.62f, near);
 		EXPECT_NEAR(area_named(model, "west", to_x) + area_named(model, "plaster", to_x), 4.5f, near);
 	}
 
-	TEST(colored_model, missing_material_stands_out) {
+	TEST(finished_model, missing_material_stands_out) {
 		// the walls name a material the project lacks, and nothing names
 		// a ceiling
-		auto const model = colored_of(
+		auto const model = finished_of(
 		    square_room(), {{.name = "room", .touches = {"north"}, .materials = {.floor = "oak", .walls = "nowhere"}}},
 		    {painted("oak")});
 		EXPECT_EQ(mesh_named(model, "nowhere"), nullptr);
@@ -961,13 +962,13 @@ namespace plans::testing {
 		EXPECT_NEAR(area_named(model, "oak", up), 3.24f, near);
 	}
 
-	TEST(colored_model, face_override_covers_every_face_of_its_wall_in_the_room) {
+	TEST(finished_model, face_override_covers_every_face_of_its_wall_in_the_room) {
 		// a window, 40 by 100, 90 above the floor, in the north wall
 		auto walls = square_room();
 		walls[0] = with_opening(walls[0], 30, 40, 100, 90);
 		auto selected = painted_room("room", {"north"});
 		selected.faces["north"] = {.material = "tiles"};
-		auto const model = colored_of(std::move(walls), {std::move(selected)}, {painted("tiles")});
+		auto const model = finished_of(std::move(walls), {std::move(selected)}, {painted("tiles")});
 
 		// the inside of the north wall, with the hole, its sides, its sill
 		// and its head; the outside stays out of the room
@@ -986,13 +987,13 @@ namespace plans::testing {
 		EXPECT_NEAR(area_named(model, "room", down), 3.24f, near);
 	}
 
-	TEST(colored_model, face_override_covers_the_top_of_a_lower_wall) {
+	TEST(finished_model, face_override_covers_the_top_of_a_lower_wall) {
 		// the frame, 40 cm long and 120 cm tall, against the north wall
 		auto walls = square_room();
 		walls.push_back(at("frame", 80, 20, 0, 40, 120));
 		auto selected = painted_room("room", {"north"});
 		selected.faces["frame"] = {.material = "tiles"};
-		auto const model = colored_of(std::move(walls), {std::move(selected)}, {painted("tiles")});
+		auto const model = finished_of(std::move(walls), {std::move(selected)}, {painted("tiles")});
 
 		auto const* tiled = mesh_named(model, "tiles");
 		ASSERT_NE(tiled, nullptr);
@@ -1000,8 +1001,8 @@ namespace plans::testing {
 		EXPECT_NEAR(area_facing(*tiled, to_z), 0.48f, near);
 	}
 
-	TEST(colored_model, each_area_has_its_own_materials) {
-		auto const model = colored_of(halved_room(), halves());
+	TEST(finished_model, each_area_has_its_own_materials) {
+		auto const model = finished_of(halved_room(), halves());
 		expect_windings_follow_normals(model);
 
 		// the plugs stay; everything else goes to the outside and to the two
@@ -1037,34 +1038,34 @@ namespace plans::testing {
 		EXPECT_NEAR(area_facing(*east, from_x), 4.5f, near);
 	}
 
-	TEST(colored_model, keeps_the_surfaces_of_the_rough_model) {
+	TEST(finished_model, keeps_the_surfaces_of_the_rough_model) {
 		auto walls = halved_room();
 		// 40 by 100, 90 above the floor, in the west half; the frame, 40 cm
 		// long and 120 cm tall, against the north wall in the east half
 		walls[0] = with_opening(walls[0], 30, 40, 100, 90);
 		walls.push_back(at("frame", 130, 20, 0, 40, 120));
 		auto const rough = model_of(walls);
-		auto const colored = colored_of(walls, halves());
-		expect_windings_follow_normals(colored);
+		auto const finished = finished_of(walls, halves());
+		expect_windings_follow_normals(finished);
 
 		// the same surfaces, only split between more meshes
 		for (auto const& normal : {to_x, from_x, to_z, from_z, up, down}) {
-			EXPECT_NEAR(area_facing(colored, normal), area_facing(rough, normal), near);
+			EXPECT_NEAR(area_facing(finished, normal), area_facing(rough, normal), near);
 		}
-		EXPECT_EQ(mesh_of(colored, 2), nullptr);
-		EXPECT_EQ(mesh_named(colored, "unassigned"), nullptr);
+		EXPECT_EQ(mesh_of(finished, 2), nullptr);
+		EXPECT_EQ(mesh_named(finished, "unassigned"), nullptr);
 
 		// the hole goes through both faces of the north wall, and all of it
 		// belongs to the room, not to the outside
-		auto const* outside = mesh_of(colored, 0);
+		auto const* outside = mesh_of(finished, 0);
 		ASSERT_NE(outside, nullptr);
 		EXPECT_NEAR(area_facing(*outside, from_z), 5.5f - 0.4f, near);
 		EXPECT_NEAR(area_facing(*outside, to_x) + area_facing(*outside, from_x), 2 * 5.5f, near);
 		EXPECT_NEAR(area_facing(*outside, up) + area_facing(*outside, down), 0.0f, near);
 	}
 
-	TEST(colored_model, door_without_a_model_is_split_in_halves) {
-		auto const model = colored_of(divided_room(std::nullopt), sides());
+	TEST(finished_model, door_without_a_model_is_split_in_halves) {
+		auto const model = finished_of(divided_room(std::nullopt), sides());
 		expect_windings_follow_normals(model);
 		auto const* west = mesh_named(model, "west");
 		auto const* east = mesh_named(model, "east");
@@ -1079,10 +1080,10 @@ namespace plans::testing {
 		}
 	}
 
-	TEST(colored_model, door_with_a_model_goes_to_the_room_across_its_side) {
+	TEST(finished_model, door_with_a_model_goes_to_the_room_across_its_side) {
 		for (auto const [side, name] : {std::pair{wall_side::right, "right"}, std::pair{wall_side::left, "left"}}) {
 			SCOPED_TRACE(name);
-			auto const model = colored_of(divided_room(side), sides());
+			auto const model = finished_of(divided_room(side), sides());
 			expect_windings_follow_normals(model);
 			auto const* west = mesh_named(model, "west");
 			auto const* east = mesh_named(model, "east");
@@ -1102,7 +1103,7 @@ namespace plans::testing {
 		}
 	}
 
-	TEST(colored_model, sides_of_a_wall_from_another_wall_are_its_own) {
+	TEST(finished_model, sides_of_a_wall_from_another_wall_are_its_own) {
 		// the north wall runs to the west, so the room lies on its left;
 		// the middle wall starts from that side, to the south, so its start
 		// is cut along the face of the north wall, looking the other way.
@@ -1117,7 +1118,7 @@ namespace plans::testing {
 			middle.openings.front().side = side;
 			walls.push_back(std::move(middle));
 
-			auto const model = colored_of(std::move(walls), sides());
+			auto const model = finished_of(std::move(walls), sides());
 			auto const* west = mesh_named(model, "west");
 			auto const* east = mesh_named(model, "east");
 			ASSERT_NE(west, nullptr);
@@ -1130,7 +1131,7 @@ namespace plans::testing {
 		}
 	}
 
-	TEST(colored_model, door_in_an_outer_wall_belongs_to_the_room) {
+	TEST(finished_model, door_in_an_outer_wall_belongs_to_the_room) {
 		// 40 by 200, in the west half of the north wall, whose left side is
 		// the outside; the side of the model does not matter
 		for (auto const [side, name] : {std::pair{wall_side::right, "right"}, std::pair{wall_side::left, "left"}}) {
@@ -1139,7 +1140,7 @@ namespace plans::testing {
 			walls[0] = with_opening(walls[0], 30, 40, 200);
 			walls[0].openings.front().model = "exit door";
 			walls[0].openings.front().side = side;
-			auto const model = colored_of(std::move(walls), halves());
+			auto const model = finished_of(std::move(walls), halves());
 
 			// the head, 40 by 20
 			EXPECT_NEAR(area_of(*mesh_of(model, 0), 2.0f, down), 0.0f, near);
@@ -1147,13 +1148,13 @@ namespace plans::testing {
 		}
 	}
 
-	TEST(colored_model, walls_above_the_ends_of_a_lower_wall_are_split_along_its_line) {
+	TEST(finished_model, walls_above_the_ends_of_a_lower_wall_are_split_along_its_line) {
 		// a half-wall, 100 cm tall, between the two rooms, from the north
 		// wall to the south one; above it, both show 20 cm more of their
 		// faces, each a chain of its own
 		auto walls = square_room();
 		walls.push_back(at("middle", 100, 10, 90, 180, 100));
-		auto const model = colored_of(std::move(walls), sides());
+		auto const model = finished_of(std::move(walls), sides());
 		expect_windings_follow_normals(model);
 		EXPECT_EQ(mesh_named(model, "unassigned"), nullptr);
 
@@ -1170,7 +1171,7 @@ namespace plans::testing {
 		EXPECT_NEAR(area_facing(*outside, from_z), 5.5f, near);
 	}
 
-	TEST(colored_model, end_of_a_wall_above_a_lower_wall_is_split_along_its_line) {
+	TEST(finished_model, end_of_a_wall_above_a_lower_wall_is_split_along_its_line) {
 		// the half-wall from north to south, 100 cm tall; a full wall
 		// from the east wall cuts the east room in two and ends on the line
 		// of the half-wall, so its end, 20 by 150, shows above it, looking
@@ -1178,11 +1179,11 @@ namespace plans::testing {
 		auto walls = square_room();
 		walls.push_back(at("middle", 100, 10, 90, 180, 100));
 		walls.push_back(at("cross", 190, 100, 180, 90));
-		auto const model = colored_of(std::move(walls), {
-		                                                    painted_room("west", {"middle", "west"}),
-		                                                    painted_room("north-east", {"cross", "north"}),
-		                                                    painted_room("south-east", {"cross", "south"}),
-		                                                });
+		auto const model = finished_of(std::move(walls), {
+		                                                     painted_room("west", {"middle", "west"}),
+		                                                     painted_room("north-east", {"cross", "north"}),
+		                                                     painted_room("south-east", {"cross", "south"}),
+		                                                 });
 		expect_windings_follow_normals(model);
 		EXPECT_EQ(mesh_named(model, "unassigned"), nullptr);
 
@@ -1207,11 +1208,11 @@ namespace plans::testing {
 		EXPECT_NEAR(end_of("west"), 0.0f, near);
 	}
 
-	TEST(colored_model, top_of_a_lower_wall_is_split_along_its_line) {
+	TEST(finished_model, top_of_a_lower_wall_is_split_along_its_line) {
 		// a half-wall, 100 cm tall, between the two rooms
 		auto walls = square_room();
 		walls.push_back(at("middle", 100, 10, 90, 180, 100));
-		auto const model = colored_of(std::move(walls), sides());
+		auto const model = finished_of(std::move(walls), sides());
 		expect_windings_follow_normals(model);
 
 		// 10 by 180 of the top each, and of the ceiling above it, which
@@ -1224,14 +1225,14 @@ namespace plans::testing {
 		}
 	}
 
-	TEST(colored_model, texture_follows_the_tangents) {
+	TEST(finished_model, texture_follows_the_tangents) {
 		// split faces, a hidden strip above a lower wall, and the sides of
 		// a door between the rooms
 		auto walls = square_room();
 		walls.push_back(with_opening(at("middle", 100, 10, 90, 180, 100), 40, 80, 90));
 		walls[0] = with_opening(walls[0], 50, 80, 120, 90);
-		expect_texture_follows_tangents(colored_of(std::move(walls), sides()));
-		expect_texture_follows_tangents(colored_of(divided_room(wall_side::left), sides()));
+		expect_texture_follows_tangents(finished_of(std::move(walls), sides()));
+		expect_texture_follows_tangents(finished_of(divided_room(wall_side::left), sides()));
 	}
 
 	namespace {
@@ -1270,10 +1271,10 @@ namespace plans::testing {
 		}
 	}  // namespace
 
-	TEST(colored_model, walls_tile_from_the_corner_of_their_room) {
+	TEST(finished_model, walls_tile_from_the_corner_of_their_room) {
 		// the sides and the head of the door, too, split between the rooms
 		auto const model =
-		    colored_of(divided_room(std::nullopt), tiled_rooms("middle", "tiles", "tiles"), tiled_materials());
+		    finished_of(divided_room(std::nullopt), tiled_rooms("middle", "tiles", "tiles"), tiled_materials());
 		auto const* west = mesh_named(model, "west walls");
 		auto const* east = mesh_named(model, "east walls");
 		ASSERT_TRUE(west);
@@ -1282,9 +1283,9 @@ namespace plans::testing {
 		expect_tiles_from(*east, always({110.0f, 10.0f}));
 	}
 
-	TEST(colored_model, floor_through_a_door_tiles_from_one_corner) {
+	TEST(finished_model, floor_through_a_door_tiles_from_one_corner) {
 		auto const model =
-		    colored_of(divided_room(std::nullopt), tiled_rooms("middle", "tiles", "tiles"), tiled_materials());
+		    finished_of(divided_room(std::nullopt), tiled_rooms("middle", "tiles", "tiles"), tiled_materials());
 		auto const* floor = mesh_named(model, "tiles");
 		auto const* ceiling = mesh_named(model, "plaster");
 		ASSERT_TRUE(floor);
@@ -1294,8 +1295,8 @@ namespace plans::testing {
 		expect_tiles_from(*ceiling, by_side({110.0f, 10.0f}));
 	}
 
-	TEST(colored_model, invisible_wall_joins_the_floors_and_the_ceilings) {
-		auto const model = colored_of(halved_room(), tiled_rooms("knife", "tiles", "tiles"), tiled_materials());
+	TEST(finished_model, invisible_wall_joins_the_floors_and_the_ceilings) {
+		auto const model = finished_of(halved_room(), tiled_rooms("knife", "tiles", "tiles"), tiled_materials());
 		auto const* floor = mesh_named(model, "tiles");
 		auto const* ceiling = mesh_named(model, "plaster");
 		ASSERT_TRUE(floor);
@@ -1304,9 +1305,9 @@ namespace plans::testing {
 		expect_tiles_from(*ceiling, always(west_corner));
 	}
 
-	TEST(colored_model, floor_keeps_its_own_corner_in_other_tiles_or_behind_a_wall) {
-		auto const other = colored_of(divided_room(std::nullopt), tiled_rooms("middle", "west tiles", "east tiles"),
-		                              tiled_materials());
+	TEST(finished_model, floor_keeps_its_own_corner_in_other_tiles_or_behind_a_wall) {
+		auto const other = finished_of(divided_room(std::nullopt), tiled_rooms("middle", "west tiles", "east tiles"),
+		                               tiled_materials());
 		auto const* west = mesh_named(other, "west tiles");
 		auto const* east = mesh_named(other, "east tiles");
 		ASSERT_TRUE(west);
@@ -1316,20 +1317,20 @@ namespace plans::testing {
 
 		auto walls = square_room();
 		walls.push_back(at("middle", 100, 10, 90, 180));
-		auto const closed = colored_of(std::move(walls), tiled_rooms("middle", "tiles", "tiles"), tiled_materials());
+		auto const closed = finished_of(std::move(walls), tiled_rooms("middle", "tiles", "tiles"), tiled_materials());
 		auto const* floor = mesh_named(closed, "tiles");
 		ASSERT_TRUE(floor);
 		expect_tiles_from(*floor, by_side({110.0f, 10.0f}));
 	}
 
-	TEST(colored_model, crossing_of_lower_walls_goes_to_the_nearest_room) {
+	TEST(finished_model, crossing_of_lower_walls_goes_to_the_nearest_room) {
 		// two walls 120 cm tall crossing in the middle of the room; no face
 		// of theirs runs along the square, where they cross, so the parts
 		// of the ceiling and of the tops over it are in no room
 		auto walls = square_room();
 		walls.push_back(at("north-south", 100, 40, 90, 120, 120));
 		walls.push_back(at("west-east", 40, 100, 0, 120, 120));
-		auto const model = colored_of(std::move(walls), {painted_room("room", {"north"})});
+		auto const model = finished_of(std::move(walls), {painted_room("room", {"north"})});
 		expect_windings_follow_normals(model);
 		auto const* room = mesh_named(model, "room");
 		ASSERT_NE(room, nullptr);
@@ -1340,14 +1341,14 @@ namespace plans::testing {
 		EXPECT_NEAR(area_of(model.meshes.front(), 2.5f, down) + area_of(model.meshes.front(), 1.2f, up), 0.0f, near);
 	}
 
-	TEST(colored_model, door_walled_up_on_one_side_goes_to_the_other_room) {
+	TEST(finished_model, door_walled_up_on_one_side_goes_to_the_other_room) {
 		auto walls = divided_room(std::nullopt);
 		// 40 by 120, against the east side of the middle wall, over the whole
 		// door, so no face of the east room runs along it
 		auto buttress = at("buttress", 110, 100, 0, 40);
 		buttress.width = as_cm(120);
 		walls.push_back(std::move(buttress));
-		auto const model = colored_of(std::move(walls), sides());
+		auto const model = finished_of(std::move(walls), sides());
 		expect_windings_follow_normals(model);
 		auto const* west = mesh_named(model, "west");
 		auto const* east = mesh_named(model, "east");
@@ -1376,8 +1377,8 @@ namespace plans::testing {
 		                                     std::vector<room> rooms,
 		                                     std::optional<strip> plinth,
 		                                     std::optional<strip> molding = {}) {
-			return colored_of(std::move(walls), std::move(rooms), {painted("oak"), painted("pine"), painted("red")}, {},
-			                  nullptr, std::move(plinth), std::move(molding));
+			return finished_of(std::move(walls), std::move(rooms), {painted("oak"), painted("pine"), painted("red")},
+			                   {}, nullptr, std::move(plinth), std::move(molding));
 		}
 
 		// the square room, with its north wall made of two walls overlapping
@@ -1392,7 +1393,7 @@ namespace plans::testing {
 		}
 	}  // namespace
 
-	TEST(colored_model, plinth_runs_around_the_room_mitred) {
+	TEST(finished_model, plinth_runs_around_the_room_mitred) {
 		auto const model = stripped_of(square_room(), {painted_room("room", {"north"})}, plain_strip(2, 10));
 		auto const* oak = mesh_named(model, "oak");
 		ASSERT_NE(oak, nullptr);
@@ -1406,14 +1407,14 @@ namespace plans::testing {
 		EXPECT_EQ(model.materials.back().name, "oak");
 	}
 
-	TEST(colored_model, strip_without_a_material_stands_out) {
+	TEST(finished_model, strip_without_a_material_stands_out) {
 		auto const model =
 		    stripped_of(square_room(), {painted_room("room", {"north"})}, plain_strip(2, 10, std::nullopt));
 		EXPECT_EQ(mesh_named(model, "oak"), nullptr);
 		EXPECT_NEAR(area_named(model, "unassigned", to_z), 1.76f * 0.1f, near);
 	}
 
-	TEST(colored_model, door_stops_the_plinth) {
+	TEST(finished_model, door_stops_the_plinth) {
 		auto const model = stripped_of(divided_room(std::nullopt), sides(), plain_strip(2, 10));
 		auto const* oak = mesh_named(model, "oak");
 		ASSERT_NE(oak, nullptr);
@@ -1426,7 +1427,7 @@ namespace plans::testing {
 		EXPECT_NEAR(area_facing(*oak, to_z), 2 * 0.76f * 0.1f + 2 * 0.002f, near);
 	}
 
-	TEST(colored_model, window_leaves_the_plinth_whole) {
+	TEST(finished_model, window_leaves_the_plinth_whole) {
 		auto walls = square_room();
 		walls[0] = with_opening(walls[0], 30, 40, 100, 90);
 		auto const model = stripped_of(std::move(walls), {painted_room("room", {"north"})}, plain_strip(2, 10));
@@ -1435,14 +1436,14 @@ namespace plans::testing {
 		EXPECT_NEAR(area_facing(*oak, to_z), 1.76f * 0.1f, near);
 	}
 
-	TEST(colored_model, room_without_a_plinth_has_none) {
+	TEST(finished_model, room_without_a_plinth_has_none) {
 		auto selected = painted_room("room", {"north"});
 		selected.plinth = none_set;
 		auto const model = stripped_of(square_room(), {std::move(selected)}, plain_strip(2, 10));
 		EXPECT_EQ(mesh_named(model, "oak"), nullptr);
 	}
 
-	TEST(colored_model, face_override_gives_its_wall_a_strip_of_its_own) {
+	TEST(finished_model, face_override_gives_its_wall_a_strip_of_its_own) {
 		auto selected = painted_room("room", {"north"});
 		selected.plinth = none_set;
 		selected.faces["north"] = {.plinth = own(plain_strip(2, 10))};
@@ -1456,7 +1457,7 @@ namespace plans::testing {
 		EXPECT_NEAR(area_facing(*oak, from_z), 0.0f, near);
 	}
 
-	TEST(colored_model, face_override_takes_the_strip_away_from_its_wall) {
+	TEST(finished_model, face_override_takes_the_strip_away_from_its_wall) {
 		auto selected = painted_room("room", {"north"});
 		selected.faces["north"] = {.plinth = none_set};
 		auto const model = stripped_of(square_room(), {std::move(selected)}, plain_strip(2, 10));
@@ -1468,7 +1469,7 @@ namespace plans::testing {
 		EXPECT_NEAR(area_facing(*oak, from_z), 1.76f * 0.1f + 2 * 0.002f, near);
 	}
 
-	TEST(colored_model, plinth_goes_around_a_lower_wall) {
+	TEST(finished_model, plinth_goes_around_a_lower_wall) {
 		// the frame, 40 cm long and 120 cm tall, against the north wall
 		auto walls = square_room();
 		walls.push_back(at("frame", 80, 20, 0, 40, 120));
@@ -1483,7 +1484,7 @@ namespace plans::testing {
 		EXPECT_NEAR(area_facing(*oak, from_x), (1.76f + 0.2f) * 0.1f, near);
 	}
 
-	TEST(colored_model, molding_runs_under_the_ceiling_over_a_lower_wall) {
+	TEST(finished_model, molding_runs_under_the_ceiling_over_a_lower_wall) {
 		auto walls = square_room();
 		walls.push_back(at("frame", 80, 20, 0, 40, 120));
 		auto const model =
@@ -1500,7 +1501,7 @@ namespace plans::testing {
 		}
 	}
 
-	TEST(colored_model, overlapping_walls_take_the_face_of_the_first_one_and_the_strips_of_both) {
+	TEST(finished_model, overlapping_walls_take_the_face_of_the_first_one_and_the_strips_of_both) {
 		auto const build = [](bool west_part_first) {
 			auto selected = painted_room("room", {"west"});
 			selected.plinth = none_set;
@@ -1521,7 +1522,7 @@ namespace plans::testing {
 		EXPECT_NEAR(area_named(east_first, "red", to_z), 1.0f * 2.5f, near);
 	}
 
-	TEST(colored_model, overlapping_strips_merge_into_one_solid) {
+	TEST(finished_model, overlapping_strips_merge_into_one_solid) {
 		auto selected = painted_room("room", {"west"});
 		selected.plinth = none_set;
 		selected.faces["north-a"] = {.plinth = own(plain_strip(2, 10, "oak"))};

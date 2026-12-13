@@ -102,10 +102,10 @@ namespace house {
 
 			if (token.stop_requested()) return;
 
-			// the colored house, which follows, replaces this one; the
+			// the finished house, which follows, replaces this one; the
 			// diagnostics go with both, as a house not taken yet is dropped
 			// for the next one
-			house::loaded colored{
+			house::loaded finished{
 			    .path = main_model.path,
 			    .diagnostics = main_model.diagnostics,
 			    .north = main_model.north,
@@ -122,12 +122,12 @@ namespace house {
 			// the pictures of the tiles, which show up or change, load the
 			// project again
 			pyxel::io::file_list pictures{};
-			colored.house = plans::colored_model(blueprint, *layout, pictures);
+			finished.house = plans::finished_model(blueprint, *layout, pictures);
 			std::ranges::move(std::move(pictures).take(), std::back_inserter(collected));
 			watcher_.watch(collected, pyxel::watch_list::mode::append);
-			if (blueprint.settings.title) colored.house.title = *blueprint.settings.title;
+			if (blueprint.settings.title) finished.house.title = *blueprint.settings.title;
 			if (token.stop_requested()) return;
-			main_.post(std::move(colored));
+			main_.post(std::move(finished));
 
 			if (token.stop_requested()) return;
 

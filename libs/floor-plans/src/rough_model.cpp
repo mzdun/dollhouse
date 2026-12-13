@@ -834,7 +834,7 @@ namespace plans {
 			std::optional<size_t> right{};
 		};
 
-		// Where the faces of a colored model go: each face takes the material
+		// Where the faces of a finished model go: each face takes the material
 		// of its room, as Materials in plans-schema.md selects it by the kind
 		// of the face, and every material gets a mesh of its own. The faces
 		// of the outside take the material of the walls of the rough model,
@@ -1697,7 +1697,7 @@ namespace plans {
 			std::deque<strip> merged_{};
 		};
 
-		// the project, for a colored model, with the files of its pictures
+		// the project, for a finished model, with the files of its pictures
 		// and their reader
 		struct painting {
 			blueprint const& project;
@@ -1715,7 +1715,7 @@ namespace plans {
 			auto const holes = holes_of(layout.walls);
 
 			// the faces of a rough model go into the meshes of the walls and of
-			// the rooms; the ones of a colored model, into the meshes of their
+			// the rooms; the ones of a finished model, into the meshes of their
 			// materials, which come after the rest
 			pyxel::gfx::loaded_model::mesh walls{.material = 0};
 			std::optional<painter> paints{};
@@ -1946,10 +1946,10 @@ namespace plans {
 
 	pyxel::gfx::loaded_model rough_model(floor_layout const& layout) { return build_model(layout, nullptr); }
 
-	pyxel::gfx::loaded_model colored_model(blueprint const& project,
-	                                       floor_layout const& layout,
-	                                       pyxel::io::file_list& files,
-	                                       picture_reader const& read) {
+	pyxel::gfx::loaded_model finished_model(blueprint const& project,
+	                                        floor_layout const& layout,
+	                                        pyxel::io::file_list& files,
+	                                        picture_reader const& read) {
 		painting const colors{.project = project, .files = files, .read = read};
 		return build_model(layout, &colors);
 	}
