@@ -1317,4 +1317,41 @@ namespace plans::testing {
 		ASSERT_TRUE(floor);
 		expect_tiles_from(*floor, by_side({110.0f, 10.0f}));
 	}
+
+	TEST(colored_model, crossing_of_lower_walls_goes_to_the_nearest_room) {
+		// two walls 120 cm tall crossing in the middle of the room; no face
+		// of theirs runs along the square, where they cross, so the parts
+		// of the ceiling and of the tops over it are in no room
+		auto walls = square_room();
+		walls.push_back(at("north-south", 100, 40, 90, 120, 120));
+		walls.push_back(at("west-east", 40, 100, 0, 120, 120));
+		auto const model = colored_of(std::move(walls), {painted_room("room", {"north"})});
+		expect_windings_follow_normals(model);
+		auto const* room = mesh_named(model, "room");
+		ASSERT_NE(room, nullptr);
+		EXPECT_NEAR(area_of(*room, 2.5f, down), 3.24f, near);
+		// the floor, without the 120 by 20 walls, crossing on 20 by 20
+		EXPECT_NEAR(area_of(*room, 0.0f, up), 3.24f - 0.44f, near);
+		EXPECT_GT(area_of(*room, 1.2f, up), 0.0f);
+		EXPECT_NEAR(area_of(model.meshes.front(), 2.5f, down) + area_of(model.meshes.front(), 1.2f, up), 0.0f, near);
+	}
+
+	TEST(colored_model, door_walled_up_on_one_side_goes_to_the_other_room) {
+		auto walls = divided_room(std::nullopt);
+		// 40 by 120, against the east side of the middle wall, over the whole
+		// door, so no face of the east room runs along it
+		auto buttress = at("buttress", 110, 100, 0, 40);
+		buttress.width = as_cm(120);
+		walls.push_back(std::move(buttress));
+		auto const model = colored_of(std::move(walls), sides());
+		expect_windings_follow_normals(model);
+		auto const* west = mesh_named(model, "west");
+		auto const* east = mesh_named(model, "east");
+		ASSERT_NE(west, nullptr);
+		ASSERT_NE(east, nullptr);
+
+		EXPECT_NEAR(area_of(*west, 0.0f, up), room_floor + door_floor, near);
+		EXPECT_NEAR(area_of(*west, 2.0f, down), door_floor, near);
+		EXPECT_NEAR(area_of(*east, 2.0f, down), 0.0f, near);
+	}
 }  // namespace plans::testing
