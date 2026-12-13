@@ -212,9 +212,12 @@ if(DOLLHOUSE_TESTING)
         "SHAPES_MODULE_DIR=${PROJECT_BINARY_DIR}/bin"
         "PYTHONPYCACHEPREFIX=${CMAKE_CURRENT_BINARY_DIR}/pycache"
     )
+    # The Debug build of MSVC runs the suite under OpenCppCoverage in about
+    # four and a half minutes, and its AddressSanitizer build in about four;
+    # keep the timeout well clear of both.
     set_tests_properties(shapes-python PROPERTIES
         LABELS python
-        TIMEOUT 300
+        TIMEOUT 900
         ENVIRONMENT "${SHAPES_PYTEST_ENV}"
     )
 endif()
