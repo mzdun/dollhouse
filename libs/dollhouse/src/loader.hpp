@@ -31,15 +31,32 @@ namespace house {
 			unsigned long long cookie{};
 		};
 
+		// an external model placed in the house, by a node or an opening
 		struct flatten_node {
+			// in the model space of the house, with every parent node and
+			// the setup of the model applied
 			glm::mat4 position{};
+			// the id of the external model, as the external models of the
+			// same run have it
 			size_t model{};
+			// of the node or the opening; empty for one without a name
+			std::string name{};
+		};
+
+		struct loaded_room {
+			// what else?
+			std::string name{};
+			std::vector<flatten_node> nodes{};
 		};
 
 		std::filesystem::path path{};
 		plans::diagnostics diagnostics{};
 		pyxel::gfx::loaded_model house{};
-		std::vector<flatten_node> nodes{};
+		std::vector<loaded_room> rooms{};
+		// the models of the openings, in a room with no name, which nothing
+		// can be placed in (see Openings, doors and windows in
+		// plans-schema.md)
+		loaded_room openings_room{};
 		plans::angle north{};
 		unsigned resets{};
 		unsigned long long cookie{};

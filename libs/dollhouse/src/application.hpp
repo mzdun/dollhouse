@@ -4,6 +4,7 @@
 #pragma once
 
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <optional>
 #include <plans/settings.hpp>
@@ -20,6 +21,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "controls.hpp"
 #include "loader.hpp"
@@ -176,6 +178,9 @@ namespace house {
 		// hands the camera over to the scene, after it changes or the
 		// window gets a new size
 		void update_camera();
+		// house_ from the house of the project and the external models
+		// placed in it, the ones loaded so far
+		void assemble_house();
 		// hands house_ over to the scene; with `frame`, puts the camera where
 		// the last run of the project left it, or as reset_camera() does
 		void show_house(bool frame);
@@ -193,6 +198,12 @@ namespace house {
 		void unregister_file_type();
 
 		options options_{};
+		// the house as the loader gave it, where its external models are
+		// placed, and the ones loaded so far, by their ids
+		pyxel::gfx::loaded_model bare_house_{};
+		std::vector<loaded::flatten_node> placed_{};
+		std::map<size_t, pyxel::gfx::loaded_model> externals_{};
+		// the house shown: bare_house_ with the external models in it
 		pyxel::gfx::loaded_model house_{};
 		unsigned long long project_cookie_{};
 		// the project the camera was last pointed at; a new house of the same
