@@ -790,7 +790,10 @@ namespace plans::testing {
 		                          .offset = {15.0f, 0.0f},
 		                          .grout_width = 0.25f,
 		                          .grout_color = {1.0f, 0.0f, 0.0f},
+		                          .grout_depth = 0.2f,
 		                      }));
+		// no bump map, no relief
+		EXPECT_FALSE(look.normal_texture);
 
 		// one tile, which the shader repeats, so nothing past its edges
 		ASSERT_TRUE(look.base_color_texture);
@@ -827,6 +830,72 @@ namespace plans::testing {
 			listed.push_back(file.path);
 		}
 		EXPECT_EQ(listed, (std::vector<std::filesystem::path>{"tile.png", "missing.jpg"}));
+	}
+
+	namespace {
+		material bumpy(std::string name, std::filesystem::path bump_map, length max_depth) {
+			auto result = tiled(std::move(name), "tile.png");
+			auto& look = std::get<tiles>(result.look);
+			look.bump_map = resource{.path = std::move(bump_map)};
+			look.max_depth = max_depth;
+			return result;
+		}
+	}  // namespace
+
+	TEST(colored_model, bump_map_gives_the_normals_of_a_tile) {
+		auto const model =
+		    colored_of(square_room(), {painted_room("room", {"north"})}, {bumpy("room", "bumps.png", 0.05_cm)});
+		auto const* room = mesh_named(model, "room");
+		ASSERT_NE(room, nullptr);
+		auto const& look = model.materials[room->material];
+		ASSERT_TRUE(look.normal_texture);
+		EXPECT_FLOAT_EQ(look.normal_scale, 1.0f);
+		ASSERT_LT(look.normal_texture->image, model.images.size());
+		auto const& normals = model.images[look.normal_texture->image];
+		EXPECT_EQ(normals.name, "bumps.png#normals");
+		// the one white texel is flat
+		EXPECT_EQ(normals.pixels, (std::vector<std::uint8_t>{128, 128, 255, 255}));
+		EXPECT_EQ(look.normal_texture->sampling.wrap_u, pyxel::gfx::loaded_model::wrap::clamp_to_edge);
+		EXPECT_EQ(look.normal_texture->sampling.wrap_v, pyxel::gfx::loaded_model::wrap::clamp_to_edge);
+	}
+
+	TEST(colored_model, bump_map_which_cannot_be_read_leaves_the_tiles_flat) {
+		pyxel::io::file_list files{};
+		auto const model = colored_of(square_room(), {painted_room("room", {"north"})},
+		                              {bumpy("room", "bumps.jpg", 0.05_cm)}, {}, &files);
+		auto const* room = mesh_named(model, "room");
+		ASSERT_NE(room, nullptr);
+		auto const& look = model.materials[room->material];
+		EXPECT_FALSE(look.normal_texture);
+		EXPECT_TRUE(look.base_color_texture);
+		std::vector<std::filesystem::path> listed{};
+		for (auto const& file : files.peek()) {
+			listed.push_back(file.path);
+		}
+		EXPECT_EQ(listed, (std::vector<std::filesystem::path>{"tile.png", "bumps.jpg"}));
+	}
+
+	TEST(colored_model, normals_are_made_once_for_each_depth) {
+		auto const model = colored_of(
+		    square_room(),
+		    {{
+		        .name = "room",
+		        .touches = {"north"},
+		        .materials = {.floor = "a", .walls = "b", .ceiling = "c"},
+		    }},
+		    {bumpy("a", "bumps.png", 0.05_cm), bumpy("b", "bumps.png", 0.05_cm), bumpy("c", "bumps.png", 0.1_cm)});
+		// the picture of the tile, and the normals of the two depths
+		ASSERT_EQ(model.images.size(), 3u);
+		auto const normals_of = [&](std::string_view name) {
+			auto const* mesh = mesh_named(model, name);
+			if (!mesh) return std::optional<size_t>{};
+			auto const& texture = model.materials[mesh->material].normal_texture;
+			return texture ? std::optional{texture->image} : std::nullopt;
+		};
+		EXPECT_TRUE(normals_of("a"));
+		EXPECT_EQ(normals_of("a"), normals_of("b"));
+		EXPECT_TRUE(normals_of("c"));
+		EXPECT_NE(normals_of("a"), normals_of("c"));
 	}
 
 	TEST(colored_model, each_kind_of_face_takes_its_material) {

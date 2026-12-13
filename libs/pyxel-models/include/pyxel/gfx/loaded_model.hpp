@@ -146,7 +146,10 @@ namespace pyxel::gfx {
 		// grid starts with the grout, before the tile and above it, so on a
 		// wall, with v running down from the floor at 0, the lowest row
 		// rests on the floor. The grout is a rough dielectric: roughness 1,
-		// metallic 0.
+		// metallic 0. The normal texture, if any, holds the relief of the
+		// same single tile, and is read where the base color texture is; the
+		// grout, sunk below the faces of the tiles, lies in a groove with a
+		// flat bottom and rounded sides.
 		struct tiling {
 			// of a single tile, without the grout, in the units of the
 			// texture coordinates
@@ -159,6 +162,9 @@ namespace pyxel::gfx {
 			float grout_width{};
 			// linear RGB
 			glm::vec3 grout_color{};
+			// how far the grout is sunk below the faces of the tiles, in the
+			// units of the texture coordinates
+			float grout_depth{};
 
 			bool operator==(tiling const&) const = default;
 		};
