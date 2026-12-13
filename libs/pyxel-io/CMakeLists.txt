@@ -22,6 +22,7 @@ set(SRCS
     src/import_log.hpp
     src/interactions.cpp
     src/interactions_json.hpp
+    src/interactions_names.hpp
     src/interactions_parse.cpp
     src/interactions_rules.cpp
     src/interactions_rules.hpp

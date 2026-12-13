@@ -12,6 +12,7 @@
 #include <fstream>
 #include <memory>
 #include <new>
+#include <optional>
 #include <pyxel/base/str.hpp>
 #include <pyxel/gfx/group.hpp>
 #include <pyxel/gfx/interactions.hpp>
@@ -27,6 +28,7 @@
 #include <utility>
 #include <vector>
 #include "gltf2.hpp"
+#include "interactions_names.hpp"
 
 namespace pyxel::io::testing {
 	using namespace gfx::interactions;
@@ -1013,5 +1015,34 @@ namespace pyxel::io::testing {
 		auto const* scene = importer.ReadFile(as_str(obj.u8string()), 0u);
 		ASSERT_NE(scene, nullptr) << importer.GetErrorString();
 		EXPECT_EQ(gltf2::interactions_of(importer, scene), nullptr);
+	}
+
+	// the tables are in the order of the enums; a name out of place would
+	// still read back as written, so the pairs are spelled out here
+	TEST(interactions_names, slot_types) {
+		std::pair<slot_type, std::string_view> const expected[]{
+		    {slot_type::floating, "float"sv}, {slot_type::factor, "factor"sv}, {slot_type::boolean, "boolean"sv},
+		    {slot_type::angle, "angle"sv},    {slot_type::length, "length"sv}, {slot_type::offset, "offset"sv},
+		};
+		ASSERT_EQ(std::size(expected), io::interactions::slot_type_names.size());
+		for (auto const& [type, name] : expected) {
+			EXPECT_EQ(io::interactions::name_of(type), name);
+			EXPECT_EQ(io::interactions::slot_type_of(name), type);
+		}
+		EXPECT_EQ(io::interactions::slot_type_of("double"sv), std::nullopt);
+	}
+
+	TEST(interactions_names, directions) {
+		std::pair<direction, std::string_view> const expected[]{
+		    {direction::input, "input"sv},
+		    {direction::output, "output"sv},
+		    {direction::variable, "variable"sv},
+		};
+		ASSERT_EQ(std::size(expected), io::interactions::direction_names.size());
+		for (auto const& [dir, name] : expected) {
+			EXPECT_EQ(io::interactions::name_of(dir), name);
+			EXPECT_EQ(io::interactions::direction_of(name), dir);
+		}
+		EXPECT_EQ(io::interactions::direction_of("inout"sv), std::nullopt);
 	}
 }  // namespace pyxel::io::testing

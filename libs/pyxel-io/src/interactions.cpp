@@ -12,6 +12,7 @@
 #include <utility>
 #include <variant>
 #include <vector>
+#include "interactions_names.hpp"
 
 using namespace std::literals;
 
@@ -135,36 +136,6 @@ namespace pyxel::io::interactions {
 			               [&](gfx::offset const& off) { offset(out, off); },
 			           },
 			           item);
-		}
-
-		std::string_view name_of(decl::slot_type type) noexcept {
-			switch (type) {
-				case decl::slot_type::factor:
-					return "factor"sv;
-				case decl::slot_type::boolean:
-					return "boolean"sv;
-				case decl::slot_type::angle:
-					return "angle"sv;
-				case decl::slot_type::length:
-					return "length"sv;
-				case decl::slot_type::offset:
-					return "offset"sv;
-				case decl::slot_type::floating:
-					break;
-			}
-			return "float"sv;
-		}
-
-		std::string_view name_of(decl::direction direction) noexcept {
-			switch (direction) {
-				case decl::direction::output:
-					return "output"sv;
-				case decl::direction::variable:
-					return "variable"sv;
-				case decl::direction::input:
-					break;
-			}
-			return "input"sv;
 		}
 
 		void slots(writer_t& out, std::vector<decl::slot> const& list) {
