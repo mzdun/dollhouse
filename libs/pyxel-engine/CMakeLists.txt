@@ -106,6 +106,9 @@ if(DOLLHOUSE_TESTING)
         tests/watcher.test.cpp
         tests/window.test.cpp
     )
+    if (LINUX)
+        list(APPEND TEST_SRCS tests/file_descriptor.test.cpp)
+    endif()
     source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/tests FILES ${TEST_SRCS})
 
     add_project_test(pyxel-engine ${TEST_SRCS})
