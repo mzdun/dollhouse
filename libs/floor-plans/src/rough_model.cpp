@@ -18,10 +18,12 @@
 #include <mapbox/earcut.hpp>
 #include <optional>
 #include <plans/geometry.hpp>
+#include <plans/relief.hpp>
 #include <ranges>
 #include <span>
 #include <string>
 #include <system_error>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -723,10 +725,12 @@ namespace plans {
 		}
 
 		// the tiles, with the picture of a tile, if it can be read, and
-		// in magenta, if it cannot
+		// in magenta, if it cannot, and with the normals of its bump map,
+		// if it has one and it can be read
 		pyxel::gfx::loaded_model::material material_of(std::string const& name,
 		                                               tiles const& look,
-		                                               std::optional<size_t> picture) {
+		                                               std::optional<size_t> picture,
+		                                               std::optional<size_t> normals) {
 			pyxel::gfx::loaded_model::material result{
 			    .name = name,
 			    .base_color = picture ? glm::vec4{1.0f} : magenta,
@@ -737,15 +741,16 @@ namespace plans {
 			        .offset = {look.offset_x.value_or(0_cm).count(), look.offset_y.value_or(0_cm).count()},
 			        .grout_width = look.grout ? static_cast<float>(look.grout->width.count()) : 0.0f,
 			        .grout_color = look.grout ? linear(look.grout->color) : glm::vec3{},
+			        .grout_depth = look.grout ? static_cast<float>(look.grout->depth.count()) : 0.0f,
 			    }};
-			if (picture) {
-				// the picture is one tile, which the shader repeats
-				using wrap = pyxel::gfx::loaded_model::wrap;
-				result.base_color_texture = pyxel::gfx::loaded_model::texture{
-				    .image = *picture,
-				    .sampling = {.wrap_u = wrap::clamp_to_edge, .wrap_v = wrap::clamp_to_edge},
-				};
-			}
+			// the pictures are one tile, which the shader repeats
+			using wrap = pyxel::gfx::loaded_model::wrap;
+			constexpr pyxel::gfx::loaded_model::sampler one_tile{.wrap_u = wrap::clamp_to_edge,
+			                                                     .wrap_v = wrap::clamp_to_edge};
+			if (picture)
+				result.base_color_texture = pyxel::gfx::loaded_model::texture{.image = *picture, .sampling = one_tile};
+			if (normals)
+				result.normal_texture = pyxel::gfx::loaded_model::texture{.image = *normals, .sampling = one_tile};
 			return result;
 		}
 
@@ -1325,7 +1330,9 @@ namespace plans {
 					model_.materials.push_back(std::visit(
 					    [&](auto const& look) {
 						    if constexpr (std::is_same_v<std::remove_cvref_t<decltype(look)>, tiles>) {
-							    return material_of(name, look, picture(look.base.path));
+							    // the picture, then the bump map, as they are listed
+							    auto const base = picture(look.base.path);
+							    return material_of(name, look, base, normals(look));
 						    } else {
 							    return material_of(name, look);
 						    }
@@ -1341,15 +1348,38 @@ namespace plans {
 			// the image of the picture in the model, read on its first use
 			std::optional<size_t> picture(std::filesystem::path const& path) {
 				if (auto const it = pictures_.find(path); it != pictures_.end()) return it->second;
-				std::error_code ec{};
-				files_.add(path, std::filesystem::exists(path, ec));
 				std::optional<size_t> result{};
-				if (auto image = read_(path)) {
-					result = model_.images.size();
-					model_.images.push_back(std::move(*image));
-				}
+				if (auto image = read(path)) result = add(std::move(*image));
 				pictures_.emplace(path, result);
 				return result;
+			}
+
+			// the image of the normals of the bump map of the tiles in the
+			// model, made on the first use of the bump map with the size and
+			// the depth of the tiles
+			std::optional<size_t> normals(tiles const& look) {
+				if (!look.bump_map || !look.max_depth) return std::nullopt;
+				auto key = std::tuple{look.bump_map->path, look.size.width, look.size.height, *look.max_depth};
+				if (auto const it = normals_.find(key); it != normals_.end()) return it->second;
+				std::optional<size_t> result{};
+				if (auto const image = read(look.bump_map->path)) {
+					auto made = normals_of(*image, look.size, *look.max_depth);
+					if (!made.pixels.empty()) result = add(std::move(made));
+				}
+				normals_.emplace(std::move(key), result);
+				return result;
+			}
+
+			// a picture, with its file on the list
+			std::optional<pyxel::gfx::loaded_model::image> read(std::filesystem::path const& path) {
+				std::error_code ec{};
+				files_.add(path, std::filesystem::exists(path, ec));
+				return read_(path);
+			}
+
+			size_t add(pyxel::gfx::loaded_model::image&& image) {
+				model_.images.push_back(std::move(image));
+				return model_.images.size() - 1;
 			}
 
 			blueprint const& project_;
@@ -1358,6 +1388,7 @@ namespace plans {
 			pyxel::io::file_list& files_;
 			picture_reader const& read_;
 			std::map<std::filesystem::path, std::optional<size_t>> pictures_{};
+			std::map<std::tuple<std::filesystem::path, length, length, length>, std::optional<size_t>> normals_{};
 			// kept in place, as the faces lay into them while new ones come
 			std::deque<mesh> meshes_{};
 			std::map<std::string, size_t, std::less<>> by_name_{};

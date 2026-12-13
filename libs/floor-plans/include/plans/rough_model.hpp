@@ -66,8 +66,11 @@ namespace plans {
 	// metallic, which the maps do not replace yet, with the picture of the
 	// tile, its size, offsets and grout as gfx::loaded_model::tiling; a
 	// picture which cannot be read leaves the tiles magenta, as the
-	// deliberately distinct material is. Each picture goes to `files`
-	// before `read` reads it, and is read once.
+	// deliberately distinct material is. A bump map gives the normal
+	// texture, as normals_of in plans/relief.hpp makes it for the size and
+	// the max depth of the tiles; one which cannot be read leaves the tiles
+	// flat. Each picture goes to `files` before `read` reads it, and is
+	// read once for each image it makes.
 	//
 	// A face of a wall takes the room of its cycle, as left by the openings
 	// and the lower walls in front of it. Where a lower wall hides the
