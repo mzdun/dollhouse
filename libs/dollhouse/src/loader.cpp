@@ -5,11 +5,14 @@
 
 #include <algorithm>
 #include <atomic>
+#include <functional>
 #include <iterator>
+#include <map>
 #include <memory>
 #include <optional>
 #include <plans/blueprint.hpp>
 #include <plans/floor_layout.hpp>
+#include <plans/placements.hpp>
 #include <plans/room_faces.hpp>
 #include <plans/rough_model.hpp>
 #include <plans/sky_box.hpp>
@@ -74,7 +77,7 @@ namespace house {
 			//  - [x] split floor to rooms
 			//  - [x] remove invisible walls
 			//  - [x] add opening holes
-			//  - [ ] build placements, fill requested_models
+			//  - [x] build placements, fill requested_models (openings only)
 			//  - [x] enumerate and build materials for walls
 			//  - [x] enumerate and build materials for plinths/moldings
 			//  - [x] add texture paths to watcher
@@ -96,6 +99,21 @@ namespace house {
 
 			if (token.stop_requested()) return;
 
+			// the models of the openings, each file loaded once, however many
+			// openings it fills
+			std::map<std::string, size_t, std::less<>> ids{};
+			for (auto& placed : plans::opening_placements(blueprint, *layout)) {
+				auto const [it, added] = ids.try_emplace(placed.model, requested_models.size());
+				if (added) {
+					requested_models.emplace_back(it->second,
+					                              blueprint.floor_plan.models.find(placed.model)->second.file.path);
+				}
+				main_model.openings_room.nodes.push_back(
+				    {.position = placed.matrix, .model = it->second, .name = std::move(placed.name)});
+			}
+
+			if (token.stop_requested()) return;
+
 			// for now, the walls alone, raised from their faces
 			main_model.house = plans::rough_model(*layout);
 			if (blueprint.settings.title) main_model.house.title = *blueprint.settings.title;
@@ -108,6 +126,8 @@ namespace house {
 			house::loaded finished{
 			    .path = main_model.path,
 			    .diagnostics = main_model.diagnostics,
+			    .rooms = main_model.rooms,
+			    .openings_room = main_model.openings_room,
 			    .north = main_model.north,
 			    .resets = resets,
 			    .cookie = cookie,

@@ -9,6 +9,7 @@
 #include <charconv>
 #include <cmath>
 #include <format>
+#include <iterator>
 #include <memory>
 #include <numbers>
 #include <optional>
@@ -17,6 +18,7 @@
 #include <pyxel/app/file_type.hpp>
 #include <pyxel/base/str.hpp>
 #include <pyxel/dialogs.hpp>
+#include <pyxel/io/import.hpp>
 #include <pyxel/sdl3/gpu/imgui_stack.hpp>
 #include <pyxel/sdl3/gpu/scene_pass.hpp>
 #include <pyxel/sky.hpp>
@@ -218,7 +220,14 @@ namespace house {
 				project_cookie_ = project_cookie;
 
 				if (auto* next = std::get_if<loaded>(&*model)) {
-					house_ = std::move(next->house);
+					// the external models come after the house of their run
+					if (first_of_run) externals_.clear();
+					bare_house_ = std::move(next->house);
+					placed_ = std::move(next->openings_room.nodes);
+					for (auto& room : next->rooms) {
+						std::ranges::move(room.nodes, std::back_inserter(placed_));
+					}
+					assemble_house();
 					// for the sky box, which comes next
 					north_ = next->north;
 					show_house(framed_project_ != path);
@@ -256,10 +265,30 @@ namespace house {
 		}
 
 		if (auto externals = loader_.take_external(); externals) {
+			auto added = false;
 			for (auto& external : *externals) {
 				auto const model_cookie = std::visit([](auto const& item) { return item.cookie; }, external);
 				if (model_cookie != project_cookie_) continue;
-				// TODO: sift through the external models, add error logs, add placements
+				if (auto* next = std::get_if<house::external>(&external)) {
+					auto const name = pyxel::as_str(next->path.filename().u8string());
+					for (auto const& line : next->log) {
+						if (line.level == pyxel::io::log_line::error) {
+							log_.error(std::format("[Model] {}: {}", name, line.text));
+						} else if (line.level == pyxel::io::log_line::warning) {
+							log_.warning(std::format("[Model] {}: {}", name, line.text));
+						}
+					}
+					externals_.insert_or_assign(next->id, std::move(next->model));
+					added = true;
+				} else {
+					// left out, as Placing a model in plans-schema.md has it
+					auto const& error = std::get<house::external::failed>(external);
+					log_.warning(std::format("[Model] {}: {}", pyxel::as_str(error.path.u8string()), error.message));
+				}
+			}
+			if (added) {
+				assemble_house();
+				show_house(false);
 			}
 		}
 
@@ -676,6 +705,16 @@ namespace house {
 			    .position = {numbers[0], numbers[1], numbers[2]}, .yaw = numbers[3], .pitch = numbers[4]};
 		}
 	}  // namespace
+
+	void application::assemble_house() {
+		house_ = bare_house_;
+		for (auto const& [id, model] : externals_) {
+			auto const parts = house_.add_parts(model);
+			for (auto const& node : placed_) {
+				if (node.model == id) house_.place(model, parts, node.position, node.name);
+			}
+		}
+	}
 
 	void application::show_house(bool frame) {
 		if (!scene_) return;

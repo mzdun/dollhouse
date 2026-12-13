@@ -42,7 +42,7 @@ Independent of stages 1 and 2; a library, tested without UI.
 - [x] Build the floor plan: split it into rooms, including invisible walls
 - [ ] Build the walls: merged walls on one line, lower walls
 - [ ] Cut the openings, with doorways and thresholds
-- [ ] Synthesize nodes for openings with models
+- [x] Synthesize nodes for openings with models
 - [x] Assign faces to rooms and walls
 - [ ] Paint materials, with room defaults and face overrides
 - [ ] Weld the faces touching in one plane, so they share their corners, as described in [Materials](./plans-schema.md#materials)
