@@ -340,30 +340,6 @@ namespace pyxel::gfx {
 		// Fills `objects` from the loaded objects, finding their groups among
 		// the nodes and their lights among the lights, by name.
 		void resolve(interactions::loaded_objects loaded);
-
-		// Where the parts of another model, added by add_parts(), start in
-		// this one.
-		struct parts {
-			size_t meshes{};
-			size_t materials{};
-			size_t images{};
-
-			bool operator==(parts const&) const = default;
-		};
-
-		// Adds the meshes, materials and images of `other`, once for every
-		// copy of it place() puts into this model, with their indices moved
-		// past the ones of this model.
-		parts add_parts(loaded_model const& other);
-
-		// Places a copy of the nodes of `other`, whose parts add_parts() put
-		// at `at`, under a new child of the root, with `local` and `name`,
-		// added after every node of this model, so the nodes stay in
-		// depth-first order. The lights and the active objects of `other`
-		// are copied with the nodes, as each copy moves and shines on its
-		// own. A model with no nodes gets an empty root first. Returns the
-		// new child of the root.
-		size_t place(loaded_model const& other, parts const& at, glm::mat4 const& local, std::string name);
 	};
 
 	// The move of a group with the values of its channels, composed in the
