@@ -9,14 +9,19 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <format>
+#include <functional>
 #include <limits>
+#include <map>
 #include <mapbox/earcut.hpp>
 #include <optional>
 #include <plans/geometry.hpp>
 #include <ranges>
 #include <span>
+#include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace plans {
@@ -645,24 +650,35 @@ namespace plans {
 
 			return combine({polygon{item.footprint}}, union_of(cuts), Clipper2Lib::ClipType::Difference);
 		}
-		// --- the simulated paints ---
-
-		struct rgb {
-			std::uint8_t r;
-			std::uint8_t g;
-			std::uint8_t b;
-		};
-
-		// the colors of the rooms on the greenprint
-		constexpr auto simulated_paints = std::array{
-		    rgb{0x00, 0xaf, 0xff}, rgb{0x00, 0xb6, 0xe7}, rgb{0x00, 0xb6, 0xb1}, rgb{0x00, 0xb2, 0x66},
-		    rgb{0x21, 0xa7, 0x00}, rgb{0x86, 0x93, 0x00}, rgb{0xc9, 0x6e, 0x00}, rgb{0xff, 0x00, 0x00},
-		};
+		// --- the materials of the project ---
 
 		float linear(std::uint8_t channel) {
 			auto const value = static_cast<float>(channel) / 255.0f;
 			return value <= 0.04045f ? value / 12.92f : std::pow((value + 0.055f) / 1.055f, 2.4f);
 		}
+
+		// the deliberately distinct material of plans-schema.md
+		constexpr glm::vec4 magenta{1.0f, 0.0f, 1.0f, 1.0f};
+
+		pyxel::gfx::loaded_model::material material_of(std::string const& name, paint const& look) {
+			return {
+			    .name = name,
+			    .base_color = {linear(look.color.r), linear(look.color.g), linear(look.color.b),
+			                   static_cast<float>(look.alpha)},
+			    .metallic = static_cast<float>(look.metallic),
+			    .roughness = static_cast<float>(look.roughness),
+			    .alpha = look.alpha < 1.0 ? pyxel::gfx::loaded_model::alpha_mode::blend
+			                              : pyxel::gfx::loaded_model::alpha_mode::opaque,
+			};
+		}
+
+		// not yet: the tiles stand out, as a missing material does
+		pyxel::gfx::loaded_model::material material_of(std::string const& name, tiles const&) {
+			return {.name = name, .base_color = magenta};
+		}
+
+		// the three kinds of faces of Materials in plans-schema.md
+		enum class face_kind { floor, wall, ceiling };
 
 		// a polygon smaller than this, in square centimeters, is a sliver
 		// left by the cuts: a square millimeter
@@ -736,9 +752,12 @@ namespace plans {
 			std::optional<size_t> right{};
 		};
 
-		// Where the faces of a painted model go. Each room of the layout
-		// takes a paint, the outside the first one, and every face of the
-		// room goes into the mesh of its paint.
+		// Where the faces of a colored model go: each face takes the material
+		// of its room, as Materials in plans-schema.md selects it by the kind
+		// of the face, and every material gets a mesh of its own. The faces
+		// of the outside take the material of the walls of the rough model,
+		// and a face no room takes, or naming a material missing from the
+		// project, the deliberately distinct one.
 		//
 		// The flat faces are split between the rooms by their territories:
 		// the floor of the room, with the half of the band of each wall
@@ -750,24 +769,16 @@ namespace plans {
 		public:
 			using mesh = pyxel::gfx::loaded_model::mesh;
 
-			painter(floor_layout const& layout, pyxel::gfx::loaded_model& model)
-			    : layout_{layout}
+			painter(blueprint const& project, floor_layout const& layout, pyxel::gfx::loaded_model& model)
+			    : project_{project}
+			    , layout_{layout}
+			    , model_{model}
 			    , room_of_cycle_(layout.cycles.size(), 0)
 			    , territories_(layout.rooms.size())
 			    , bands_(layout.rooms.size()) {
-				auto const first_material = model.materials.size();
-				for (size_t index = 0; index < simulated_paints.size(); ++index) {
-					auto const [r, g, b] = simulated_paints[index];
-					model.materials.push_back({
-					    .name = std::format("paint #{:02x}{:02x}{:02x}", r, g, b),
-					    .base_color = {linear(r), linear(g), linear(b), 1.0f},
-					});
-					meshes_.push_back({.material = first_material + index});
-				}
-				// the deliberately distinct material of plans-schema.md, for
-				// what no room takes
-				model.materials.push_back({.name = "unassigned", .base_color = {1.0f, 0.0f, 1.0f, 1.0f}});
-				meshes_.push_back({.material = first_material + simulated_paints.size()});
+				meshes_.push_back({.material = 0});
+				model.materials.push_back({.name = "unassigned", .base_color = magenta});
+				meshes_.push_back({.material = model.materials.size() - 1});
 
 				for (size_t room = 0; room < layout.rooms.size(); ++room) {
 					for (auto const cycle : layout.rooms[room].cycles) {
@@ -777,15 +788,39 @@ namespace plans {
 				}
 			}
 
-			// the mesh of the paint of the room; the unassigned one for no room
-			mesh& of_room(std::optional<size_t> room) {
-				return room ? meshes_[*room % simulated_paints.size()] : meshes_.back();
+			// the mesh of the material of a face of the given kind in the
+			// room, coming from the given wall, for a wall face; the one of
+			// the deliberately distinct material for no room
+			mesh& of(std::optional<size_t> room, face_kind kind, size_t wall = 0) {
+				if (!room) return meshes_[unassigned];
+				auto const id = layout_.rooms[*room].room_id;
+				if (id == room_cycles::outside) return meshes_[outside_walls];
+
+				// an area selected by no room takes the defaults
+				auto const* selected = id < project_.floor_plan.rooms.size() ? &project_.floor_plan.rooms[id] : nullptr;
+				auto const member = kind == face_kind::floor  ? &face_materials::floor
+				                    : kind == face_kind::wall ? &face_materials::walls
+				                                              : &face_materials::ceiling;
+
+				std::optional<std::string> name{};
+				if (selected && kind == face_kind::wall) {
+					auto const& wall_name = layout_.walls[wall].name;
+					auto const it = selected->faces.find(wall_name);
+					if (!wall_name.empty() && it != selected->faces.end()) name = it->second.material;
+				}
+				if (!name && selected) name = (selected->materials).*member;
+				if (!name) name = (project_.settings.defaults.materials).*member;
+				return name ? named(*name) : meshes_[unassigned];
 			}
-			mesh& of_cycle(size_t cycle) { return of_room(room_of_cycle_[cycle]); }
-			std::vector<mesh>& meshes() noexcept { return meshes_; }
+			mesh& of_cycle(size_t cycle, size_t wall) { return of(room_of_cycle_[cycle], face_kind::wall, wall); }
+			std::deque<mesh>& meshes() noexcept { return meshes_; }
 
 			// flat shapes at the given height, split between the rooms
-			void lay_split(std::vector<polygon> const& shapes, double height, glm::vec3 const& normal) {
+			void lay_split(std::vector<polygon> const& shapes,
+			               double height,
+			               glm::vec3 const& normal,
+			               face_kind kind,
+			               size_t wall = 0) {
 				if (shapes.empty()) return;
 				auto rest = outlines_of(shapes);
 				for (auto const* areas : {&territories_, &bands_}) {
@@ -793,13 +828,13 @@ namespace plans {
 						auto const& area = (*areas)[room];
 						if (area.empty()) continue;
 						for (auto const& shape : polygons_of(rest, area, Clipper2Lib::ClipType::Intersection)) {
-							lay(of_room(room), shape, height, normal);
+							lay(of(room, kind, wall), shape, height, normal);
 						}
 						rest = Clipper2Lib::Difference(rest, area, Clipper2Lib::FillRule::NonZero, precision);
 					}
 				}
 				for (auto const& shape : polygons_of(rest, {}, Clipper2Lib::ClipType::Union)) {
-					lay(of_room(nearest(shape.front())), shape, height, normal);
+					lay(of(nearest(shape.front()), kind, wall), shape, height, normal);
 				}
 			}
 
@@ -925,17 +960,19 @@ namespace plans {
 			              double height,
 			              glm::vec3 const& normal,
 			              hole const& item,
-			              owners const& rooms) {
+			              owners const& rooms,
+			              face_kind kind) {
 				if (rooms.left == rooms.right) {
+					auto& target = of(rooms.left, kind, item.wall);
 					for (auto const& shape : shapes) {
-						lay(of_room(rooms.left), shape, height, normal);
+						lay(target, shape, height, normal);
 					}
 					return;
 				}
 				auto const outlines = outlines_of(shapes);
 				auto const& wall = layout_.walls[item.wall];
 				for (auto const left : {true, false}) {
-					auto& target = of_room(left ? rooms.left : rooms.right);
+					auto& target = of(left ? rooms.left : rooms.right, kind, item.wall);
 					for (auto const& shape :
 					     polygons_of(outlines, half_plane(wall, left), Clipper2Lib::ClipType::Intersection)) {
 						lay(target, shape, height, normal);
@@ -950,16 +987,16 @@ namespace plans {
 			                hole const& item,
 			                owners const& rooms) {
 				if (rooms.left == rooms.right) {
-					stand(of_room(rooms.left), origin, across, cell);
+					stand(of(rooms.left, face_kind::wall, item.wall), origin, across, cell);
 					return;
 				}
 				// 0 lies on the line of the wall
 				auto const positive_is_left = dot(across, left_of(layout_.walls[item.wall])) > 0;
 				auto const& positive = positive_is_left ? rooms.left : rooms.right;
 				auto const& negative = positive_is_left ? rooms.right : rooms.left;
-				stand(of_room(negative), origin, across,
+				stand(of(negative, face_kind::wall, item.wall), origin, across,
 				      {.u0 = cell.u0, .u1 = std::min(cell.u1, 0.0), .z0 = cell.z0, .z1 = cell.z1});
-				stand(of_room(positive), origin, across,
+				stand(of(positive, face_kind::wall, item.wall), origin, across,
 				      {.u0 = std::max(cell.u0, 0.0), .u1 = cell.u1, .z0 = cell.z0, .z1 = cell.z1});
 			}
 
@@ -1037,8 +1074,39 @@ namespace plans {
 				return result;
 			}
 
+			// the mesh of the outside, in the material of the walls of the rough
+			// model, and the one of the deliberately distinct material
+			static constexpr size_t outside_walls = 0;
+			static constexpr size_t unassigned = 1;
+
+			// the mesh of the material of the project, which the first face
+			// naming it adds to the model; the deliberately distinct one for a
+			// name missing from the project
+			mesh& named(std::string const& name) {
+				if (auto const it = by_name_.find(name); it != by_name_.end()) return meshes_[it->second];
+
+				material const* found = nullptr;
+				if (auto const& library = project_.floor_plan.materials) {
+					if (auto const it = library->find(name); it != library->end()) found = &it->second;
+				}
+
+				auto index = unassigned;
+				if (found) {
+					model_.materials.push_back(
+					    std::visit([&](auto const& look) { return material_of(name, look); }, found->look));
+					index = meshes_.size();
+					meshes_.push_back({.material = model_.materials.size() - 1});
+				}
+				by_name_.emplace(name, index);
+				return meshes_[index];
+			}
+
+			blueprint const& project_;
 			floor_layout const& layout_;
-			std::vector<mesh> meshes_{};
+			pyxel::gfx::loaded_model& model_;
+			// kept in place, as the faces lay into them while new ones come
+			std::deque<mesh> meshes_{};
+			std::map<std::string, size_t, std::less<>> by_name_{};
 			// the index into the rooms of the layout
 			std::vector<size_t> room_of_cycle_{};
 			std::vector<Clipper2Lib::PathsD> territories_{};
@@ -1046,7 +1114,7 @@ namespace plans {
 			std::vector<face_line> faces_{};
 		};
 
-		pyxel::gfx::loaded_model build_model(floor_layout const& layout, bool painted) {
+		pyxel::gfx::loaded_model build_model(floor_layout const& layout, blueprint const* project) {
 			pyxel::gfx::loaded_model result{};
 			result.nodes.push_back({.name = "walls"});
 			result.materials.push_back({.name = "walls", .base_color = {0.8f, 0.8f, 0.8f, 1.0f}});
@@ -1056,11 +1124,11 @@ namespace plans {
 			auto const holes = holes_of(layout.walls);
 
 			// the faces of a rough model go into the meshes of the walls and of
-			// the rooms; the ones of a painted model, into the meshes of their
-			// paints, which come after the rest
+			// the rooms; the ones of a colored model, into the meshes of their
+			// materials, which come after the rest
 			pyxel::gfx::loaded_model::mesh walls{.material = 0};
 			std::optional<painter> paints{};
-			if (painted) paints.emplace(layout, result);
+			if (project) paints.emplace(*project, layout, result);
 
 			std::vector<std::vector<owners>> hole_owners(holes.size());
 			if (paints) {
@@ -1076,11 +1144,11 @@ namespace plans {
 			};
 
 			for (size_t index = 0; index < layout.cycles.size(); ++index) {
-				auto& target = paints ? paints->of_cycle(index) : walls;
 				wall_face const* previous = nullptr;
 				for (auto const& face : layout.cycles[index]) {
 					auto const& wall = layout.walls[face.parent];
 					if (wall.invisible) continue;
+					auto& target = paints ? paints->of_cycle(index, face.parent) : walls;
 					auto const& cuts = holes[face.parent];
 					if (face.hidden_below) {
 						auto const bottom = face.hidden_below->count();
@@ -1089,7 +1157,8 @@ namespace plans {
 							continue;
 						}
 						for (auto const& [part, room] : paints->split_hidden(face)) {
-							raise(paints->of_room(room), layout.walls, part, cuts, bottom, wall.height.count());
+							raise(paints->of(room, face_kind::wall, face.parent), layout.walls, part, cuts, bottom,
+							      wall.height.count());
 						}
 						continue;
 					}
@@ -1189,7 +1258,7 @@ namespace plans {
 					}
 					auto const lids = combine({lid_of(wall)}, union_of(cuts), Clipper2Lib::ClipType::Difference);
 					if (paints) {
-						paints->lay_split(lids, height, up);
+						paints->lay_split(lids, height, up, face_kind::wall, visible_index[index]);
 						continue;
 					}
 					for (auto const& shape : lids) {
@@ -1200,12 +1269,12 @@ namespace plans {
 				// the floor or the ceiling of the rooms, split between them, and
 				// the parts the holes open, each going where its hole goes
 				auto const paint_rooms = [&](std::vector<polygon> const& shapes, std::vector<opened> const& parts,
-				                             double height, glm::vec3 const& normal) {
-					paints->lay_split(shapes, height, normal);
+				                             double height, glm::vec3 const& normal, face_kind kind) {
+					paints->lay_split(shapes, height, normal, kind);
 					auto laid = outlines_of(shapes);
 					for (auto const& [item, part] : parts) {
 						auto const left = polygons_of(part, laid, Clipper2Lib::ClipType::Difference);
-						paints->lay_hole(left, height, normal, *item, owners_of(*item));
+						paints->lay_hole(left, height, normal, *item, owners_of(*item), kind);
 						laid = Clipper2Lib::Union(laid, part, Clipper2Lib::FillRule::NonZero, precision);
 					}
 				};
@@ -1217,7 +1286,7 @@ namespace plans {
 					lay(plugs, shape, *tallest, up);
 				}
 				if (paints) {
-					paint_rooms(top.rooms, ceiling_parts, *tallest, down);
+					paint_rooms(top.rooms, ceiling_parts, *tallest, down, face_kind::ceiling);
 				} else {
 					for (auto const& shape : combine(top.rooms, ceiling_cuts, Clipper2Lib::ClipType::Union)) {
 						lay(rooms, shape, *tallest, down);
@@ -1229,7 +1298,7 @@ namespace plans {
 					lay(plugs, shape, 0.0, down);
 				}
 				if (paints) {
-					paint_rooms(bottom.rooms, floor_parts, 0.0, up);
+					paint_rooms(bottom.rooms, floor_parts, 0.0, up, face_kind::floor);
 				} else {
 					for (auto const& shape : combine(bottom.rooms, floor_cuts, Clipper2Lib::ClipType::Union)) {
 						lay(rooms, shape, 0.0, up);
@@ -1247,7 +1316,7 @@ namespace plans {
 						auto const level = sill ? item.bottom : item.top;
 						auto const shapes = close_hole(layout.walls, cuts, item, sill);
 						if (paints) {
-							paints->lay_hole(shapes, level, sill ? up : down, item, owners_of(item));
+							paints->lay_hole(shapes, level, sill ? up : down, item, owners_of(item), face_kind::wall);
 							continue;
 						}
 						for (auto const& shape : shapes) {
@@ -1272,7 +1341,9 @@ namespace plans {
 		}
 	}  // namespace
 
-	pyxel::gfx::loaded_model rough_model(floor_layout const& layout) { return build_model(layout, false); }
+	pyxel::gfx::loaded_model rough_model(floor_layout const& layout) { return build_model(layout, nullptr); }
 
-	pyxel::gfx::loaded_model painted_model(floor_layout const& layout) { return build_model(layout, true); }
+	pyxel::gfx::loaded_model colored_model(blueprint const& project, floor_layout const& layout) {
+		return build_model(layout, &project);
+	}
 }  // namespace plans

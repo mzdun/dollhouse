@@ -44,33 +44,33 @@ namespace plans {
 	// to the right and +Z down. The faces of the walls look out of them.
 	pyxel::gfx::loaded_model rough_model(floor_layout const& layout);
 
-	// A stand-in for the painted house, until the materials of the rooms
-	// and their face overrides are read: the rough model, with every face
-	// but the plugs in one simulated paint for each room. The paints are the
-	// colors of the greenprint, taken in turns, in the order of the rooms of
-	// the layout, the outside first.
+	// The rough model of the house, in the materials of the project: every
+	// face but the plugs takes the material of its room, as Materials in
+	// plans-schema.md selects it by the kind of the face. A paint gives its
+	// color, alpha, roughness and metallic; tiles are not textured yet, and
+	// stand out in magenta, as the deliberately distinct material does.
 	//
-	// A face of a wall takes the paint of the room of its cycle, as left by
-	// the openings and the lower walls in front of it. Where a lower wall
-	// hides the bottom of a face, the part above it is split along the line
-	// of the lower wall between the rooms on both sides of it, or, for the
-	// end of a wall, along the line of that wall. The floors, the
-	// ceilings and the tops of the lower walls are split between the rooms:
-	// each room takes its floor, with the half of each wall between its
-	// faces and the line of the wall, or the whole wall, when the outside
-	// lies on the other side. The new faces of a hole follow Openings, doors
-	// and windows in plans-schema.md: all of them go to the room, when its
-	// wall stands between a room and the outside; otherwise, a hole with a
-	// model gives them to the room on the left of the wall, if the model is
-	// set into its right side, or to the room on the right, and a hole
-	// without one is split along the line of the wall. The sides of a wall
-	// are its own, looking along it, also for a wall starting from another
-	// one.
+	// A face of a wall takes the room of its cycle, as left by the openings
+	// and the lower walls in front of it. Where a lower wall hides the
+	// bottom of a face, the part above it is split along the line of the
+	// lower wall between the rooms on both sides of it, or, for the end of a
+	// wall, along the line of that wall. The floors, the ceilings and the
+	// tops of the lower walls are split between the rooms: each room takes
+	// its floor, with the half of each wall between its faces and the line
+	// of the wall, or the whole wall, when the outside lies on the other
+	// side. The new faces of a hole follow Openings, doors and windows in
+	// plans-schema.md: all of them go to the room, when its wall stands
+	// between a room and the outside; otherwise, a hole with a model gives
+	// them to the room on the left of the wall, if the model is set into
+	// its right side, or to the room on the right, and a hole without one
+	// is split along the line of the wall. The sides of a wall are its own,
+	// looking along it, also for a wall starting from another one.
 	//
-	// The faces of each paint come in a mesh of their own, after the
-	// meshes of the rough model, which keeps only the plugs; the materials
-	// of the paints come after its three materials, all of them, used or
-	// not, followed by a magenta one, the deliberately distinct material of
-	// plans-schema.md, for any face no room takes.
-	pyxel::gfx::loaded_model painted_model(floor_layout const& layout);
+	// The faces of the outside, which the project gives no material, take
+	// the material of the walls of the rough model. The deliberately
+	// distinct material, "unassigned", follows the three materials of the
+	// rough model, and the materials of the project come after it, in the
+	// order the faces first use them, each with a mesh of its own. The
+	// meshes of the rough model keep only the plugs.
+	pyxel::gfx::loaded_model colored_model(blueprint const& project, floor_layout const& layout);
 }  // namespace plans
