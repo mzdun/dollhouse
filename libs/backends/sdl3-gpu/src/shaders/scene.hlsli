@@ -63,6 +63,10 @@ cbuffer material_uniforms : register(b0, space3) {
 	float4 tile;
 	// linear RGB of the grout, with its width in w
 	float4 grout;
+	// how far the grout is sunk below the faces of the tiles; the normal
+	// texture, read where the base color one is, holds the relief of a tile
+	float grout_depth;
+	float3 pad_material;
 };
 
 // The fragment samplers, in the order of scene::sampler_slot; white for a
