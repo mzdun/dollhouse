@@ -5,6 +5,7 @@
 
 #include <atomic>
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -167,10 +168,27 @@ namespace house {
 			bool fits(plans::sky const& box) const;
 		};
 
+		// An external model of the last run, kept by the loader thread, as
+		// the sky map is: a project changes its plan more often than the
+		// files of its models.
+		struct imported_external {
+			// the files the import read, or looked for, with the stats they
+			// had when they were read
+			std::vector<pyxel::io::source_file> files{};
+			pyxel::gfx::loaded_model model{};
+			std::vector<pyxel::io::interactions::note> notes{};
+			std::vector<pyxel::io::log_line> log{};
+
+			// every file as it was read, and every missing one still missing
+			bool unchanged() const;
+		};
+
 		std::mutex path_mutex_{};
 		std::optional<std::filesystem::path> path_{};
 		unsigned long long next_cookie_{1ull};
 		std::optional<built_sky_map> sky_map_{};
+		// by the paths of the models
+		std::map<std::filesystem::path, imported_external> imports_{};
 		pyxel::handoff<expected<loaded>> main_{};
 		pyxel::handoff<expected<loaded_sky>> sky_{};
 		pyxel::handoff<std::vector<expected<external>>> external_{};
