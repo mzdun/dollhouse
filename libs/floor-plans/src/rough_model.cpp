@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <filesystem>
 #include <format>
 #include <functional>
 #include <limits>
@@ -20,6 +21,8 @@
 #include <ranges>
 #include <span>
 #include <string>
+#include <system_error>
+#include <type_traits>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -106,17 +109,41 @@ namespace plans {
 			return result;
 		}
 
+		// The texture coordinates are in centimeters, with the pictures the
+		// way glTF 2 has them: u runs to the right of someone looking at the
+		// face, v down. They are measured on the plan from the origin of the
+		// tiles, `from`: a flat face takes (x, y) less `from`, and a face
+		// standing on a line takes the distance from `from` along the line,
+		// with the floor at v = 0, so the rows of the tiles start there. The
+		// tangent runs along u, with the bitangent, which the sign in its w
+		// turns, against v, up the image, as loaded_model::mesh has it.
+
 		// Two triangles, counter-clockwise seen from the side the rectangle
 		// looks at, as glTF 2 has the front faces. The rectangle stands on
 		// the line from `origin` along `along`, a unit vector, and looks to
-		// the left of it: (dy, -dx) on the plan.
-		void stand(pyxel::gfx::loaded_model::mesh& mesh, vec2d const& origin, vec2d const& along, rect const& r) {
+		// the left of it: (dy, -dx) on the plan. Seen from there, `along`
+		// runs to the left, so u falls along it.
+		void stand(pyxel::gfx::loaded_model::mesh& mesh,
+		           vec2d const& origin,
+		           vec2d const& along,
+		           rect const& r,
+		           vec2d const& from = {}) {
 			if (r.u1 - r.u0 < touch_epsilon || r.z1 - r.z0 < touch_epsilon) return;
 
+			auto const start = -dot(origin - from, along);
 			auto const A = origin + r.u0 * along;
 			auto const B = origin + r.u1 * along;
 			auto const normal = glm::vec3{static_cast<float>(along.y), 0.0f, static_cast<float>(-along.x)};
 			auto const first = static_cast<unsigned>(mesh.positions.size());
+
+			auto const uA = static_cast<float>(start - r.u0);
+			auto const uB = static_cast<float>(start - r.u1);
+			auto const v0 = static_cast<float>(-r.z0);
+			auto const v1 = static_cast<float>(-r.z1);
+			mesh.uvs[0].insert(mesh.uvs[0].end(), {{uA, v0}, {uA, v1}, {uB, v0}, {uB, v1}});
+			// cross(normal, tangent) is up, against v
+			mesh.tangents.insert(mesh.tangents.end(), 4,
+			                     glm::vec4{static_cast<float>(-along.x), 0.0f, static_cast<float>(-along.y), 1.0f});
 
 			mesh.positions.insert(mesh.positions.end(), {
 			                                                {meters(A.x), meters(r.z0), meters(A.y)},
@@ -303,13 +330,15 @@ namespace plans {
 		// wall cut out of it, but where the face lies in another wall, or
 		// along it, as that wall stays whole. The face runs clockwise around
 		// its wall on the plan, so its wall lies to the right of A→B, and the
-		// face looks to the left.
+		// face looks to the left. The tiles start at `tiles_from`, as stand()
+		// has it.
 		void raise(pyxel::gfx::loaded_model::mesh& mesh,
 		           std::vector<wall_shape> const& walls,
 		           wall_face const& face,
 		           std::span<hole const> holes,
 		           double bottom,
-		           double top) {
+		           double top,
+		           vec2d const& tiles_from = {}) {
 			auto const& wall = walls[face.parent];
 			auto const A = as_vec(face.A);
 			auto const AB = as_vec(face.B) - A;
@@ -349,7 +378,7 @@ namespace plans {
 			}
 
 			for (auto const& cell : remaining({.u0 = 0, .u1 = length, .z0 = bottom, .z1 = top}, cuts, kept)) {
-				stand(mesh, A, dir, cell);
+				stand(mesh, A, dir, cell, tiles_from);
 			}
 		}
 
@@ -357,7 +386,11 @@ namespace plans {
 		// triangle is wound counter-clockwise, seen from where it looks: the
 		// lids and the plugs from the top spin one way, the plugs from the
 		// bottom the other.
-		void lay(pyxel::gfx::loaded_model::mesh& mesh, polygon const& shape, double height, glm::vec3 const& normal) {
+		void lay(pyxel::gfx::loaded_model::mesh& mesh,
+		         polygon const& shape,
+		         double height,
+		         glm::vec3 const& normal,
+		         vec2d const& from = {}) {
 			auto const triangles = mapbox::earcut<unsigned>(shape);
 			if (triangles.empty()) return;
 
@@ -368,6 +401,14 @@ namespace plans {
 				}
 			}
 			mesh.normals.resize(mesh.positions.size(), normal);
+			for (auto const& outline : shape) {
+				for (auto const& [x, y] : outline) {
+					mesh.uvs[0].push_back({static_cast<float>(x - from.x), static_cast<float>(y - from.y)});
+				}
+			}
+			// v is the plan's y, z of the model, with the bitangent against
+			// it: cross(normal, x) is -z, looking up
+			mesh.tangents.resize(mesh.positions.size(), {1.0f, 0.0f, 0.0f, normal.y > 0.0f ? 1.0f : -1.0f});
 
 			for (size_t index = 0; index + 2 < triangles.size(); index += 3) {
 				std::array corners{first + triangles[index], first + triangles[index + 1],
@@ -672,9 +713,40 @@ namespace plans {
 			};
 		}
 
-		// not yet: the tiles stand out, as a missing material does
-		pyxel::gfx::loaded_model::material material_of(std::string const& name, tiles const&) {
-			return {.name = name, .base_color = magenta};
+		glm::vec3 linear(color const& shade) { return {linear(shade.r), linear(shade.g), linear(shade.b)}; }
+
+		// the number of a fraction, or what it falls back on for a map,
+		// which is not read yet
+		float fraction_of(fraction_or_map const& value, double fallback) {
+			auto const* number = std::get_if<double>(&value);
+			return static_cast<float>(number ? *number : fallback);
+		}
+
+		// the tiles, with the picture of a tile, if it can be read, and
+		// in magenta, if it cannot
+		pyxel::gfx::loaded_model::material material_of(std::string const& name,
+		                                               tiles const& look,
+		                                               std::optional<size_t> picture) {
+			pyxel::gfx::loaded_model::material result{
+			    .name = name,
+			    .base_color = picture ? glm::vec4{1.0f} : magenta,
+			    .metallic = fraction_of(look.metallic, 0.0),
+			    .roughness = fraction_of(look.roughness, 1.0),
+			    .tiles = pyxel::gfx::loaded_model::tiling{
+			        .size = {look.size.width.count(), look.size.height.count()},
+			        .offset = {look.offset_x.value_or(0_cm).count(), look.offset_y.value_or(0_cm).count()},
+			        .grout_width = look.grout ? static_cast<float>(look.grout->width.count()) : 0.0f,
+			        .grout_color = look.grout ? linear(look.grout->color) : glm::vec3{},
+			    }};
+			if (picture) {
+				// the picture is one tile, which the shader repeats
+				using wrap = pyxel::gfx::loaded_model::wrap;
+				result.base_color_texture = pyxel::gfx::loaded_model::texture{
+				    .image = *picture,
+				    .sampling = {.wrap_u = wrap::clamp_to_edge, .wrap_v = wrap::clamp_to_edge},
+				};
+			}
+			return result;
 		}
 
 		// the three kinds of faces of Materials in plans-schema.md
@@ -769,10 +841,17 @@ namespace plans {
 		public:
 			using mesh = pyxel::gfx::loaded_model::mesh;
 
-			painter(blueprint const& project, floor_layout const& layout, pyxel::gfx::loaded_model& model)
+			painter(blueprint const& project,
+			        floor_layout const& layout,
+			        pyxel::gfx::loaded_model& model,
+			        pyxel::io::file_list& files,
+			        picture_reader const& read,
+			        std::vector<std::vector<hole>> const& holes)
 			    : project_{project}
 			    , layout_{layout}
 			    , model_{model}
+			    , files_{files}
+			    , read_{read}
 			    , room_of_cycle_(layout.cycles.size(), 0)
 			    , territories_(layout.rooms.size())
 			    , bands_(layout.rooms.size()) {
@@ -786,6 +865,7 @@ namespace plans {
 					}
 					if (layout.rooms[room].room_id != room_cycles::outside) map(room);
 				}
+				find_origins(holes);
 			}
 
 			// the mesh of the material of a face of the given kind in the
@@ -793,27 +873,37 @@ namespace plans {
 			// the deliberately distinct material for no room
 			mesh& of(std::optional<size_t> room, face_kind kind, size_t wall = 0) {
 				if (!room) return meshes_[unassigned];
-				auto const id = layout_.rooms[*room].room_id;
-				if (id == room_cycles::outside) return meshes_[outside_walls];
-
-				// an area selected by no room takes the defaults
-				auto const* selected = id < project_.floor_plan.rooms.size() ? &project_.floor_plan.rooms[id] : nullptr;
-				auto const member = kind == face_kind::floor  ? &face_materials::floor
-				                    : kind == face_kind::wall ? &face_materials::walls
-				                                              : &face_materials::ceiling;
+				if (outside(*room)) return meshes_[outside_walls];
 
 				std::optional<std::string> name{};
-				if (selected && kind == face_kind::wall) {
+				if (auto const* selected = selected_by(*room); selected && kind == face_kind::wall) {
 					auto const& wall_name = layout_.walls[wall].name;
 					auto const it = selected->faces.find(wall_name);
 					if (!wall_name.empty() && it != selected->faces.end()) name = it->second.material;
 				}
-				if (!name && selected) name = (selected->materials).*member;
-				if (!name) name = (project_.settings.defaults.materials).*member;
+				if (!name) name = material_name(*room, kind);
 				return name ? named(*name) : meshes_[unassigned];
 			}
 			mesh& of_cycle(size_t cycle, size_t wall) { return of(room_of_cycle_[cycle], face_kind::wall, wall); }
 			std::deque<mesh>& meshes() noexcept { return meshes_; }
+
+			// Where the tiles of a face of the given kind in the room start
+			// (see Where the tiles start in plans-schema.md): the origin of
+			// the room for a face of a wall, and the origin of its group for
+			// a floor or a ceiling. The origin of the plan, for no room.
+			vec2d tiles_from(std::optional<size_t> room, face_kind kind) const {
+				if (!room) return {};
+				switch (kind) {
+					case face_kind::floor:
+						return floor_origins_[*room];
+					case face_kind::ceiling:
+						return ceiling_origins_[*room];
+					case face_kind::wall:
+						break;
+				}
+				return origins_[*room];
+			}
+			vec2d tiles_from_cycle(size_t cycle) const { return tiles_from(room_of_cycle_[cycle], face_kind::wall); }
 
 			// flat shapes at the given height, split between the rooms
 			void lay_split(std::vector<polygon> const& shapes,
@@ -828,13 +918,14 @@ namespace plans {
 						auto const& area = (*areas)[room];
 						if (area.empty()) continue;
 						for (auto const& shape : polygons_of(rest, area, Clipper2Lib::ClipType::Intersection)) {
-							lay(of(room, kind, wall), shape, height, normal);
+							lay(of(room, kind, wall), shape, height, normal, tiles_from(room, kind));
 						}
 						rest = Clipper2Lib::Difference(rest, area, Clipper2Lib::FillRule::NonZero, precision);
 					}
 				}
 				for (auto const& shape : polygons_of(rest, {}, Clipper2Lib::ClipType::Union)) {
-					lay(of(nearest(shape.front()), kind, wall), shape, height, normal);
+					auto const room = nearest(shape.front());
+					lay(of(room, kind, wall), shape, height, normal, tiles_from(room, kind));
 				}
 			}
 
@@ -964,18 +1055,21 @@ namespace plans {
 			              face_kind kind) {
 				if (rooms.left == rooms.right) {
 					auto& target = of(rooms.left, kind, item.wall);
+					auto const from = tiles_from(rooms.left, kind);
 					for (auto const& shape : shapes) {
-						lay(target, shape, height, normal);
+						lay(target, shape, height, normal, from);
 					}
 					return;
 				}
 				auto const outlines = outlines_of(shapes);
 				auto const& wall = layout_.walls[item.wall];
 				for (auto const left : {true, false}) {
-					auto& target = of(left ? rooms.left : rooms.right, kind, item.wall);
+					auto const& room = left ? rooms.left : rooms.right;
+					auto& target = of(room, kind, item.wall);
+					auto const from = tiles_from(room, kind);
 					for (auto const& shape :
 					     polygons_of(outlines, half_plane(wall, left), Clipper2Lib::ClipType::Intersection)) {
-						lay(target, shape, height, normal);
+						lay(target, shape, height, normal, from);
 					}
 				}
 			}
@@ -987,7 +1081,8 @@ namespace plans {
 			                hole const& item,
 			                owners const& rooms) {
 				if (rooms.left == rooms.right) {
-					stand(of(rooms.left, face_kind::wall, item.wall), origin, across, cell);
+					stand(of(rooms.left, face_kind::wall, item.wall), origin, across, cell,
+					      tiles_from(rooms.left, face_kind::wall));
 					return;
 				}
 				// 0 lies on the line of the wall
@@ -995,9 +1090,11 @@ namespace plans {
 				auto const& positive = positive_is_left ? rooms.left : rooms.right;
 				auto const& negative = positive_is_left ? rooms.right : rooms.left;
 				stand(of(negative, face_kind::wall, item.wall), origin, across,
-				      {.u0 = cell.u0, .u1 = std::min(cell.u1, 0.0), .z0 = cell.z0, .z1 = cell.z1});
+				      {.u0 = cell.u0, .u1 = std::min(cell.u1, 0.0), .z0 = cell.z0, .z1 = cell.z1},
+				      tiles_from(negative, face_kind::wall));
 				stand(of(positive, face_kind::wall, item.wall), origin, across,
-				      {.u0 = std::max(cell.u0, 0.0), .u1 = cell.u1, .z0 = cell.z0, .z1 = cell.z1});
+				      {.u0 = std::max(cell.u0, 0.0), .u1 = cell.u1, .z0 = cell.z0, .z1 = cell.z1},
+				      tiles_from(positive, face_kind::wall));
 			}
 
 		private:
@@ -1050,6 +1147,139 @@ namespace plans {
 
 			bool outside(size_t room) const noexcept { return layout_.rooms[room].room_id == room_cycles::outside; }
 
+			// the room of the project selecting the area; nothing for an area
+			// selected by no room, which takes the defaults, and the outside
+			plans::room const* selected_by(size_t area) const noexcept {
+				auto const id = layout_.rooms[area].room_id;
+				return id < project_.floor_plan.rooms.size() ? &project_.floor_plan.rooms[id] : nullptr;
+			}
+
+			// the name of the material of the faces of the given kind in the
+			// room, but for the faces of the walls it names in its `faces`
+			std::optional<std::string> material_name(size_t area, face_kind kind) const {
+				auto const member = kind == face_kind::floor  ? &face_materials::floor
+				                    : kind == face_kind::wall ? &face_materials::walls
+				                                              : &face_materials::ceiling;
+				std::optional<std::string> name{};
+				if (auto const* selected = selected_by(area)) name = (selected->materials).*member;
+				if (!name) name = (project_.settings.defaults.materials).*member;
+				return name;
+			}
+
+			// The origins of the tiles of every room (see Where the tiles start
+			// in plans-schema.md). A room starts its tiles at the smallest x
+			// and y of the ends of its faces. The floors of the rooms joined by
+			// an invisible wall or an opening from the floor up, giving the
+			// same material, make one group, which starts its tiles at the
+			// smallest origin of its rooms, and so do the ceilings, joined by
+			// an invisible wall or an opening up to the top of its wall.
+			void find_origins(std::vector<std::vector<hole>> const& holes) {
+				auto const count = layout_.rooms.size();
+				origins_.assign(count, vec2d{});
+				for (size_t room = 0; room < count; ++room) {
+					std::optional<vec2d> low{};
+					for (auto const cycle : layout_.rooms[room].cycles) {
+						if (cycle >= layout_.cycles.size()) continue;
+						for (auto const& face : layout_.cycles[cycle]) {
+							if (face.hidden_below) continue;
+							for (auto const& end : {as_vec(face.A), as_vec(face.B)}) {
+								low = low ? vec2d{std::min(low->x, end.x), std::min(low->y, end.y)} : end;
+							}
+						}
+					}
+					if (low) origins_[room] = *low;
+				}
+
+				// the stretches of every wall the faces of the rooms lie on,
+				// with the side of the wall each of them looks from
+				struct stretch {
+					size_t room;
+					double low;
+					double high;
+					bool left;
+				};
+				std::vector<std::vector<stretch>> stretches(layout_.walls.size());
+				for (size_t room = 0; room < count; ++room) {
+					if (outside(room)) continue;
+					for (auto const cycle : layout_.rooms[room].cycles) {
+						if (cycle >= layout_.cycles.size()) continue;
+						for (auto const& face : layout_.cycles[cycle]) {
+							if (face.hidden_below) continue;
+							auto const& wall = layout_.walls[face.parent];
+							auto const A = as_vec(face.A);
+							auto const B = as_vec(face.B);
+							auto const [low, high] = std::minmax({along(wall, A), along(wall, B)});
+							if (high - low < touch_epsilon) continue;
+							// the face looks to the left of A→B; an invisible
+							// wall has its faces on its line, so its side is told
+							// by the way the face looks, not by where it lies
+							auto const AB = B - A;
+							auto const looks = vec2d{AB.y, -AB.x};
+							stretches[face.parent].push_back(
+							    {.room = room, .low = low, .high = high, .left = dot(looks, left_of(wall)) > 0});
+						}
+					}
+				}
+
+				for (auto const kind : {face_kind::floor, face_kind::ceiling}) {
+					std::vector<size_t> parent(count);
+					for (size_t room = 0; room < count; ++room) {
+						parent[room] = room;
+					}
+					auto const root = [&](size_t room) {
+						while (parent[room] != room) {
+							room = parent[room] = parent[parent[room]];
+						}
+						return room;
+					};
+
+					// the rooms on both sides of the wall, facing each other
+					// between `start` and `end`, with the same material
+					auto const join = [&](size_t wall, double start, double end) {
+						auto const& items = stretches[wall];
+						for (size_t first = 0; first < items.size(); ++first) {
+							for (size_t second = first + 1; second < items.size(); ++second) {
+								auto const& lhs = items[first];
+								auto const& rhs = items[second];
+								if (lhs.left == rhs.left || lhs.room == rhs.room) continue;
+								auto const low = std::max({lhs.low, rhs.low, start});
+								auto const high = std::min({lhs.high, rhs.high, end});
+								if (high - low <= touch_epsilon) continue;
+								if (material_name(lhs.room, kind) != material_name(rhs.room, kind)) continue;
+								parent[root(lhs.room)] = root(rhs.room);
+							}
+						}
+					};
+
+					for (size_t wall = 0; wall < layout_.walls.size(); ++wall) {
+						auto const& shape = layout_.walls[wall];
+						if (shape.invisible) {
+							static constexpr auto far = std::numeric_limits<double>::max() / 4;
+							join(wall, -far, far);
+							continue;
+						}
+						for (auto const& item : holes[wall]) {
+							auto const opens = kind == face_kind::floor
+							                       ? item.bottom <= touch_epsilon
+							                       : item.top >= shape.height.count() - touch_epsilon;
+							if (opens) join(wall, item.start, item.end);
+						}
+					}
+
+					std::vector<std::optional<vec2d>> lows(count);
+					for (size_t room = 0; room < count; ++room) {
+						auto& low = lows[root(room)];
+						auto const& origin = origins_[room];
+						low = low ? vec2d{std::min(low->x, origin.x), std::min(low->y, origin.y)} : origin;
+					}
+					auto& result = kind == face_kind::floor ? floor_origins_ : ceiling_origins_;
+					result.resize(count);
+					for (size_t room = 0; room < count; ++room) {
+						result[room] = *lows[root(room)];
+					}
+				}
+			}
+
 			// the room of the face nearest to the outline
 			std::optional<size_t> nearest(ring const& outline) const {
 				auto center = vec2d{};
@@ -1092,8 +1322,15 @@ namespace plans {
 
 				auto index = unassigned;
 				if (found) {
-					model_.materials.push_back(
-					    std::visit([&](auto const& look) { return material_of(name, look); }, found->look));
+					model_.materials.push_back(std::visit(
+					    [&](auto const& look) {
+						    if constexpr (std::is_same_v<std::remove_cvref_t<decltype(look)>, tiles>) {
+							    return material_of(name, look, picture(look.base.path));
+						    } else {
+							    return material_of(name, look);
+						    }
+					    },
+					    found->look));
 					index = meshes_.size();
 					meshes_.push_back({.material = model_.materials.size() - 1});
 				}
@@ -1101,9 +1338,26 @@ namespace plans {
 				return meshes_[index];
 			}
 
+			// the image of the picture in the model, read on its first use
+			std::optional<size_t> picture(std::filesystem::path const& path) {
+				if (auto const it = pictures_.find(path); it != pictures_.end()) return it->second;
+				std::error_code ec{};
+				files_.add(path, std::filesystem::exists(path, ec));
+				std::optional<size_t> result{};
+				if (auto image = read_(path)) {
+					result = model_.images.size();
+					model_.images.push_back(std::move(*image));
+				}
+				pictures_.emplace(path, result);
+				return result;
+			}
+
 			blueprint const& project_;
 			floor_layout const& layout_;
 			pyxel::gfx::loaded_model& model_;
+			pyxel::io::file_list& files_;
+			picture_reader const& read_;
+			std::map<std::filesystem::path, std::optional<size_t>> pictures_{};
 			// kept in place, as the faces lay into them while new ones come
 			std::deque<mesh> meshes_{};
 			std::map<std::string, size_t, std::less<>> by_name_{};
@@ -1112,9 +1366,21 @@ namespace plans {
 			std::vector<Clipper2Lib::PathsD> territories_{};
 			std::vector<Clipper2Lib::PathsD> bands_{};
 			std::vector<face_line> faces_{};
+			// where the tiles start, by the index into the rooms of the layout
+			std::vector<vec2d> origins_{};
+			std::vector<vec2d> floor_origins_{};
+			std::vector<vec2d> ceiling_origins_{};
 		};
 
-		pyxel::gfx::loaded_model build_model(floor_layout const& layout, blueprint const* project) {
+		// the project, for a colored model, with the files of its pictures
+		// and their reader
+		struct painting {
+			blueprint const& project;
+			pyxel::io::file_list& files;
+			picture_reader const& read;
+		};
+
+		pyxel::gfx::loaded_model build_model(floor_layout const& layout, painting const* colors) {
 			pyxel::gfx::loaded_model result{};
 			result.nodes.push_back({.name = "walls"});
 			result.materials.push_back({.name = "walls", .base_color = {0.8f, 0.8f, 0.8f, 1.0f}});
@@ -1128,7 +1394,7 @@ namespace plans {
 			// materials, which come after the rest
 			pyxel::gfx::loaded_model::mesh walls{.material = 0};
 			std::optional<painter> paints{};
-			if (project) paints.emplace(*project, layout, result);
+			if (colors) paints.emplace(colors->project, layout, result, colors->files, colors->read, holes);
 
 			std::vector<std::vector<owners>> hole_owners(holes.size());
 			if (paints) {
@@ -1145,7 +1411,9 @@ namespace plans {
 
 			for (size_t index = 0; index < layout.cycles.size(); ++index) {
 				wall_face const* previous = nullptr;
-				for (auto const& face : layout.cycles[index]) {
+				auto const& cycle = layout.cycles[index];
+				for (size_t position = 0; position < cycle.size(); ++position) {
+					auto const& face = cycle[position];
 					auto const& wall = layout.walls[face.parent];
 					if (wall.invisible) continue;
 					auto& target = paints ? paints->of_cycle(index, face.parent) : walls;
@@ -1158,14 +1426,15 @@ namespace plans {
 						}
 						for (auto const& [part, room] : paints->split_hidden(face)) {
 							raise(paints->of(room, face_kind::wall, face.parent), layout.walls, part, cuts, bottom,
-							      wall.height.count());
+							      wall.height.count(), paints->tiles_from(room, face_kind::wall));
 						}
 						continue;
 					}
 
 					if (previous && walks_again(*previous, face)) continue;
 					previous = &face;
-					raise(target, layout.walls, face, cuts, 0.0, wall.height.count());
+					raise(target, layout.walls, face, cuts, 0.0, wall.height.count(),
+					      paints ? paints->tiles_from_cycle(index) : vec2d{});
 				}
 			}
 			for (auto const& cuts : holes) {
@@ -1343,7 +1612,11 @@ namespace plans {
 
 	pyxel::gfx::loaded_model rough_model(floor_layout const& layout) { return build_model(layout, nullptr); }
 
-	pyxel::gfx::loaded_model colored_model(blueprint const& project, floor_layout const& layout) {
-		return build_model(layout, &project);
+	pyxel::gfx::loaded_model colored_model(blueprint const& project,
+	                                       floor_layout const& layout,
+	                                       pyxel::io::file_list& files,
+	                                       picture_reader const& read) {
+		painting const colors{.project = project, .files = files, .read = read};
+		return build_model(layout, &colors);
 	}
 }  // namespace plans
