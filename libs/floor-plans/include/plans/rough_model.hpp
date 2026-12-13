@@ -99,6 +99,18 @@ namespace plans {
 	// its rooms; so do the ceilings, joined by an invisible wall, or by a
 	// hole up to the top of its wall.
 	//
+	// Where two walls with the same face overlap, the overlapping part of
+	// the face comes from the wall first in the walls of the layout.
+	//
+	// The plinths and the moldings of Plinths and moldings in
+	// plans-schema.md go around the rooms last: a strip runs along each face
+	// of a room reaching the floor, for a plinth, or the ceiling, for a
+	// molding, as the face, the room or the defaults select it, stopped by
+	// the openings at its level. Strips of the overlapping parts of walls
+	// merge into one profile, taking the material of the larger one; a
+	// strip without a material is magenta, as the deliberately distinct
+	// material is.
+	//
 	// The faces of the outside, which the project gives no material, take
 	// the material of the walls of the rough model. The deliberately
 	// distinct material, "unassigned", follows the three materials of the

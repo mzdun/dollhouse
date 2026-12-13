@@ -88,7 +88,7 @@ Independent of stages 1 and 2; a library, tested without UI.
   - [ ] `cross` (one unfolded cube)
   - [ ] `panorama` (equirectangular)
   - [ ] `hdri` (HDR panorama), with the sun found in the picture
-- [ ] Build plinths and moldings
+- [x] Build plinths and moldings
 - [ ] First-person camera
 
 ## Stage 6: textures
