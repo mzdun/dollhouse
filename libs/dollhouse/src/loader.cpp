@@ -100,9 +100,30 @@ namespace house {
 
 			if (token.stop_requested()) return;
 
+			// the painted house, which follows, replaces this one; the
+			// diagnostics go with both, as a house not taken yet is dropped
+			// for the next one
+			house::loaded painted{
+			    .path = main_model.path,
+			    .diagnostics = main_model.diagnostics,
+			    .north = main_model.north,
+			    .resets = resets,
+			    .cookie = cookie,
+			};
+
 			auto collected = std::move(blueprint.sources);
 			watcher_.watch(collected, pyxel::watch_list::mode::append);
 			main_.post(std::move(main_model));
+
+			if (token.stop_requested()) return;
+
+			// TODO: replace with the house painted in the materials of the
+			// project, in one go or one material at a time; for now, the
+			// walls of each room in a simulated paint of their own
+			painted.house = plans::painted_model(*layout);
+			if (blueprint.settings.title) painted.house.title = *blueprint.settings.title;
+			if (token.stop_requested()) return;
+			main_.post(std::move(painted));
 
 			if (token.stop_requested()) return;
 
