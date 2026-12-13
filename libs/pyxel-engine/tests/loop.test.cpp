@@ -349,6 +349,30 @@ namespace pyxel::app::testing {
 		EXPECT_THAT(stack.window_.mouse_locks_, ElementsAre(true, false));
 	}
 
+	TEST(loop, ui_taking_the_keyboard_unlocks_the_mouse) {
+		journal log{};
+		test_app app{log};
+		auto backends = std::make_unique<fake_stack>(log);
+		auto& stack = *backends;
+		stack.platform_.script = {{}, {}, {}, {}, {}};
+
+		// the click locks the mouse while a panel still has the keyboard;
+		// the UI lets it go, then the gamepad's menu takes it again
+		static constexpr bool wanted[] = {true, true, false, true, true};
+		int frame = 0;
+		std::vector<bool> locked{};
+		app.on_update = [&](test_app& self) {
+			if (frame == 1) self.lock_mouse(true);
+			locked.push_back(self.mouse_locked());
+			stack.ui_.keyboard_wanted = wanted[frame++];
+		};
+
+		app.run(stack);
+		EXPECT_THAT(locked, ElementsAre(false, true, true, true, false));
+		EXPECT_THAT(stack.window_.mouse_locks_, ElementsAre(true, false));
+		EXPECT_FALSE(app.input().mouse_locked());
+	}
+
 	TEST(main, init_hands_over) {
 		journal log{};
 		test_app app{log};
