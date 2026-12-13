@@ -73,6 +73,41 @@ float3 model_lights(surface material, float3 normal, float3 to_camera, float3 po
 	return result;
 }
 
+// A texel of the tiles at `at`, the coordinates of the base color texture,
+// with the share of the pixel the tile covers, the rest being the grout.
+struct tiled_texel {
+	float4 color;
+	float on_tile;
+};
+
+// Each period of the grid starts with the grout, before the tile and above
+// it; the rows, then the columns, are shifted by the offsets. The picture
+// is read with the gradients of `at` itself, which do not jump where the
+// grid wraps, so the mipmap does not change at the edges of the tiles.
+// The edges are smoothed over the size of the pixel, and once a pixel
+// covers more than half of a period, the share of the tile fades into its
+// average, as the grid cannot be told apart any more.
+tiled_texel tiles_at(float2 at) {
+	float2 size = tile.xy;
+	float2 period = size + grout.w;
+	float2 shifted = at;
+	shifted.x -= tile.z * floor(shifted.y / period.y);
+	shifted.y -= tile.w * floor(shifted.x / period.x);
+	float2 local = shifted - floor(shifted / period) * period;
+
+	tiled_texel result;
+	result.color = base_color_map.SampleGrad(base_color_sampler, (local - grout.w) / size, ddx(at) / size,
+	                                         ddy(at) / size);
+	result.on_tile = 1.0f;
+	if (grout.w > 0.0f) {
+		float2 pixel = max(fwidth(at), 1e-6f);
+		float2 on = saturate((local - grout.w) / pixel + 0.5f) * saturate((period - local) / pixel + 0.5f);
+		on = lerp(on, size / period, saturate(pixel / period * 2.0f - 1.0f));
+		result.on_tile = on.x * on.y;
+	}
+	return result;
+}
+
 // The metallic/roughness material of glTF 2, lit by the sun, by the lights
 // of the model (for the area lights, see area_light.hlsli) and by the
 // light of the sky around, or an even one with no sky (see sky.hlsli), with
@@ -81,14 +116,25 @@ float4 main(fragment_input input) : SV_Target0 {
 	float3 normal = surface_normal(input);
 	float3 to_camera = normalize(camera_position - input.world_position);
 
-	float4 base = base_color * base_color_map.Sample(base_color_sampler, texture_uv(base_color_coords, input));
+	float2 base_uv = texture_uv(base_color_coords, input);
+	float4 base;
+	// the grout is a rough dielectric
+	float on_tile = 1.0f;
+	if (tile.x > 0.0f) {
+		tiled_texel texel = tiles_at(base_uv);
+		on_tile = texel.on_tile;
+		base = base_color * texel.color;
+		base.rgb = lerp(grout.rgb, base.rgb, on_tile);
+	} else {
+		base = base_color * base_color_map.Sample(base_color_sampler, base_uv);
+	}
 	// the mask: an alpha at the cutoff stays, as in glTF 2
 	clip(base.a - alpha_cutoff);
 
 	float4 metal_rough =
 	    metallic_roughness_map.Sample(metallic_roughness_sampler, texture_uv(metallic_roughness_coords, input));
-	float surface_metallic = metallic * metal_rough.b;
-	float surface_roughness = roughness * metal_rough.g;
+	float surface_metallic = lerp(0.0f, metallic * metal_rough.b, on_tile);
+	float surface_roughness = lerp(1.0f, roughness * metal_rough.g, on_tile);
 	surface material = surface_of(base.rgb, surface_metallic, surface_roughness);
 
 	// the occlusion darkens the ambient light only, as in glTF 2: the sun
