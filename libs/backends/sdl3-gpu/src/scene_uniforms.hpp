@@ -50,6 +50,12 @@ namespace pyxel::sdl3::gpu::scene {
 		float normal_scale{};
 		texture_coords emissive_coords{};
 		texture_coords normal_coords{};
+		// the tiles of loaded_model::tiling, read at the coordinates of
+		// the base color texture: the size of a tile in xy, the offset of
+		// the rows in z and of the columns in w; no tiles for a size of 0
+		glm::vec4 tile{};
+		// linear RGB of the grout, with its width in w
+		glm::vec4 grout{};
 	};
 
 	// fragment slot 1, once a frame
@@ -173,7 +179,9 @@ namespace pyxel::sdl3::gpu::scene {
 	static_assert(sizeof(texture_coords) == 32);
 	static_assert(offsetof(texture_coords, v_row) == 16);
 
-	static_assert(sizeof(material_uniforms) == 208);
+	static_assert(sizeof(material_uniforms) == 240);
+	static_assert(offsetof(material_uniforms, tile) == 208);
+	static_assert(offsetof(material_uniforms, grout) == 224);
 	static_assert(offsetof(material_uniforms, emissive) == 128);
 	static_assert(offsetof(material_uniforms, normal_scale) == 140);
 	static_assert(offsetof(material_uniforms, emissive_coords) == 144);

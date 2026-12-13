@@ -186,6 +186,19 @@ namespace pyxel::sdl3::gpu::testing {
 			EXPECT_EQ(packed.vertices[4].tangent, glm::vec4{0.0f});
 		}
 
+		TEST(packed_model, tiles_of_the_material) {
+			using gfx::loaded_model;
+			loaded_model model{};
+			loaded_model::tiling const tiles{
+			    .size = {60, 30}, .offset = {15, 0}, .grout_width = 0.25f, .grout_color = {1, 0, 0}};
+			model.materials = {{.name = "tiles", .tiles = tiles}, {.name = "paint"}};
+			model.meshes = {triangle(0), triangle(1)};
+			auto const packed = pack(model);
+			ASSERT_EQ(packed.meshes.size(), 2u);
+			EXPECT_EQ(packed.meshes[0].tiles, tiles);
+			EXPECT_EQ(packed.meshes[1].tiles, std::nullopt);
+		}
+
 		TEST(packed_model, emissive_with_its_strength) {
 			using gfx::loaded_model;
 			loaded_model model{};

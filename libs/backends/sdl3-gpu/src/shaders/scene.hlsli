@@ -56,6 +56,13 @@ cbuffer material_uniforms : register(b0, space3) {
 	float normal_scale;
 	texture_coords emissive_coords;
 	texture_coords normal_coords;
+	// The tiles of a floor plan, read at the coordinates of the base color
+	// texture, which holds a single tile (see gfx::loaded_model::tiling):
+	// the size of a tile in xy, the offset of every row along the row in z
+	// and of every column along the column in w; no tiles for a size of 0
+	float4 tile;
+	// linear RGB of the grout, with its width in w
+	float4 grout;
 };
 
 // The fragment samplers, in the order of scene::sampler_slot; white for a

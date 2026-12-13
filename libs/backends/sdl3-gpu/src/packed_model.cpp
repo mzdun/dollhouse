@@ -65,6 +65,7 @@ namespace pyxel::sdl3::gpu {
 				range.emissive_texture = usable(model, material.emissive_texture);
 				range.normal_texture = usable(model, material.normal_texture);
 				range.normal_scale = material.normal_scale;
+				range.tiles = material.tiles;
 			}
 
 			auto const vertex_count = mesh.positions.size();

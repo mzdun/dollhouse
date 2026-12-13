@@ -139,6 +139,30 @@ namespace pyxel::gfx {
 			blend,
 		};
 
+		// Not in glTF 2: the tiles of a floor plan (see Tiles in
+		// plans-schema.md). The base color texture holds the picture of a
+		// single tile, which the grid of the tiles repeats over the texture
+		// coordinates, with the grout between the tiles. Each period of the
+		// grid starts with the grout, before the tile and above it, so on a
+		// wall, with v running down from the floor at 0, the lowest row
+		// rests on the floor. The grout is a rough dielectric: roughness 1,
+		// metallic 0.
+		struct tiling {
+			// of a single tile, without the grout, in the units of the
+			// texture coordinates
+			glm::vec2 size{};
+			// x: every row shifted along the row by it from the row above;
+			// y: every column shifted along the column from the column to
+			// its left
+			glm::vec2 offset{};
+			// 0 for the tiles laid edge to edge
+			float grout_width{};
+			// linear RGB
+			glm::vec3 grout_color{};
+
+			bool operator==(tiling const&) const = default;
+		};
+
 		// metallic/roughness, as in glTF 2
 		struct material {
 			std::string name{};
@@ -175,6 +199,9 @@ namespace pyxel::gfx {
 			std::optional<texture> normal_texture{};
 			// multiplies the red and green of the normal texture
 			float normal_scale{1.0f};
+			// the base color texture laid as tiles, not stretched over the
+			// texture coordinates
+			std::optional<tiling> tiles{};
 
 			bool operator==(material const&) const = default;
 		};

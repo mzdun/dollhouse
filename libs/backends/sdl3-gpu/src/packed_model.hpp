@@ -46,6 +46,9 @@ namespace pyxel::sdl3::gpu {
 		// vertices of the mesh have the tangents it is read along
 		std::optional<gfx::loaded_model::texture> normal_texture{};
 		float normal_scale{1.0f};
+		// the base color texture laid as tiles, as loaded_model::material
+		// has them
+		std::optional<gfx::loaded_model::tiling> tiles{};
 
 		// drawn after the opaque meshes, blended over them
 		bool transparent() const noexcept { return alpha == gfx::loaded_model::alpha_mode::blend; }
