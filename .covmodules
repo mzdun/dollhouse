@@ -1,3 +1,5 @@
+[module]
+	sep = /
 [module "Models"]
 	path = libs/pyxel-models
 [module "IO"]
@@ -6,10 +8,12 @@
 	path = libs/pyxel-engine
 [module "UI"]
 	path = libs/pyxel-ui
+[module "Backend/SDL3"]
+	path = libs/backends/sdl3
+	path = libs/backends/sdl3-gpu
 [module "Plans"]
 	path = libs/floor-plans
 [module "Shapes"]
 	path = extras/shapes
 [module "Verify"]
 	path = extras/verify
-

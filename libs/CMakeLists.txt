@@ -19,6 +19,8 @@ add_to_coverage(
     pyxel-engine
     floor-plans
     pyxel-ui
+    backends/sdl3
+    backends/sdl3-gpu
 )
 
 cov_set_parent_scope()
