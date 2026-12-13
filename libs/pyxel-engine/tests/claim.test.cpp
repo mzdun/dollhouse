@@ -25,6 +25,10 @@
 
 #include "claim.hpp"
 
+#ifdef __linux__
+#include "file_descriptor.hpp"
+#endif
+
 namespace pyxel::app::testing {
 	namespace {
 		// the claims are seen by the whole session, so every run of the
@@ -173,25 +177,25 @@ namespace pyxel::app::testing {
 				auto const length = std::min(text.size(), sizeof(address.sun_path) - 1);
 				std::memcpy(address.sun_path + 1, text.data(), length);
 				auto const size = static_cast<socklen_t>(offsetof(sockaddr_un, sun_path) + 1 + length);
-				bound_ = ::bind(fd_, reinterpret_cast<sockaddr const*>(&address), size) == 0;
+				bound_ = ::bind(fd_.get(), reinterpret_cast<sockaddr const*>(&address), size) == 0;
 			}
 			~squatter() {
 				// wakes an accept(), which no claim came to
-				::shutdown(fd_, SHUT_RDWR);
+				::shutdown(fd_.get(), SHUT_RDWR);
+				// fd_, a member, is closed after the thread is joined
 				if (thread_.joinable()) thread_.join();
-				::close(fd_);
 			}
 			squatter(squatter const&) = delete;
 			squatter& operator=(squatter const&) = delete;
 
 			bool bound() const noexcept { return bound_; }
-			bool listen() const noexcept { return ::listen(fd_, 1) == 0; }
+			bool listen() const noexcept { return ::listen(fd_.get(), 1) == 0; }
 
 			// accepts one connection, reads up to the end of the line and
 			// answers with `reply`
 			void answer_once(std::string reply) {
 				thread_ = std::jthread{[this, reply = std::move(reply)] {
-					auto const client = ::accept4(fd_, nullptr, nullptr, SOCK_CLOEXEC);
+					auto const client = ::accept4(fd_.get(), nullptr, nullptr, SOCK_CLOEXEC);
 					if (client < 0) return;
 					std::array<char, 512> chunk{};
 					std::string line{};
@@ -206,7 +210,7 @@ namespace pyxel::app::testing {
 			}
 
 		private:
-			int fd_;
+			detail::file_descriptor fd_;
 			bool bound_{false};
 			std::jthread thread_{};
 		};
