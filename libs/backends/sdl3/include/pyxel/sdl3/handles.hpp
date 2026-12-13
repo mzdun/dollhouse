@@ -9,8 +9,10 @@
 
 namespace pyxel::sdl3 {
 	using window_ptr = c_ptr<SDL_Window, SDL_DestroyWindow>;
-	using gamepad_ptr = c_ptr<SDL_Gamepad, SDL_CloseGamepad>;
+	using gamepad_ptr = c_ptr<SDL_Gamepad, SDL_CloseGamepad>;  // GCOV_EXCL_LINE -- needs a gamepad plugged in
+	// GCOV_EXCL_START -- the dummy video driver of the tests has no system cursors
 	using cursor_ptr = c_ptr<SDL_Cursor, SDL_DestroyCursor>;
+	// GCOV_EXCL_STOP
 	using sdl_session = init_guard<SDL_Quit>;
 
 	static_assert(sizeof(window_ptr) == sizeof(SDL_Window*));

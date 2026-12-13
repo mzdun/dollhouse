@@ -202,6 +202,8 @@ namespace pyxel::sdl3 {
 		if (!SDL_TextInputActive(native)) static_cast<void>(SDL_StartTextInput(native));
 	}
 
+	// GCOV_EXCL_START -- the file dialog is the one of the desktop (a portal, or
+	// zenity), which waits for a person to choose; no test can answer it
 	namespace {
 		// What SDL needs until it calls back: the filters and the location
 		// are read by the dialog, which may still be open after
@@ -257,4 +259,5 @@ namespace pyxel::sdl3 {
 		auto* const userdata = request.release();
 		SDL_ShowOpenFileDialog(&open_file_request::answer, userdata, ptr_.get(), filters, count, where, false);
 	}
+	// GCOV_EXCL_STOP
 }  // namespace pyxel::sdl3
