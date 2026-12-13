@@ -52,6 +52,7 @@ if (WIN32)
 elseif (LINUX)
     list(APPEND SRCS
         src/claim_linux.cpp
+        src/file_descriptor.hpp
         src/file_type_none.cpp
         src/notifier_inotify.cpp
     )
