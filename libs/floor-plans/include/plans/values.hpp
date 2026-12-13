@@ -5,9 +5,9 @@
 
 #include <cstdint>
 #include <filesystem>
-#include <glm/glm.hpp>
 #include <optional>
 #include <plans/diagnostics.hpp>
+#include <pyxel/math/glm.hpp>
 #include <pyxel/math/value.hpp>
 #include <string>
 #include <vector>

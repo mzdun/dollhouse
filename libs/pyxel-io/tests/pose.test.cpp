@@ -8,7 +8,6 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
-#include <glm/gtc/matrix_transform.hpp>
 #include <numbers>
 #include <optional>
 #include <pyxel/gfx/group.hpp>
@@ -18,6 +17,7 @@
 #include <pyxel/io/export.hpp>
 #include <pyxel/io/import.hpp>
 #include <pyxel/io/pose.hpp>
+#include <pyxel/math/glm_ext.hpp>
 #include <sstream>
 #include <stdexcept>
 #include <string>

@@ -7,11 +7,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <glm/gtc/matrix_transform.hpp>
 #include <iterator>
 #include <memory>
 #include <numbers>
 #include <optional>
+#include <pyxel/math/glm_ext.hpp>
 #include <pyxel/sdl3/gpu/resource.hpp>
 #include <pyxel/sdl3/gpu/scene_pass.hpp>
 #include <scene_shaders.hpp>
@@ -26,15 +26,6 @@
 #include "packed_model.hpp"
 #include "scene_uniforms.hpp"
 #include "shader.hpp"
-
-#ifdef __GNUC__
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wnull-dereference"
-#endif
-#include <glm/gtc/packing.hpp>
-#ifdef __GNUC__
-#pragma GCC diagnostic pop
-#endif
 
 namespace pyxel::sdl3::gpu {
 	// GCOV_EXCL_START -- nothing in here runs without an SDL_GPUDevice, and the

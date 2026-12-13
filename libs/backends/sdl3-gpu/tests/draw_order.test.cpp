@@ -4,16 +4,8 @@
 #include <gtest/gtest.h>
 #include <draw_order.hpp>
 #include <pyxel/camera.hpp>
+#include <pyxel/math/glm_ext.hpp>
 #include <vector>
-
-#ifdef __GNUC__
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wnull-dereference"
-#endif
-#include <glm/gtc/matrix_transform.hpp>
-#ifdef __GNUC__
-#pragma GCC diagnostic pop
-#endif
 
 namespace pyxel::sdl3::gpu::testing {
 	namespace {

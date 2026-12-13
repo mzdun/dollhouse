@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Marcin Zdun
 // This code is licensed under MIT license (see LICENSE for details)
 
-#include <glm/gtc/matrix_transform.hpp>
+#include <pyxel/math/glm_ext.hpp>
 #include <pyxel/sdl3/gpu/temporal_pass.hpp>
 #include <scene_shaders.hpp>
 

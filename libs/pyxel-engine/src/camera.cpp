@@ -4,15 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <pyxel/camera.hpp>
-
-#ifdef __GNUC__
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wnull-dereference"
-#endif
-#include <glm/gtc/matrix_transform.hpp>
-#ifdef __GNUC__
-#pragma GCC diagnostic pop
-#endif
+#include <pyxel/math/glm_ext.hpp>
 
 namespace pyxel {
 	math::radians doom_fov_y() noexcept { return math::radians{2.0 * std::atan(0.75)}; }

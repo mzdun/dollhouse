@@ -3,10 +3,10 @@
 
 #pragma once
 
-#include <glm/glm.hpp>
 #include <plans/blueprint.hpp>
 #include <plans/floor_plan.hpp>
 #include <plans/values.hpp>
+#include <pyxel/math/glm.hpp>
 #include <string>
 #include <vector>
 
