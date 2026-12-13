@@ -47,10 +47,17 @@ namespace pyxel::sdl3::gpu {
 		scene_pass& operator=(scene_pass const&) = delete;
 
 		// The meshes and materials of the model, uploaded before the next
-		// frame; the draw list is emptied, as it pointed into the old model.
+		// frame, as the only one, with the id of 0: every other model is
+		// dropped. The draw list is emptied, as it pointed into the old
+		// models.
 		void set_model(gfx::loaded_model const& model);
-		// what to draw; the meshes are indices into the model last set, and
-		// the ones it does not have are skipped
+		// The same, for one more model next to the ones set before, under
+		// `id`, which draw_item::model names; a model with the same id is
+		// replaced. Only that model is uploaded. The draw list is emptied,
+		// too.
+		void add_model(size_t id, gfx::loaded_model const& model);
+		// what to draw; the meshes are indices into the models set, by
+		// draw_item::model, and the ones they do not have are skipped
 		void set_draws(std::vector<draw_item> draws);
 		// the camera's projection times its view, and where the camera is,
 		// in the world, which the reflections are seen from

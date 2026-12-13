@@ -4,6 +4,7 @@
 #include "draw_order.hpp"
 
 #include <algorithm>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -15,6 +16,13 @@ namespace pyxel::sdl3::gpu {
 	draw_order order_draws(std::span<draw_item const> draws,
 	                       std::span<mesh_range const> meshes,
 	                       glm::mat4 const& clip_from_world) {
+		std::span<mesh_range const> const models[] = {meshes};
+		return order_draws(draws, models, clip_from_world);
+	}
+
+	draw_order order_draws(std::span<draw_item const> draws,
+	                       std::span<std::span<mesh_range const> const> models,
+	                       glm::mat4 const& clip_from_world) {
 		draw_order result{};
 		// the clip-space z grows with the distance from the camera, for a
 		// perspective and an orthographic projection alike, and needs no
@@ -23,6 +31,8 @@ namespace pyxel::sdl3::gpu {
 
 		for (size_t index = 0; index < draws.size(); ++index) {
 			auto const& draw = draws[index];
+			if (draw.model >= models.size()) continue;
+			auto const meshes = models[draw.model];
 			if (draw.mesh >= meshes.size()) continue;
 			auto const& mesh = meshes[draw.mesh];
 			if (mesh.index_count == 0) continue;

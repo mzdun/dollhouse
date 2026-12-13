@@ -14,6 +14,14 @@
 #include "packed_model.hpp"
 
 namespace pyxel::sdl3::gpu {
+	// The buffers of one model of the scene pass, with its meshes; empty
+	// buffers for an id with no model.
+	struct model_buffers {
+		SDL_GPUBuffer* vertices{};
+		SDL_GPUBuffer* indices{};
+		std::span<mesh_range const> meshes{};
+	};
+
 	// GCOV_EXCL_START -- nothing in here runs without an SDL_GPUDevice, and the
 	// tests have none: the CI runners have no GPU to make one with
 	// The outline of some meshes of the scene, over the screen. The meshes
@@ -44,12 +52,11 @@ namespace pyxel::sdl3::gpu {
 
 		// Draws the mask of the frame, with the camera with no jitter, so the
 		// outline stays still under TAA. Called from the prepare() of the
-		// scene pass, outside of any other pass; with no draws, or no model,
-		// the frame has no outline.
+		// scene pass, outside of any other pass, with its models by their
+		// ids; with no draws, or none in the models, the frame has no
+		// outline.
 		void draw_mask(SDL_GPUCommandBuffer* commands,
-		               SDL_GPUBuffer* vertices,
-		               SDL_GPUBuffer* indices,
-		               std::span<mesh_range const> meshes,
+		               std::span<model_buffers const> models,
 		               glm::mat4 const& clip_from_world);
 
 		// makes the outline pipeline again, when the swapchain format changes

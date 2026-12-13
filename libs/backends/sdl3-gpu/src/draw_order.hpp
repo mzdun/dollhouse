@@ -37,4 +37,11 @@ namespace pyxel::sdl3::gpu {
 	draw_order order_draws(std::span<draw_item const> draws,
 	                       std::span<mesh_range const> meshes,
 	                       glm::mat4 const& clip_from_world);
+
+	// The same for the draws of several models: the meshes of each draw are
+	// the ones of its draw_item::model in `models`, by the id of the model.
+	// The draws of a model not in `models` are left out, too.
+	draw_order order_draws(std::span<draw_item const> draws,
+	                       std::span<std::span<mesh_range const> const> models,
+	                       glm::mat4 const& clip_from_world);
 }  // namespace pyxel::sdl3::gpu

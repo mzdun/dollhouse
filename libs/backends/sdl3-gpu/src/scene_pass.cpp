@@ -552,9 +552,8 @@ namespace pyxel::sdl3::gpu {
 		}
 	}  // namespace
 
-	struct scene_pass::state {
-		SDL_GPUDevice* device;
-		pipelines pipeline;
+	// one model of the scene pass, as it is uploaded
+	struct uploaded_model {
 		buffer_ptr vertices{};
 		buffer_ptr indices{};
 		std::vector<mesh_range> meshes{};
@@ -563,6 +562,18 @@ namespace pyxel::sdl3::gpu {
 		// and for the ones which have no pixels
 		std::vector<texture_ptr> srgb_images{};
 		std::vector<texture_ptr> linear_images{};
+		// one per mesh, in the order of scene::sampler_slot, up to the
+		// tables of the area lights
+		std::vector<std::array<SDL_GPUTextureSamplerBinding, scene::material_samplers>> bindings{};
+
+		bool drawable() const noexcept { return vertices && indices; }
+	};
+
+	struct scene_pass::state {
+		SDL_GPUDevice* device;
+		pipelines pipeline;
+		// by their ids; an empty one for an id with no model
+		std::vector<uploaded_model> models{};
 		// what a mesh with no texture reads; uploaded with the first model
 		texture_ptr white{};
 		// the tables of the area lights, in the order of
@@ -576,11 +587,10 @@ namespace pyxel::sdl3::gpu {
 		// they are to be made with, from the next frame on
 		unsigned anisotropy{1};
 		unsigned wanted_anisotropy{1};
-		// one per mesh, in the order of scene::sampler_slot, up to the
-		// tables of the area lights
-		std::vector<std::array<SDL_GPUTextureSamplerBinding, scene::material_samplers>> bindings{};
-		// the model set since the last frame, not uploaded yet
-		std::optional<packed_model> pending{};
+		// the models set since the last frame, not uploaded yet, by their
+		// ids, after dropping every model uploaded, if `drop_models`
+		std::vector<std::pair<size_t, packed_model>> pending{};
+		bool drop_models{false};
 		std::vector<draw_item> draws{};
 		glm::mat4 clip_from_world{1.0f};
 		// with the jitter of the frame, if any; the meshes and the sky are
@@ -609,10 +619,12 @@ namespace pyxel::sdl3::gpu {
 		void upload_sky(SDL_GPUCommandBuffer* commands);
 		void draw_sky(SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* target) const;
 
-		void upload(SDL_GPUCommandBuffer* commands, packed_model const& model);
-		void upload_textures(SDL_GPUCommandBuffer* commands, packed_model const& model);
+		void upload(SDL_GPUCommandBuffer* commands, uploaded_model& into, packed_model const& model);
+		void upload_textures(SDL_GPUCommandBuffer* commands, uploaded_model& into, packed_model const& model);
 		// the textures and samplers of each mesh, from the images uploaded
-		void bind_textures();
+		void bind_textures(uploaded_model& model);
+		// the meshes of every model, by their ids, for order_draws()
+		std::vector<std::span<mesh_range const>> meshes_of_models() const;
 		// drops the samplers, made with another anisotropy, and binds the
 		// textures again
 		void apply_anisotropy();
@@ -660,11 +672,24 @@ namespace pyxel::sdl3::gpu {
 	unsigned scene_pass::anisotropy() const noexcept { return state_->wanted_anisotropy; }
 
 	void scene_pass::set_model(gfx::loaded_model const& model) {
-		state_->pending = pack(model);
+		state_->pending.clear();
+		state_->pending.emplace_back(0, pack(model));
+		state_->drop_models = true;
 		state_->draws.clear();
 		state_->highlight->set_draws({});
 		// the old model would linger in the history
 		temporal_.reset();
+	}
+
+	void scene_pass::add_model(size_t id, gfx::loaded_model const& model) {
+		auto& pending = state_->pending;
+		std::erase_if(pending, [id](auto const& item) { return item.first == id; });
+		pending.emplace_back(id, pack(model));
+		state_->draws.clear();
+		state_->highlight->set_draws({});
+		// a model replaced would linger in the history; a new one only
+		// shows up
+		if (id < state_->models.size() && state_->models[id].drawable()) temporal_.reset();
 	}
 
 	void scene_pass::set_draws(std::vector<draw_item> draws) { state_->draws = std::move(draws); }
@@ -748,15 +773,22 @@ namespace pyxel::sdl3::gpu {
 		if (state_->sky_pending) state_->upload_sky(commands);
 		// before a model is uploaded, so its samplers are made once
 		state_->apply_anisotropy();
-		if (state_->pending) {
-			auto const model = std::move(*state_->pending);
-			state_->pending.reset();
-			state_->upload(commands, model);
+		// the old buffers and textures are released once the GPU is done
+		// with them
+		if (current.drop_models) current.models.clear();
+		current.drop_models = false;
+		for (auto const& [id, model] : std::exchange(current.pending, {})) {
+			if (id >= current.models.size()) current.models.resize(id + 1);
+			current.models[id] = {};
+			current.upload(commands, current.models[id], model);
 		}
 
 		// with the camera with no jitter, so the outline stays still
-		current.highlight->draw_mask(commands, current.vertices.get(), current.indices.get(), current.meshes,
-		                             current.clip_from_world);
+		std::vector<model_buffers> buffers{};
+		buffers.reserve(current.models.size());
+		for (auto const& model : current.models)
+			buffers.push_back({model.vertices.get(), model.indices.get(), model.meshes});
+		current.highlight->draw_mask(commands, buffers, current.clip_from_world);
 	}
 
 	void scene_pass::state::upload_sky(SDL_GPUCommandBuffer* commands) {
@@ -792,15 +824,8 @@ namespace pyxel::sdl3::gpu {
 		SDL_DrawGPUPrimitives(target, 3, 1, 0, 0);
 	}
 
-	void scene_pass::state::upload(SDL_GPUCommandBuffer* commands, packed_model const& model) {
-		// the old buffers and textures are released once the GPU is done
-		// with them
-		vertices.reset();
-		indices.reset();
-		srgb_images.clear();
-		linear_images.clear();
-		bindings.clear();
-		meshes = model.meshes;
+	void scene_pass::state::upload(SDL_GPUCommandBuffer* commands, uploaded_model& into, packed_model const& model) {
+		into.meshes = model.meshes;
 		if (model.vertices.empty() || model.indices.empty()) return;
 
 		auto const vertex_bytes = size_of(model.vertices);
@@ -840,13 +865,15 @@ namespace pyxel::sdl3::gpu {
 
 		SDL_EndGPUCopyPass(copy);
 
-		vertices = std::move(next_vertices);
-		indices = std::move(next_indices);
+		into.vertices = std::move(next_vertices);
+		into.indices = std::move(next_indices);
 
-		upload_textures(commands, model);
+		upload_textures(commands, into, model);
 	}
 
-	void scene_pass::state::upload_textures(SDL_GPUCommandBuffer* commands, packed_model const& model) {
+	void scene_pass::state::upload_textures(SDL_GPUCommandBuffer* commands,
+	                                        uploaded_model& into,
+	                                        packed_model const& model) {
 		if (!white) {
 			// white in sRGB is white in linear, too
 			loaded_model::image const pixel{.width = 1, .height = 1, .pixels = {255, 255, 255, 255}};
@@ -864,30 +891,39 @@ namespace pyxel::sdl3::gpu {
 		auto const mark = [](std::vector<std::uint8_t>& flags, std::optional<loaded_model::texture> const& texture) {
 			if (texture && texture->image < flags.size()) flags[texture->image] = 1;
 		};
-		for (auto const& mesh : meshes) {
+		for (auto const& mesh : into.meshes) {
 			mark(srgb, mesh.base_color_texture);
 			mark(linear, mesh.metallic_roughness_texture);
 			mark(linear, mesh.occlusion_texture);
 			mark(srgb, mesh.emissive_texture);
 			mark(linear, mesh.normal_texture);
 		}
-		srgb_images = upload_images(device, commands, model.images, srgb, color_space::srgb);
-		linear_images = upload_images(device, commands, model.images, linear, color_space::linear);
-		bind_textures();
+		into.srgb_images = upload_images(device, commands, model.images, srgb, color_space::srgb);
+		into.linear_images = upload_images(device, commands, model.images, linear, color_space::linear);
+		bind_textures(into);
 	}
 
-	void scene_pass::state::bind_textures() {
-		bindings.clear();
-		bindings.reserve(meshes.size());
-		for (auto const& mesh : meshes) {
-			bindings.push_back({
-			    binding_of(mesh.base_color_texture, srgb_images),
-			    binding_of(mesh.metallic_roughness_texture, linear_images),
-			    binding_of(mesh.occlusion_texture, linear_images),
-			    binding_of(mesh.emissive_texture, srgb_images),
-			    binding_of(mesh.normal_texture, linear_images),
+	void scene_pass::state::bind_textures(uploaded_model& model) {
+		model.bindings.clear();
+		model.bindings.reserve(model.meshes.size());
+		for (auto const& mesh : model.meshes) {
+			model.bindings.push_back({
+			    binding_of(mesh.base_color_texture, model.srgb_images),
+			    binding_of(mesh.metallic_roughness_texture, model.linear_images),
+			    binding_of(mesh.occlusion_texture, model.linear_images),
+			    binding_of(mesh.emissive_texture, model.srgb_images),
+			    binding_of(mesh.normal_texture, model.linear_images),
 			});
 		}
+	}
+
+	std::vector<std::span<mesh_range const>> scene_pass::state::meshes_of_models() const {
+		std::vector<std::span<mesh_range const>> result{};
+		result.reserve(models.size());
+		for (auto const& model : models)
+			result.emplace_back(model.drawable() ? std::span<mesh_range const>{model.meshes}
+			                                     : std::span<mesh_range const>{});
+		return result;
 	}
 
 	SDL_GPUTextureSamplerBinding scene_pass::state::binding_of(std::optional<loaded_model::texture> const& texture,
@@ -909,16 +945,19 @@ namespace pyxel::sdl3::gpu {
 		anisotropy = wanted_anisotropy;
 		// the old ones are released once the GPU is done with them
 		samplers.clear();
-		// with no model uploaded, there is nothing to bind yet
-		if (!bindings.empty()) bind_textures();
+		// a model with no meshes uploaded has nothing to bind
+		for (auto& model : models) {
+			if (model.drawable()) bind_textures(model);
+		}
 	}
 
 	void scene_pass::record(SDL_GPUCommandBuffer* commands, SDL_GPURenderPass* target) {
 		auto const& current = *state_;
 		if (current.sky_background && current.sky) current.draw_sky(commands, target);
-		if (!current.vertices || !current.indices || current.draws.empty()) return;
+		if (current.draws.empty()) return;
 
-		auto const order = order_draws(current.draws, current.meshes, current.clip_from_world);
+		auto const order = order_draws(current.draws, current.meshes_of_models(), current.clip_from_world);
+		if (order.opaque.empty() && order.transparent.empty()) return;
 
 		scene::light_uniforms const light{
 		    .towards_sun = current.light.towards_sun,
@@ -960,17 +999,22 @@ namespace pyxel::sdl3::gpu {
 		SDL_BindGPUFragmentSamplers(target, scene::material_samplers, tables.data(),
 		                            static_cast<Uint32>(tables.size()));
 
-		SDL_GPUBufferBinding vertex_binding{};
-		vertex_binding.buffer = vertices.get();
-		SDL_BindGPUVertexBuffers(target, 0, &vertex_binding, 1);
-
-		SDL_GPUBufferBinding index_binding{};
-		index_binding.buffer = indices.get();
-		SDL_BindGPUIndexBuffer(target, &index_binding, SDL_GPU_INDEXELEMENTSIZE_32BIT);
-
+		// the buffers of a model, bound again only when a draw is in
+		// another one; order_draws() checked the models and the meshes
+		uploaded_model const* bound_model = nullptr;
 		for (auto const index : items) {
 			auto const& draw = draws[index];
-			auto const& mesh = meshes[draw.mesh];
+			auto const& model = models[draw.model];
+			auto const& mesh = model.meshes[draw.mesh];
+			if (&model != bound_model) {
+				bound_model = &model;
+				SDL_GPUBufferBinding vertex_binding{};
+				vertex_binding.buffer = model.vertices.get();
+				SDL_BindGPUVertexBuffers(target, 0, &vertex_binding, 1);
+				SDL_GPUBufferBinding index_binding{};
+				index_binding.buffer = model.indices.get();
+				SDL_BindGPUIndexBuffer(target, &index_binding, SDL_GPU_INDEXELEMENTSIZE_32BIT);
+			}
 
 			auto* const wanted = mirrored(draw.world_from_model) ? with.mirrored.get() : with.as_is.get();
 			if (wanted != bound) {
@@ -1003,7 +1047,7 @@ namespace pyxel::sdl3::gpu {
 			    .grout_depth = mesh.tiles ? mesh.tiles->grout_depth : 0.0f,
 			};
 			SDL_PushGPUFragmentUniformData(commands, scene::material_slot, &material, sizeof(material));
-			auto const& textures = bindings[draw.mesh];
+			auto const& textures = model.bindings[draw.mesh];
 			SDL_BindGPUFragmentSamplers(target, 0, textures.data(), static_cast<Uint32>(textures.size()));
 
 			SDL_DrawGPUIndexedPrimitives(target, mesh.index_count, 1, mesh.first_index, mesh.vertex_offset, 0);

@@ -5,6 +5,7 @@
 #include <draw_order.hpp>
 #include <pyxel/camera.hpp>
 #include <pyxel/math/glm_ext.hpp>
+#include <span>
 #include <vector>
 
 namespace pyxel::sdl3::gpu::testing {
@@ -35,6 +36,22 @@ namespace pyxel::sdl3::gpu::testing {
 			// two flips are a half turn
 			EXPECT_FALSE(mirrored(glm::scale(glm::mat4{1.0f}, glm::vec3{-1, 1, -1})));
 			EXPECT_TRUE(mirrored(glm::scale(glm::mat4{1.0f}, glm::vec3{-1, -1, -1})));
+		}
+
+		TEST(draw_order, meshes_of_the_model_of_each_draw) {
+			std::vector<mesh_range> const house{opaque};
+			std::vector<mesh_range> const door{opaque, glass};
+			std::span<mesh_range const> const models[] = {house, {}, door};
+			auto in = [](size_t model, size_t mesh, float z) {
+				auto result = at(mesh, z);
+				result.model = model;
+				return result;
+			};
+			// mesh 1 is glass in the door, and not in the house; model 1 has
+			// no meshes, and model 3 is not there
+			std::vector<draw_item> const draws{in(0, 0, 0), in(2, 1, -5), in(0, 1, 0), in(2, 0, 0),
+			                                   in(1, 0, 0), in(3, 0, 0),  in(2, 1, 5)};
+			EXPECT_EQ(order_draws(draws, models, camera_on_z()), (draw_order{.opaque = {0, 3}, .transparent = {1, 6}}));
 		}
 
 		TEST(draw_order, opaque_keep_their_order) {

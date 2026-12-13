@@ -102,14 +102,18 @@ namespace pyxel::sdl3::gpu {
 	}
 
 	void highlight_pass::draw_mask(SDL_GPUCommandBuffer* commands,
-	                               SDL_GPUBuffer* vertices,
-	                               SDL_GPUBuffer* indices,
-	                               std::span<mesh_range const> meshes,
+	                               std::span<model_buffers const> models,
 	                               glm::mat4 const& clip_from_world) {
 		masked_ = false;
 		auto const width = renderer_->frame_width();
 		auto const height = renderer_->frame_height();
-		if (draws_.empty() || !vertices || !indices || width == 0 || height == 0) return;
+		auto const drawn = [models](draw_item const& draw) -> model_buffers const* {
+			if (draw.model >= models.size()) return nullptr;
+			auto const& model = models[draw.model];
+			if (!model.vertices || !model.indices || draw.mesh >= model.meshes.size()) return nullptr;
+			return &model;
+		};
+		if (width == 0 || height == 0 || std::ranges::none_of(draws_, drawn)) return;
 
 		SDL_GPUColorTargetInfo color{};
 		color.texture = mask_for(width, height);
@@ -123,16 +127,21 @@ namespace pyxel::sdl3::gpu {
 		if (!target) throw_error("SDL_BeginGPURenderPass");
 
 		SDL_BindGPUGraphicsPipeline(target, mask_pipeline_.get());
-		SDL_GPUBufferBinding vertex_binding{};
-		vertex_binding.buffer = vertices;
-		SDL_BindGPUVertexBuffers(target, 0, &vertex_binding, 1);
-		SDL_GPUBufferBinding index_binding{};
-		index_binding.buffer = indices;
-		SDL_BindGPUIndexBuffer(target, &index_binding, SDL_GPU_INDEXELEMENTSIZE_32BIT);
-
+		// bound again only when a draw is in another model
+		model_buffers const* bound = nullptr;
 		for (auto const& draw : draws_) {
-			if (draw.mesh >= meshes.size()) continue;
-			auto const& mesh = meshes[draw.mesh];
+			auto const* model = drawn(draw);
+			if (!model) continue;
+			if (model != bound) {
+				bound = model;
+				SDL_GPUBufferBinding vertex_binding{};
+				vertex_binding.buffer = model->vertices;
+				SDL_BindGPUVertexBuffers(target, 0, &vertex_binding, 1);
+				SDL_GPUBufferBinding index_binding{};
+				index_binding.buffer = model->indices;
+				SDL_BindGPUIndexBuffer(target, &index_binding, SDL_GPU_INDEXELEMENTSIZE_32BIT);
+			}
+			auto const& mesh = model->meshes[draw.mesh];
 			highlight::mask_uniforms const uniforms{.clip_from_model = clip_from_world * draw.world_from_model};
 			SDL_PushGPUVertexUniformData(commands, highlight::uniforms_slot, &uniforms, sizeof(uniforms));
 			SDL_DrawGPUIndexedPrimitives(target, mesh.index_count, 1, mesh.first_index, mesh.vertex_offset, 0);
