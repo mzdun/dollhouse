@@ -80,10 +80,6 @@ All notable changes to this project will be documented in this file. See [Conven
 - **schemas**: let a wall not hide its own starting point ([1bf2012](https://github.com/mzdun/dollhouse/commit/1bf20129bb943bc1fc92748364014633ac88ceab))
 - **schemas**: calculate the reference point of a side once ([1203c1d](https://github.com/mzdun/dollhouse/commit/1203c1d08500d6990ab05930c4783ec9c3abea09))
 
-### BREAKING CHANGES
-
-the `texture` of a tiles material is now called `base` and its `bumps` is now called `bump map`, so they read alongside the new maps. Rename both keys in the material files of a project.
-
 ## [0.7.0](https://github.com/mzdun/dollhouse/compare/v0.6.0...v0.7.0) (2026-12-02)
 
 ### New Features
