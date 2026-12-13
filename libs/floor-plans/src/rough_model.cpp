@@ -8,6 +8,8 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
+#include <format>
 #include <limits>
 #include <mapbox/earcut.hpp>
 #include <optional>
@@ -144,6 +146,9 @@ namespace plans {
 			// away from an outline running along a face of the wall leaves no
 			// sliver of it behind
 			ring cut{};
+			// the opening has a model, set into the wall from `side`
+			bool has_model{};
+			wall_side side{wall_side::right};
 		};
 
 		// how far along the line of the wall, from its point A
@@ -237,6 +242,8 @@ namespace plans {
 					    .top = top,
 					    .footprint = std::move(footprint),
 					    .cut = slice(wall, wide, start, end),
+					    .has_model = opening.model.has_value(),
+					    .side = opening.side,
 					});
 				}
 			}
@@ -473,11 +480,13 @@ namespace plans {
 
 		// The sides of a hole, where the wall goes on past it, looking into
 		// the hole. What lies in another hole of the wall, or in another wall,
-		// which the hole does not cut, is left out.
-		void line_sides(pyxel::gfx::loaded_model::mesh& mesh,
-		                std::vector<wall_shape> const& walls,
+		// which the hole does not cut, is left out. Each rectangle goes to
+		// `place(origin, across, cell)`, as stand() takes it: it runs across
+		// the wall, and 0 lies on the line of the wall.
+		void line_sides(std::vector<wall_shape> const& walls,
 		                std::span<hole const> holes,
-		                hole const& item) {
+		                hole const& item,
+		                auto const& place) {
 			auto const& wall = walls[item.wall];
 			auto const band = band_of(wall);
 			auto const dir = as_vec(glm::vec2{wall.dir});
@@ -519,7 +528,7 @@ namespace plans {
 				}
 
 				for (auto const& cell : remaining({.u0 = low, .u1 = high, .z0 = item.bottom, .z1 = item.top}, cuts)) {
-					stand(mesh, origin, across, cell);
+					place(origin, across, cell);
 				}
 			}
 		}
@@ -609,11 +618,10 @@ namespace plans {
 		// The sill of a hole, looking up at `height`, or its head, looking
 		// down: what lies in another hole of the wall, or in another wall
 		// reaching above it, is left out.
-		void close_hole(pyxel::gfx::loaded_model::mesh& mesh,
-		                std::vector<wall_shape> const& walls,
-		                std::span<hole const> holes,
-		                hole const& item,
-		                bool sill) {
+		std::vector<polygon> close_hole(std::vector<wall_shape> const& walls,
+		                                std::span<hole const> holes,
+		                                hole const& item,
+		                                bool sill) {
 			auto const height = sill ? item.bottom : item.top;
 			std::vector<wall_shape> others{};
 			for (size_t index = 0; index < walls.size(); ++index) {
@@ -635,148 +643,636 @@ namespace plans {
 				cuts.push_back(path_of(band_of(other)));
 			}
 
-			auto const shapes = combine({polygon{item.footprint}}, union_of(cuts), Clipper2Lib::ClipType::Difference);
-			for (auto const& shape : shapes) {
-				lay(mesh, shape, height, sill ? up : down);
-			}
+			return combine({polygon{item.footprint}}, union_of(cuts), Clipper2Lib::ClipType::Difference);
 		}
-	}  // namespace
+		// --- the simulated paints ---
 
-	pyxel::gfx::loaded_model rough_model(floor_layout const& layout) {
-		pyxel::gfx::loaded_model result{};
-		result.nodes.push_back({.name = "walls"});
-		result.materials.push_back({.name = "walls", .base_color = {0.8f, 0.8f, 0.8f, 1.0f}});
-		result.materials.push_back({.name = "plugs", .base_color = {0.0f, 0.0f, 0.0f, 1.0f}});
-		result.materials.push_back({.name = "rooms", .base_color = {1.0f, 1.0f, 1.0f, 1.0f}});
+		struct rgb {
+			std::uint8_t r;
+			std::uint8_t g;
+			std::uint8_t b;
+		};
 
-		auto const holes = holes_of(layout.walls);
+		// the colors of the rooms on the greenprint
+		constexpr auto simulated_paints = std::array{
+		    rgb{0x00, 0xaf, 0xff}, rgb{0x00, 0xb6, 0xe7}, rgb{0x00, 0xb6, 0xb1}, rgb{0x00, 0xb2, 0x66},
+		    rgb{0x21, 0xa7, 0x00}, rgb{0x86, 0x93, 0x00}, rgb{0xc9, 0x6e, 0x00}, rgb{0xff, 0x00, 0x00},
+		};
 
-		pyxel::gfx::loaded_model::mesh walls{.material = 0};
-		for (auto const& cycle : layout.cycles) {
-			wall_face const* previous = nullptr;
-			for (auto const& face : cycle) {
-				auto const& wall = layout.walls[face.parent];
-				if (wall.invisible) continue;
-				auto const& cuts = holes[face.parent];
-				if (face.hidden_below) {
-					raise(walls, layout.walls, face, cuts, face.hidden_below->count(), wall.height.count());
-					continue;
+		float linear(std::uint8_t channel) {
+			auto const value = static_cast<float>(channel) / 255.0f;
+			return value <= 0.04045f ? value / 12.92f : std::pow((value + 0.055f) / 1.055f, 2.4f);
+		}
+
+		// a polygon smaller than this, in square centimeters, is a sliver
+		// left by the cuts: a square millimeter
+		constexpr double sliver = 1e-2;
+
+		// the outlines, with their holes, of the operation; the slivers are
+		// left out
+		std::vector<polygon> polygons_of(Clipper2Lib::PathsD const& subject,
+		                                 Clipper2Lib::PathsD const& clip,
+		                                 Clipper2Lib::ClipType operation) {
+			Clipper2Lib::ClipperD clipper{precision};
+			clipper.AddSubject(subject);
+			if (!clip.empty()) clipper.AddClip(clip);
+			Clipper2Lib::PolyTreeD tree{};
+			clipper.Execute(operation, Clipper2Lib::FillRule::NonZero, tree);
+			std::vector<polygon> result{};
+			collect(tree, result);
+			std::erase_if(result, [](polygon const& shape) { return std::abs(area_of(shape.front())) < sliver; });
+			return result;
+		}
+
+		// the shapes, outlines with holes in them, as outlines which do not
+		// overlap, the holes turning the other way
+		Clipper2Lib::PathsD outlines_of(std::vector<polygon> const& shapes) {
+			return Clipper2Lib::Union(paths_of(shapes), Clipper2Lib::FillRule::EvenOdd, precision);
+		}
+
+		Clipper2Lib::PathD counter_clockwise(Clipper2Lib::PathD path) {
+			if (Clipper2Lib::Area(path) < 0) std::ranges::reverse(path);
+			return path;
+		}
+
+		// the sides of the wall itself, looking along it; not the normals of
+		// its ends, which a wall starting from another one has across the
+		// face of that wall
+		vec2d left_of(wall_shape const& wall) { return as_vec(glm::vec2{wall.dir.normal_for(wall_side::left)}); }
+
+		// how far to the left of the line of the wall; negative on its right
+		double leftwards(wall_shape const& wall, vec2d const& pt) {
+			return dot(pt - as_vec(wall.A.origin), left_of(wall));
+		}
+
+		// the plan on one side of the line of the wall, as far as it goes
+		Clipper2Lib::PathsD half_plane(wall_shape const& wall, bool left) {
+			// a kilometer
+			static constexpr double far = 1e5;
+			auto const origin = as_vec(wall.A.origin);
+			auto const dir = as_vec(glm::vec2{wall.dir});
+			auto const side = left_of(wall) * (left ? far : -far);
+			return {path_of({
+			    point_of(origin - far * dir),
+			    point_of(origin + far * dir),
+			    point_of(origin + far * dir + side),
+			    point_of(origin - far * dir + side),
+			})};
+		}
+
+		double distance(vec2d const& pt, vec2d const& A, vec2d const& B) {
+			auto const AB = B - A;
+			auto const length = dot(AB, AB);
+			auto const ratio = length < 1e-12 ? 0.0 : std::clamp(dot(pt - A, AB) / length, 0.0, 1.0);
+			auto const diff = pt - (A + ratio * AB);
+			return std::hypot(diff.x, diff.y);
+		}
+
+		// The rooms the new faces of a hole go to (see Openings, doors and
+		// windows in plans-schema.md), on the left and on the right of its
+		// wall; the same room on both sides, when one of them takes all.
+		struct owners {
+			std::optional<size_t> left{};
+			std::optional<size_t> right{};
+		};
+
+		// Where the faces of a painted model go. Each room of the layout
+		// takes a paint, the outside the first one, and every face of the
+		// room goes into the mesh of its paint.
+		//
+		// The flat faces are split between the rooms by their territories:
+		// the floor of the room, with the half of the band of each wall
+		// between the line of the wall and a face of the room. What is left
+		// goes to the room on the other side of the wall, as a wall between
+		// a room and the outside belongs to the room, then, at the corners,
+		// to the room of the nearest face.
+		class painter {
+		public:
+			using mesh = pyxel::gfx::loaded_model::mesh;
+
+			painter(floor_layout const& layout, pyxel::gfx::loaded_model& model)
+			    : layout_{layout}
+			    , room_of_cycle_(layout.cycles.size(), 0)
+			    , territories_(layout.rooms.size())
+			    , bands_(layout.rooms.size()) {
+				auto const first_material = model.materials.size();
+				for (size_t index = 0; index < simulated_paints.size(); ++index) {
+					auto const [r, g, b] = simulated_paints[index];
+					model.materials.push_back({
+					    .name = std::format("paint #{:02x}{:02x}{:02x}", r, g, b),
+					    .base_color = {linear(r), linear(g), linear(b), 1.0f},
+					});
+					meshes_.push_back({.material = first_material + index});
+				}
+				// the deliberately distinct material of plans-schema.md, for
+				// what no room takes
+				model.materials.push_back({.name = "unassigned", .base_color = {1.0f, 0.0f, 1.0f, 1.0f}});
+				meshes_.push_back({.material = first_material + simulated_paints.size()});
+
+				for (size_t room = 0; room < layout.rooms.size(); ++room) {
+					for (auto const cycle : layout.rooms[room].cycles) {
+						if (cycle < room_of_cycle_.size()) room_of_cycle_[cycle] = room;
+					}
+					if (layout.rooms[room].room_id != room_cycles::outside) map(room);
+				}
+			}
+
+			// the mesh of the paint of the room; the unassigned one for no room
+			mesh& of_room(std::optional<size_t> room) {
+				return room ? meshes_[*room % simulated_paints.size()] : meshes_.back();
+			}
+			mesh& of_cycle(size_t cycle) { return of_room(room_of_cycle_[cycle]); }
+			std::vector<mesh>& meshes() noexcept { return meshes_; }
+
+			// flat shapes at the given height, split between the rooms
+			void lay_split(std::vector<polygon> const& shapes, double height, glm::vec3 const& normal) {
+				if (shapes.empty()) return;
+				auto rest = outlines_of(shapes);
+				for (auto const* areas : {&territories_, &bands_}) {
+					for (size_t room = 0; room < areas->size() && !rest.empty(); ++room) {
+						auto const& area = (*areas)[room];
+						if (area.empty()) continue;
+						for (auto const& shape : polygons_of(rest, area, Clipper2Lib::ClipType::Intersection)) {
+							lay(of_room(room), shape, height, normal);
+						}
+						rest = Clipper2Lib::Difference(rest, area, Clipper2Lib::FillRule::NonZero, precision);
+					}
+				}
+				for (auto const& shape : polygons_of(rest, {}, Clipper2Lib::ClipType::Union)) {
+					lay(of_room(nearest(shape.front())), shape, height, normal);
+				}
+			}
+
+			// A face of a wall hidden from the floor up by a lower wall, in
+			// parts: a cycle walks around the lower wall, so the face comes
+			// in a chain of its own, which goes to the outside.
+			//
+			// A face across its wall, its end, is split along the line of the
+			// wall, each part going to the room of the face of the wall on its
+			// side. Any other face is split by the rooms of the faces nearest
+			// to the space in front of it, which split it where the lower wall
+			// between two rooms meets it, along the line of that wall.
+			std::vector<std::pair<wall_face, std::optional<size_t>>> split_hidden(wall_face const& face) const {
+				auto const A = as_vec(face.A);
+				auto const AB = as_vec(face.B) - A;
+				auto const length = std::hypot(AB.x, AB.y);
+				if (length < touch_epsilon) return {{face, nearest(A)}};
+				auto const dir = AB * (1 / length);
+
+				auto const point_at = [&](double u) {
+					auto const pt = A + u * dir;
+					return point_2d{.x = as_cm(pt.x), .y = as_cm(pt.y)};
+				};
+				auto const& wall = layout_.walls[face.parent];
+				if (std::abs(dot(dir, as_vec(glm::vec2{wall.dir}))) < 0.5) {
+					auto const from = leftwards(wall, A);
+					auto const to = leftwards(wall, as_vec(face.B));
+					auto const line = from == to ? 0.0 : std::clamp(from / (from - to), 0.0, 1.0) * length;
+					std::vector<std::pair<wall_face, std::optional<size_t>>> result{};
+					for (auto const [low, high] : {std::pair{0.0, line}, std::pair{line, length}}) {
+						if (high - low < touch_epsilon) continue;
+						auto part = face;
+						part.A = point_at(low);
+						part.B = point_at(high);
+						auto const middle = A + ((low + high) / 2) * dir;
+						auto room = nearest(middle, face.parent);
+						result.push_back({part, room ? room : nearest(middle)});
+					}
+					return result;
 				}
 
-				if (previous && walks_again(*previous, face)) continue;
-				previous = &face;
-				raise(walls, layout.walls, face, cuts, 0.0, wall.height.count());
-			}
-		}
-		for (auto const& cuts : holes) {
-			for (auto const& item : cuts) {
-				line_sides(walls, layout.walls, cuts, item);
-			}
-		}
+				// half a millimeter in front of the face, which looks to the
+				// left of A→B
+				auto const front = vec2d{dir.y, -dir.x} * 0.05;
+				auto const room_at = [&](double u) { return nearest(A + u * dir + front); };
 
-		std::vector<wall_shape> visible{};
-		std::vector<size_t> visible_index{};
-		std::optional<double> tallest{};
-		for (size_t index = 0; index < layout.walls.size(); ++index) {
-			auto const& wall = layout.walls[index];
-			if (wall.invisible) continue;
-			visible.push_back(wall);
-			visible_index.push_back(index);
-			auto const height = wall.height.count();
-			if (!tallest || *tallest < height) tallest = height;
-		}
+				// a sample every half a centimeter, with the changes found
+				// between them to a hundredth of a millimeter
+				auto const steps = std::max(8.0, std::ceil(length / 0.5));
+				auto const step = length / steps;
+				std::vector<std::pair<double, std::optional<size_t>>> starts{{0.0, room_at(step / 2)}};
+				for (auto index = 1.0, previous = step / 2; index < steps; ++index) {
+					auto const u = (index + 0.5) * step;
+					auto const room = room_at(u);
+					if (room != starts.back().second) {
+						auto low = previous;
+						auto high = u;
+						while (high - low > 1e-3) {
+							auto const middle = (low + high) / 2;
+							(room_at(middle) == starts.back().second ? low : high) = middle;
+						}
+						starts.push_back({(low + high) / 2, room});
+					}
+					previous = u;
+				}
 
-		pyxel::gfx::loaded_model::mesh plugs{.material = 1};
-		pyxel::gfx::loaded_model::mesh rooms{.material = 2};
-		if (tallest) {
-			// a hole from the floor up opens the floor of the room into it,
-			// and one up to the ceiling, the ceiling; both are taken away
-			// from the plugs and the tops of the lower walls, but where
-			// another wall stands in the hole
-			Clipper2Lib::PathsD floor_cuts{};
-			Clipper2Lib::PathsD ceiling_cuts{};
-			std::vector<wall_shape> full_height{};
-			std::vector<size_t> full_height_index{};
-			for (size_t index = 0; index < visible.size(); ++index) {
-				if (visible[index].height.count() < *tallest - touch_epsilon) continue;
-				full_height.push_back(visible[index]);
-				full_height_index.push_back(visible_index[index]);
+				std::vector<std::pair<wall_face, std::optional<size_t>>> result{};
+				for (size_t index = 0; index < starts.size(); ++index) {
+					auto part = face;
+					part.A = point_at(starts[index].first);
+					part.B = index + 1 < starts.size() ? point_at(starts[index + 1].first) : face.B;
+					result.push_back({part, starts[index].second});
+				}
+				return result;
 			}
 
-			auto const position = [](std::vector<size_t> const& indices, size_t wall) -> std::optional<size_t> {
-				auto const it = std::ranges::find(indices, wall);
-				if (it == indices.end()) return std::nullopt;
-				return static_cast<size_t>(it - indices.begin());
+			owners of(hole const& item) const {
+				auto const& wall = layout_.walls[item.wall];
+				std::vector<double> left(layout_.rooms.size());
+				std::vector<double> right(layout_.rooms.size());
+				for (size_t room = 0; room < layout_.rooms.size(); ++room) {
+					for (auto const cycle : layout_.rooms[room].cycles) {
+						if (cycle >= layout_.cycles.size()) continue;
+						for (auto const& face : layout_.cycles[cycle]) {
+							if (face.parent != item.wall) continue;
+							auto const A = as_vec(face.A);
+							auto const B = as_vec(face.B);
+							auto const [low, high] = std::minmax({along(wall, A), along(wall, B)});
+							auto const overlap = std::min(high, item.end) - std::max(low, item.start);
+							if (overlap <= touch_epsilon) continue;
+							(leftwards(wall, (A + B) * 0.5) > 0 ? left : right)[room] += overlap;
+						}
+					}
+				}
+
+				auto const best = [](std::vector<double> const& overlaps) -> std::optional<size_t> {
+					auto const it = std::ranges::max_element(overlaps);
+					if (it == overlaps.end() || *it <= 0.0) return std::nullopt;
+					return static_cast<size_t>(it - overlaps.begin());
+				};
+				auto const on_left = best(left);
+				auto const on_right = best(right);
+				if (!on_left || !on_right) {
+					auto const room = on_left ? on_left : on_right;
+					return {room, room};
+				}
+				// a wall between a room and the outside belongs to the room, so
+				// does the hole through it, with a model or without one
+				if (outside(*on_left)) return {on_right, on_right};
+				if (outside(*on_right)) return {on_left, on_left};
+				if (item.has_model) {
+					// a model set into the right side of the wall opens into the
+					// room on its left
+					auto const room = item.side == wall_side::right ? on_left : on_right;
+					return {room, room};
+				}
+				return {on_left, on_right};
+			}
+
+			// flat faces of a hole, split along the line of its wall, when it
+			// stands between the rooms
+			void lay_hole(std::vector<polygon> const& shapes,
+			              double height,
+			              glm::vec3 const& normal,
+			              hole const& item,
+			              owners const& rooms) {
+				if (rooms.left == rooms.right) {
+					for (auto const& shape : shapes) {
+						lay(of_room(rooms.left), shape, height, normal);
+					}
+					return;
+				}
+				auto const outlines = outlines_of(shapes);
+				auto const& wall = layout_.walls[item.wall];
+				for (auto const left : {true, false}) {
+					auto& target = of_room(left ? rooms.left : rooms.right);
+					for (auto const& shape :
+					     polygons_of(outlines, half_plane(wall, left), Clipper2Lib::ClipType::Intersection)) {
+						lay(target, shape, height, normal);
+					}
+				}
+			}
+
+			// a side of a hole, as line_sides() places it
+			void stand_hole(vec2d const& origin,
+			                vec2d const& across,
+			                rect const& cell,
+			                hole const& item,
+			                owners const& rooms) {
+				if (rooms.left == rooms.right) {
+					stand(of_room(rooms.left), origin, across, cell);
+					return;
+				}
+				// 0 lies on the line of the wall
+				auto const positive_is_left = dot(across, left_of(layout_.walls[item.wall])) > 0;
+				auto const& positive = positive_is_left ? rooms.left : rooms.right;
+				auto const& negative = positive_is_left ? rooms.right : rooms.left;
+				stand(of_room(negative), origin, across,
+				      {.u0 = cell.u0, .u1 = std::min(cell.u1, 0.0), .z0 = cell.z0, .z1 = cell.z1});
+				stand(of_room(positive), origin, across,
+				      {.u0 = std::max(cell.u0, 0.0), .u1 = cell.u1, .z0 = cell.z0, .z1 = cell.z1});
+			}
+
+		private:
+			struct face_line {
+				vec2d A;
+				vec2d B;
+				size_t room;
+				size_t wall;
 			};
 
+			// the territory of the room, and the whole bands of the walls
+			// behind its faces
+			void map(size_t room) {
+				Clipper2Lib::PathsD floor{};
+				Clipper2Lib::PathsD halves{};
+				Clipper2Lib::PathsD bands{};
+				for (auto const cycle : layout_.rooms[room].cycles) {
+					if (cycle >= layout_.cycles.size()) continue;
+					auto area = 0.0;
+					auto const outline = ring_of(layout_.cycles[cycle], area);
+					if (!outline.empty()) floor.push_back(path_of(outline));
+
+					for (auto const& face : layout_.cycles[cycle]) {
+						auto const& wall = layout_.walls[face.parent];
+						auto const A = as_vec(face.A);
+						auto const B = as_vec(face.B);
+						// the invisible walls split the rooms, too
+						if (!face.hidden_below) faces_.push_back({.A = A, .B = B, .room = room, .wall = face.parent});
+						if (wall.invisible || wall.width.count() <= touch_epsilon) continue;
+
+						// a face across the wall, such as its end, has no band; the
+						// braces keep the values, as minmax() of two arguments
+						// refers to them, and they are gone after this line
+						auto const [low, high] = std::minmax({along(wall, A), along(wall, B)});
+						if (high - low < touch_epsilon) continue;
+						auto const band = slice(wall, band_of(wall), low, high);
+						if (band.size() < 3) continue;
+						auto const side = leftwards(wall, (A + B) * 0.5) < 0 ? -1.0 : 1.0;
+						auto const half =
+						    cut_off(band, [&](point const& pt) { return side * leftwards(wall, vec_of(pt)); });
+						if (half.size() >= 3) halves.push_back(counter_clockwise(path_of(half)));
+						bands.push_back(counter_clockwise(path_of(band)));
+					}
+				}
+				territories_[room] =
+				    Clipper2Lib::Union(Clipper2Lib::Union(floor, Clipper2Lib::FillRule::EvenOdd, precision), halves,
+				                       Clipper2Lib::FillRule::NonZero, precision);
+				bands_[room] = union_of(bands);
+			}
+
+			bool outside(size_t room) const noexcept { return layout_.rooms[room].room_id == room_cycles::outside; }
+
+			// the room of the face nearest to the outline
+			std::optional<size_t> nearest(ring const& outline) const {
+				auto center = vec2d{};
+				for (auto const& pt : outline) {
+					center = center + vec_of(pt) * (1.0 / static_cast<double>(outline.size()));
+				}
+				return nearest(center);
+			}
+
+			// the room of the face nearest to the point, of the given wall
+			// only, if there is one; nothing, with no room but the outside
+			std::optional<size_t> nearest(vec2d const& center, std::optional<size_t> only = {}) const {
+				std::optional<size_t> result{};
+				auto best = std::numeric_limits<double>::max();
+				for (auto const& [A, B, room, wall] : faces_) {
+					if (only && wall != *only) continue;
+					auto const length = distance(center, A, B);
+					if (length >= best) continue;
+					best = length;
+					result = room;
+				}
+				return result;
+			}
+
+			floor_layout const& layout_;
+			std::vector<mesh> meshes_{};
+			// the index into the rooms of the layout
+			std::vector<size_t> room_of_cycle_{};
+			std::vector<Clipper2Lib::PathsD> territories_{};
+			std::vector<Clipper2Lib::PathsD> bands_{};
+			std::vector<face_line> faces_{};
+		};
+
+		pyxel::gfx::loaded_model build_model(floor_layout const& layout, bool painted) {
+			pyxel::gfx::loaded_model result{};
+			result.nodes.push_back({.name = "walls"});
+			result.materials.push_back({.name = "walls", .base_color = {0.8f, 0.8f, 0.8f, 1.0f}});
+			result.materials.push_back({.name = "plugs", .base_color = {0.0f, 0.0f, 0.0f, 1.0f}});
+			result.materials.push_back({.name = "rooms", .base_color = {1.0f, 1.0f, 1.0f, 1.0f}});
+
+			auto const holes = holes_of(layout.walls);
+
+			// the faces of a rough model go into the meshes of the walls and of
+			// the rooms; the ones of a painted model, into the meshes of their
+			// paints, which come after the rest
+			pyxel::gfx::loaded_model::mesh walls{.material = 0};
+			std::optional<painter> paints{};
+			if (painted) paints.emplace(layout, result);
+
+			std::vector<std::vector<owners>> hole_owners(holes.size());
+			if (paints) {
+				for (size_t index = 0; index < holes.size(); ++index) {
+					for (auto const& item : holes[index]) {
+						hole_owners[index].push_back(paints->of(item));
+					}
+				}
+			}
+			auto const owners_of = [&](hole const& item) -> owners const& {
+				auto const& cuts = holes[item.wall];
+				return hole_owners[item.wall][static_cast<size_t>(&item - cuts.data())];
+			};
+
+			for (size_t index = 0; index < layout.cycles.size(); ++index) {
+				auto& target = paints ? paints->of_cycle(index) : walls;
+				wall_face const* previous = nullptr;
+				for (auto const& face : layout.cycles[index]) {
+					auto const& wall = layout.walls[face.parent];
+					if (wall.invisible) continue;
+					auto const& cuts = holes[face.parent];
+					if (face.hidden_below) {
+						auto const bottom = face.hidden_below->count();
+						if (!paints) {
+							raise(target, layout.walls, face, cuts, bottom, wall.height.count());
+							continue;
+						}
+						for (auto const& [part, room] : paints->split_hidden(face)) {
+							raise(paints->of_room(room), layout.walls, part, cuts, bottom, wall.height.count());
+						}
+						continue;
+					}
+
+					if (previous && walks_again(*previous, face)) continue;
+					previous = &face;
+					raise(target, layout.walls, face, cuts, 0.0, wall.height.count());
+				}
+			}
+			for (auto const& cuts : holes) {
+				for (auto const& item : cuts) {
+					line_sides(layout.walls, cuts, item,
+					           [&](vec2d const& origin, vec2d const& across, rect const& cell) {
+						           if (paints) {
+							           paints->stand_hole(origin, across, cell, item, owners_of(item));
+						           } else {
+							           stand(walls, origin, across, cell);
+						           }
+					           });
+				}
+			}
+
+			// a hole opening the floor or the ceiling into it, with the part of
+			// the floor or the ceiling it opens
+			struct opened {
+				hole const* item;
+				Clipper2Lib::PathsD part;
+			};
+
+			std::vector<wall_shape> visible{};
+			std::vector<size_t> visible_index{};
+			std::optional<double> tallest{};
+			for (size_t index = 0; index < layout.walls.size(); ++index) {
+				auto const& wall = layout.walls[index];
+				if (wall.invisible) continue;
+				visible.push_back(wall);
+				visible_index.push_back(index);
+				auto const height = wall.height.count();
+				if (!tallest || *tallest < height) tallest = height;
+			}
+
+			pyxel::gfx::loaded_model::mesh plugs{.material = 1};
+			pyxel::gfx::loaded_model::mesh rooms{.material = 2};
+			if (tallest) {
+				// a hole from the floor up opens the floor of the room into it,
+				// and one up to the ceiling, the ceiling; both are taken away
+				// from the plugs and the tops of the lower walls, but where
+				// another wall stands in the hole
+				std::vector<opened> floor_parts{};
+				std::vector<opened> ceiling_parts{};
+				Clipper2Lib::PathsD floor_cuts{};
+				Clipper2Lib::PathsD ceiling_cuts{};
+				std::vector<wall_shape> full_height{};
+				std::vector<size_t> full_height_index{};
+				for (size_t index = 0; index < visible.size(); ++index) {
+					if (visible[index].height.count() < *tallest - touch_epsilon) continue;
+					full_height.push_back(visible[index]);
+					full_height_index.push_back(visible_index[index]);
+				}
+
+				auto const position = [](std::vector<size_t> const& indices, size_t wall) -> std::optional<size_t> {
+					auto const it = std::ranges::find(indices, wall);
+					if (it == indices.end()) return std::nullopt;
+					return static_cast<size_t>(it - indices.begin());
+				};
+
+				for (auto const& cuts : holes) {
+					for (auto const& item : cuts) {
+						auto const height = layout.walls[item.wall].height.count();
+						if (item.bottom <= touch_epsilon) {
+							auto part = outside_of(item.cut, visible, position(visible_index, item.wall));
+							floor_cuts.insert(floor_cuts.end(), part.begin(), part.end());
+							floor_parts.push_back({.item = &item, .part = std::move(part)});
+						}
+						if (item.top >= height - touch_epsilon) {
+							if (auto const self = position(full_height_index, item.wall)) {
+								auto part = outside_of(item.cut, full_height, self);
+								ceiling_cuts.insert(ceiling_cuts.end(), part.begin(), part.end());
+								ceiling_parts.push_back({.item = &item, .part = std::move(part)});
+							}
+						}
+					}
+				}
+				floor_cuts = union_of(floor_cuts);
+				ceiling_cuts = union_of(ceiling_cuts);
+
+				// a lower wall ends with a top of its own, which shows; any part
+				// of it inside a taller wall stays hidden in there
+				for (size_t index = 0; index < visible.size(); ++index) {
+					auto const& wall = visible[index];
+					auto const height = wall.height.count();
+					if (height >= *tallest - touch_epsilon || wall.width.count() <= touch_epsilon) continue;
+
+					Clipper2Lib::PathsD cuts{};
+					for (auto const& item : holes[visible_index[index]]) {
+						if (item.top >= height - touch_epsilon) cuts.push_back(path_of(item.cut));
+					}
+					auto const lids = combine({lid_of(wall)}, union_of(cuts), Clipper2Lib::ClipType::Difference);
+					if (paints) {
+						paints->lay_split(lids, height, up);
+						continue;
+					}
+					for (auto const& shape : lids) {
+						lay(walls, shape, height, up);
+					}
+				}
+
+				// the floor or the ceiling of the rooms, split between them, and
+				// the parts the holes open, each going where its hole goes
+				auto const paint_rooms = [&](std::vector<polygon> const& shapes, std::vector<opened> const& parts,
+				                             double height, glm::vec3 const& normal) {
+					paints->lay_split(shapes, height, normal);
+					auto laid = outlines_of(shapes);
+					for (auto const& [item, part] : parts) {
+						auto const left = polygons_of(part, laid, Clipper2Lib::ClipType::Difference);
+						paints->lay_hole(left, height, normal, *item, owners_of(*item));
+						laid = Clipper2Lib::Union(laid, part, Clipper2Lib::FillRule::NonZero, precision);
+					}
+				};
+
+				// the walls up to the ceiling are cut there, and at the floor; a
+				// room gets a ceiling only where the walls around it reach it
+				auto const top = shapes_of(full_height);
+				for (auto const& shape : combine(top.footprint, ceiling_cuts, Clipper2Lib::ClipType::Difference)) {
+					lay(plugs, shape, *tallest, up);
+				}
+				if (paints) {
+					paint_rooms(top.rooms, ceiling_parts, *tallest, down);
+				} else {
+					for (auto const& shape : combine(top.rooms, ceiling_cuts, Clipper2Lib::ClipType::Union)) {
+						lay(rooms, shape, *tallest, down);
+					}
+				}
+
+				auto const bottom = shapes_of(visible);
+				for (auto const& shape : combine(bottom.footprint, floor_cuts, Clipper2Lib::ClipType::Difference)) {
+					lay(plugs, shape, 0.0, down);
+				}
+				if (paints) {
+					paint_rooms(bottom.rooms, floor_parts, 0.0, up);
+				} else {
+					for (auto const& shape : combine(bottom.rooms, floor_cuts, Clipper2Lib::ClipType::Union)) {
+						lay(rooms, shape, 0.0, up);
+					}
+				}
+			}
+
+			// the sills and the heads come after every side of the walls, each
+			// of which is a rectangle of its own
 			for (auto const& cuts : holes) {
 				for (auto const& item : cuts) {
 					auto const height = layout.walls[item.wall].height.count();
-					if (item.bottom <= touch_epsilon) {
-						auto const part = outside_of(item.cut, visible, position(visible_index, item.wall));
-						floor_cuts.insert(floor_cuts.end(), part.begin(), part.end());
-					}
-					if (item.top >= height - touch_epsilon) {
-						if (auto const self = position(full_height_index, item.wall)) {
-							auto const part = outside_of(item.cut, full_height, self);
-							ceiling_cuts.insert(ceiling_cuts.end(), part.begin(), part.end());
+					for (auto const sill : {true, false}) {
+						if (sill ? item.bottom <= touch_epsilon : item.top >= height - touch_epsilon) continue;
+						auto const level = sill ? item.bottom : item.top;
+						auto const shapes = close_hole(layout.walls, cuts, item, sill);
+						if (paints) {
+							paints->lay_hole(shapes, level, sill ? up : down, item, owners_of(item));
+							continue;
+						}
+						for (auto const& shape : shapes) {
+							lay(walls, shape, level, sill ? up : down);
 						}
 					}
 				}
 			}
-			floor_cuts = union_of(floor_cuts);
-			ceiling_cuts = union_of(ceiling_cuts);
 
-			// a lower wall ends with a top of its own, which shows; any part
-			// of it inside a taller wall stays hidden in there
-			for (size_t index = 0; index < visible.size(); ++index) {
-				auto const& wall = visible[index];
-				auto const height = wall.height.count();
-				if (height >= *tallest - touch_epsilon || wall.width.count() <= touch_epsilon) continue;
-
-				Clipper2Lib::PathsD cuts{};
-				for (auto const& item : holes[visible_index[index]]) {
-					if (item.top >= height - touch_epsilon) cuts.push_back(path_of(item.cut));
-				}
-				for (auto const& shape : combine({lid_of(wall)}, union_of(cuts), Clipper2Lib::ClipType::Difference)) {
-					lay(walls, shape, height, up);
+			std::vector<pyxel::gfx::loaded_model::mesh*> order{&walls, &plugs, &rooms};
+			if (paints) {
+				for (auto& mesh : paints->meshes()) {
+					order.push_back(&mesh);
 				}
 			}
-
-			// the walls up to the ceiling are cut there, and at the floor; a
-			// room gets a ceiling only where the walls around it reach it
-			auto const top = shapes_of(full_height);
-			for (auto const& shape : combine(top.footprint, ceiling_cuts, Clipper2Lib::ClipType::Difference)) {
-				lay(plugs, shape, *tallest, up);
+			for (auto* mesh : order) {
+				if (mesh->indices.empty()) continue;
+				result.nodes.front().meshes.push_back(result.meshes.size());
+				result.meshes.push_back(std::move(*mesh));
 			}
-			for (auto const& shape : combine(top.rooms, ceiling_cuts, Clipper2Lib::ClipType::Union)) {
-				lay(rooms, shape, *tallest, down);
-			}
-
-			auto const bottom = shapes_of(visible);
-			for (auto const& shape : combine(bottom.footprint, floor_cuts, Clipper2Lib::ClipType::Difference)) {
-				lay(plugs, shape, 0.0, down);
-			}
-			for (auto const& shape : combine(bottom.rooms, floor_cuts, Clipper2Lib::ClipType::Union)) {
-				lay(rooms, shape, 0.0, up);
-			}
+			return result;
 		}
+	}  // namespace
 
-		// the sills and the heads come after every side of the walls, each
-		// of which is a rectangle of its own
-		for (auto const& cuts : holes) {
-			for (auto const& item : cuts) {
-				auto const height = layout.walls[item.wall].height.count();
-				if (item.bottom > touch_epsilon) close_hole(walls, layout.walls, cuts, item, true);
-				if (item.top < height - touch_epsilon) close_hole(walls, layout.walls, cuts, item, false);
-			}
-		}
+	pyxel::gfx::loaded_model rough_model(floor_layout const& layout) { return build_model(layout, false); }
 
-		for (auto* mesh : {&walls, &plugs, &rooms}) {
-			if (mesh->indices.empty()) continue;
-			result.nodes.front().meshes.push_back(result.meshes.size());
-			result.meshes.push_back(std::move(*mesh));
-		}
-		return result;
-	}
+	pyxel::gfx::loaded_model painted_model(floor_layout const& layout) { return build_model(layout, true); }
 }  // namespace plans
