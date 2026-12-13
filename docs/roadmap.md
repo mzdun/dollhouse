@@ -34,7 +34,7 @@ Independent of stages 1 and 2; a library, tested without UI.
 - [ ] Synthesize nodes for openings with models
 - [x] Assign faces to rooms and walls
 - [ ] Paint materials, with room defaults and face overrides
-- [ ] Merge coplanar faces, as described in [Materials](./plans-schema.md#materials)
+- [ ] Weld the faces touching in one plane, so they share their corners, as described in [Materials](./plans-schema.md#materials)
 - [x] Read the sky box and the sun
 - [ ] Support `transform` on YAML nodes
 - [ ] Build the house model in memory and hand it over to the viewer, keeping rooms and the openings between them for portal culling

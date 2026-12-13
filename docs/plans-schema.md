@@ -454,7 +454,11 @@ A wall face uses the first of these that is set:
 
 The faces of an area selected by no room skip the steps that refer to the room, and so take the project defaults. Where [walls merged on one line](#walls-and-rooms) make up a single face, the face is first split wherever the set of walls covering it changes, so that each part is covered either by one wall or by the same overlapping walls along its whole extent. A part covered by one wall comes from that wall. A part where several walls overlap counts as coming from the wall that is first in the [combined](#general-notes) `walls` section.
 
-Up to this point, every wall face belongs to one room and one wall, and every floor or ceiling face to one room. Once the materials are selected, touching coplanar faces with the same material, that is faces in one plane that share an edge of positive length, are merged into one face before the model is handed over to the viewer. A merged face may span several walls or rooms, so the viewer cannot tell which room or wall it belongs to. Everything that depends on that, such as [face overrides](#overriding-single-faces), [plinths and moldings](#plinths-and-moldings) and [tile patterns](#tiles-across-neighboring-faces), is decided on the faces from before the merge.
+Every wall face belongs to one room and one wall, and every floor or ceiling face to one room, up to the viewer: faces are not merged, even where they lie in one plane and share a material. Each triangle is drawn on its own, so keeping the faces apart costs neither the texture nor the pattern:
+
+- **The texture repeats.** The texture coordinates of a face run past 1 and the texture wraps around, so the texture holds a single period of its pattern, such as one tile with its grout, whatever the size of the face.
+- **The pattern goes on across faces.** The faces of one [tile group](#tiles-across-neighboring-faces) take their texture coordinates from one mapping of the plan, starting where the group starts, so the tiles meet on a shared edge as if they were laid in one go.
+- **Touching faces share their corners.** Where a corner of one face lies on an edge of another face in the same plane, that edge gets the corner, too. Two edges with different corners are rounded differently when drawn, and leave a hairline crack between the faces.
 
 ### Plinths and moldings
 
