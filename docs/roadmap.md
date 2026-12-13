@@ -27,12 +27,12 @@ Independent of stages 1 and 2; a library, tested without UI.
 
 - [x] Read the project: `include`, combining files, named entries and single values
 - [x] Project verifier, errors: JSON Schema plus project-wide checks (names, references, wall cycles), from the project files alone
-- [ ] Place the walls on the plan (measurements, walls starting from other walls, inferred direction and side)
-- [ ] Build the floor plan: split it into rooms, including invisible walls
+- [x] Place the walls on the plan (measurements, walls starting from other walls, inferred direction and side)
+- [x] Build the floor plan: split it into rooms, including invisible walls
 - [ ] Build the walls: merged walls on one line, lower walls
 - [ ] Cut the openings, with doorways and thresholds
 - [ ] Synthesize nodes for openings with models
-- [ ] Assign faces to rooms and walls
+- [x] Assign faces to rooms and walls
 - [ ] Paint materials, with room defaults and face overrides
 - [ ] Merge coplanar faces, as described in [Materials](./plans-schema.md#materials)
 - [x] Read the sky box and the sun
@@ -58,7 +58,7 @@ Independent of stages 1 and 2; a library, tested without UI.
   - [ ] Build the setup matrix once per model and draw each placed copy with the matrix of its node times the setup matrix, in place of a synthesized node
 - [ ] Spectator camera
   - [ ] Jump between the project cameras
-  - [ ] **Bug:** the mouse gets stuck panning, when the mouse lock is interrupted by an ImGui focus change, from the West face button of a gamepad (PlayStation Square; Xbox X, Nintendo Y)
+  - [x] **Bug:** the mouse gets stuck panning, when the mouse lock is interrupted by an ImGui focus change, from the West face button of a gamepad (PlayStation Square; Xbox X, Nintendo Y)
 - [ ] Pick the active object under the crosshair
 - [x] Move the runtime into the libraries and run the full tick of one placement: wires, changed outputs, queued actions, lights per tick and the startup burst
 - [ ] Wire nodes (distinct placed models) together, with one tick and one startup burst over all the placements
