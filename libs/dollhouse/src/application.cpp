@@ -211,6 +211,10 @@ namespace house {
 			auto diagnostics = std::visit([](auto& item) { return std::move(item.diagnostics); }, *model);
 
 			if (path == options_.project_path) {
+				// a run may hand over a better house after its first one,
+				// with the same cookie and the same diagnostics: only the
+				// first one taken from a run is worth the lines
+				auto const first_of_run = project_cookie_ != project_cookie;
 				project_cookie_ = project_cookie;
 
 				if (auto* next = std::get_if<loaded>(&*model)) {
@@ -220,12 +224,13 @@ namespace house {
 					show_house(framed_project_ != path);
 					framed_project_ = path;
 					update_title();
-					log_.note(std::format("[Load] {}", pyxel::as_str(path.u8string())));
+					if (first_of_run) log_.note(std::format("[Load] {}", pyxel::as_str(path.u8string())));
 				} else {
 					auto& error = std::get<loaded::failed>(*model);
 					log_.error(std::format("[Load] {}", error.message));
 				}
 
+				if (!first_of_run) diagnostics.clear();
 				for (auto const& diagnostic : diagnostics) {
 					auto const level = diagnostic.level;
 					auto const severity = level == plans::severity::error     ? panels::log::severity::error
