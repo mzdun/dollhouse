@@ -46,6 +46,8 @@ namespace plans {
 		resource base{};
 		// `bump map`
 		std::optional<resource> bump_map{};
+		// `max depth`, given exactly when the `bump_map` is
+		std::optional<length> max_depth{};
 		// `roughness` or `roughness map`
 		fraction_or_map roughness{1.0};
 		// `metallic` or `metallic map`

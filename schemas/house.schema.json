@@ -409,7 +409,8 @@
         "type": { "const": "tiles" },
         "size": { "$ref": "#/$defs/size" },
         "base": { "$ref": "#/$defs/path", "description": "Picture of a single tile." },
-        "bump map": { "$ref": "#/$defs/path", "description": "Grayscale relief of a single tile, white the highest." },
+        "bump map": { "$ref": "#/$defs/path", "description": "Grayscale relief of a single tile: white is its face, black lies `max depth` below it." },
+        "max depth": { "type": "number", "exclusiveMinimum": 0, "description": "Depth of black below white in the `bump map`, in centimeters." },
         "roughness": { "$ref": "#/$defs/unitInterval", "default": 1 },
         "roughness map": { "$ref": "#/$defs/path", "description": "Grayscale roughness of a single tile, instead of `roughness`." },
         "metallic": { "$ref": "#/$defs/unitInterval", "default": 0 },
@@ -432,7 +433,9 @@
       "allOf": [
         { "not": { "required": ["offset.x", "offset.y"] } },
         { "not": { "required": ["roughness", "roughness map"] } },
-        { "not": { "required": ["metallic", "metallic map"] } }
+        { "not": { "required": ["metallic", "metallic map"] } },
+        { "if": { "required": ["bump map"] }, "then": { "required": ["max depth"] } },
+        { "if": { "required": ["max depth"] }, "then": { "required": ["bump map"] } }
       ]
     },
 

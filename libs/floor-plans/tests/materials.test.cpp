@@ -78,6 +78,7 @@ namespace plans::testing {
     size: [25, 6.5]
     base: tiles\brick.png
     bump map: ../bumps/brick.png
+    max depth: 0.4
     roughness map: ../maps/brick-roughness.png
     metallic: 0.25
     offset.x: 12.5
@@ -103,6 +104,7 @@ namespace plans::testing {
 		EXPECT_EQ(white->size, (size_2d{.width = 30_cm, .height = 60_cm}));
 		EXPECT_EQ(white->base.path, normal("p/looks/tiles/white-glazed.png"));
 		EXPECT_EQ(white->bump_map, std::nullopt);
+		EXPECT_EQ(white->max_depth, std::nullopt);
 		EXPECT_EQ(white->roughness, fraction_or_map{0.2});
 		EXPECT_EQ(white->metallic, fraction_or_map{0.0});
 		EXPECT_EQ(white->offset_x, std::nullopt);
@@ -115,6 +117,7 @@ namespace plans::testing {
 		EXPECT_EQ(brick->base.path, normal("p/looks/tiles/brick.png"));
 		ASSERT_TRUE(brick->bump_map);
 		EXPECT_EQ(brick->bump_map->path, normal("p/bumps/brick.png"));
+		EXPECT_EQ(brick->max_depth, 0.4_cm);
 		auto const* roughness = std::get_if<resource>(&brick->roughness);
 		ASSERT_NE(roughness, nullptr);
 		EXPECT_EQ(roughness->path, normal("p/maps/brick-roughness.png"));
@@ -175,7 +178,11 @@ materials:
   - {name: both offsets, type: tiles, size: [1, 1], base: a.png, offset.x: 1, offset.y: 1}
   - {name: grout color, type: tiles, size: [1, 1], base: a.png, grout: {width: 1}}
   - {name: grout depth, type: tiles, size: [1, 1], base: a.png, grout: {width: 1, color: "#000000", depth: -1}}
-  - {name: bumps, type: tiles, size: [1, 1], base: a.png, bump map: ""}
+  - {name: bumps, type: tiles, size: [1, 1], base: a.png, bump map: "", max depth: 1}
+  - {name: no depth, type: tiles, size: [1, 1], base: a.png, bump map: b.png}
+  - {name: flat depth, type: tiles, size: [1, 1], base: a.png, bump map: b.png, max depth: 0}
+  - {name: deep, type: tiles, size: [1, 1], base: a.png, bump map: b.png, max depth: -1}
+  - {name: depth only, type: tiles, size: [1, 1], base: a.png, max depth: 1}
   - {name: rough map, type: tiles, size: [1, 1], base: a.png, roughness map: ""}
   - {name: both roughness, type: tiles, size: [1, 1], base: a.png, roughness: 0.5, roughness map: r.png}
   - {name: both metallic, type: tiles, size: [1, 1], base: a.png, metallic: 0.5, metallic map: m.png}

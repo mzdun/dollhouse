@@ -562,7 +562,8 @@ Tiles cover the face with a grid of identical tiles separated by grout, the way 
 
 - `size` is the size of a single tile, as `[<width>, <height>]` in centimeters, without the grout.
 - `base` is the path to the picture of a single tile. The picture is stretched to `size`, so every tile on the face looks the same.
-- `bump map` _(optional)_ is the path to a grayscale picture of the same tile, describing its relief: white is the highest point and black the lowest. Without it, the tile is flat.
+- `bump map` _(optional)_ is the path to a grayscale picture of the same tile, describing its relief. White is the face of the tile, and darker points lie below it, down to black, which lies `max depth` below the face. Without it, the tile is flat.
+- `max depth` is required with a `bump map`, and only with it: the depth of black below white, in centimeters, greater than 0.
 - `roughness` and `metallic` _(optional)_ apply to the whole tile, with the same meaning and defaults as for a [paint](#paint).
 - `roughness map` and `metallic map` _(optional)_ are paths to grayscale pictures of the same tile, giving the `roughness` or the `metallic` of every point of it: black is 0 and white is 1, read as linear values, not sRGB. Each one replaces its number, so a material has `roughness` or `roughness map`, but not both, and `metallic` or `metallic map`, but not both. Like the `bump map`, each is stretched to `size`.
 - `offset.x` or `offset.y` _(optional)_, but not both, staggers the tiles, in centimeters:
@@ -611,6 +612,7 @@ materials:
     size: [25, 6.5]
     base: tiles/brick.png
     bump map: tiles/brick-bumps.png
+    max depth: 0.3
     roughness map: tiles/brick-roughness.png
     offset.x: 12.5 # half a brick
     grout:
