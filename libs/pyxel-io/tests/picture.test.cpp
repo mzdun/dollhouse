@@ -11,6 +11,8 @@
 #include <string>
 #include <vector>
 
+#include "images.hpp"
+
 // PNGs for the tests; static, so it cannot clash with any other copy
 #define STBI_WRITE_NO_STDIO
 #define STB_IMAGE_WRITE_STATIC
@@ -205,5 +207,117 @@ namespace pyxel::io::testing {
 			EXPECT_NEAR(gray_at(*image, 4, 4), 20, 3);
 			EXPECT_NEAR(gray_at(*image, 12, 4), 60, 3);
 		}
+	}
+
+	namespace {
+		using bytes = std::vector<unsigned char>;
+
+		// a segment with its marker and its length
+		bytes segment(unsigned char marker, bytes const& payload) {
+			auto const length = payload.size() + 2;
+			bytes result{0xFF, marker, static_cast<unsigned char>(length >> 8),
+			             static_cast<unsigned char>(length & 0xFF)};
+			result.insert(result.end(), payload.begin(), payload.end());
+			return result;
+		}
+
+		bytes exif(bytes const& tiff) {
+			bytes payload{'E', 'x', 'i', 'f', 0, 0};
+			payload.insert(payload.end(), tiff.begin(), tiff.end());
+			return segment(0xE1, payload);
+		}
+
+		// Motorola order, the first IFD at 8, with one SHORT entry
+		bytes tiff_with(std::uint16_t tag, unsigned char value) {
+			return {'M',
+			        'M',
+			        0,
+			        42,
+			        0,
+			        0,
+			        0,
+			        8,  //
+			        0,
+			        1,  //
+			        static_cast<unsigned char>(tag >> 8),
+			        static_cast<unsigned char>(tag & 0xFF),
+			        0,
+			        3,  //
+			        0,
+			        0,
+			        0,
+			        1,
+			        0,
+			        value,
+			        0,
+			        0,  //
+			        0,
+			        0,
+			        0,
+			        0};
+		}
+
+		// the start of the image, the parts, then the start of the scan
+		template <typename... Parts>
+		bytes jpeg(Parts const&... parts) {
+			bytes result{0xFF, 0xD8};
+			(result.insert(result.end(), parts.begin(), parts.end()), ...);
+			for (unsigned char const byte : {0xFF, 0xDA, 0x00, 0x02})
+				result.push_back(byte);
+			return result;
+		}
+
+		unsigned orientation_of(bytes const& data) { return images::exif_orientation(data); }
+	}  // namespace
+
+	TEST(exif_orientation, read_from_the_first_exif_block) {
+		EXPECT_EQ(orientation_of(jpeg(exif(tiff_with(0x0112, 6)))), 6u);
+		// after another segment
+		EXPECT_EQ(orientation_of(jpeg(segment(0xE0, {'J', 'F', 'I', 'F', 0}), exif(tiff_with(0x0112, 3)))), 3u);
+	}
+
+	TEST(exif_orientation, fill_bytes_before_a_marker_are_skipped) {
+		EXPECT_EQ(orientation_of(jpeg(bytes{0xFF, 0xFF}, exif(tiff_with(0x0112, 8)))), 8u);
+	}
+
+	TEST(exif_orientation, exif_without_the_tag_keeps_the_picture) {
+		EXPECT_EQ(orientation_of(jpeg(exif(tiff_with(0x0110, 6)))), 1u);
+	}
+
+	TEST(exif_orientation, segments_running_out_keep_the_picture) {
+		// no start of the scan, nor the end of the image, after the block
+		auto data = jpeg(segment(0xE0, {'J', 'F', 'I', 'F', 0}));
+		data.resize(data.size() - 4);
+		EXPECT_EQ(orientation_of(data), 1u);
+	}
+
+	TEST(exif_orientation, anything_else_keeps_the_picture) {
+		// not a JPEG
+		EXPECT_EQ(orientation_of({0x89, 'P', 'N', 'G'}), 1u);
+		EXPECT_EQ(orientation_of({0xFF, 0xD8}), 1u);
+		// no marker where one should be
+		EXPECT_EQ(orientation_of({0xFF, 0xD8, 0x00, 0xE1, 0, 2}), 1u);
+		// the end of the image first
+		EXPECT_EQ(orientation_of({0xFF, 0xD8, 0xFF, 0xD9, 0, 0}), 1u);
+		// a length too short, or past the end
+		EXPECT_EQ(orientation_of({0xFF, 0xD8, 0xFF, 0xE1, 0, 1}), 1u);
+		EXPECT_EQ(orientation_of({0xFF, 0xD8, 0xFF, 0xE1, 0, 9}), 1u);
+		// an APP1, which is not EXIF
+		EXPECT_EQ(
+		    orientation_of(jpeg(segment(0xE1, {'h', 't', 't', 'p', ':', '/', '/', 'n', 's', '.', 'x', 'm', 'p'}))), 1u);
+		// neither Intel nor Motorola
+		auto tiff = tiff_with(0x0112, 6);
+		tiff[0] = tiff[1] = 'X';
+		EXPECT_EQ(orientation_of(jpeg(exif(tiff))), 1u);
+		// the IFD past the end of the block
+		tiff = tiff_with(0x0112, 6);
+		tiff[7] = 0x40;
+		EXPECT_EQ(orientation_of(jpeg(exif(tiff))), 1u);
+		// more entries than the block has
+		tiff = tiff_with(0x0110, 6);
+		tiff[9] = 3;
+		EXPECT_EQ(orientation_of(jpeg(exif(tiff))), 1u);
+		// a value out of the range
+		EXPECT_EQ(orientation_of(jpeg(exif(tiff_with(0x0112, 9)))), 1u);
 	}
 }  // namespace pyxel::io::testing
