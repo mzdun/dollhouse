@@ -16,6 +16,7 @@
 #include <utility>
 #include <variant>
 #include <vector>
+#include "interactions_names.hpp"
 
 using namespace std::literals;
 
@@ -369,24 +370,6 @@ namespace pyxel::io::interactions {
 		};
 
 		// ---- wires ---------------------------------------------------------
-
-		std::string_view name_of(decl::slot_type type) noexcept {
-			switch (type) {
-				case decl::slot_type::factor:
-					return "factor"sv;
-				case decl::slot_type::boolean:
-					return "boolean"sv;
-				case decl::slot_type::angle:
-					return "angle"sv;
-				case decl::slot_type::length:
-					return "length"sv;
-				case decl::slot_type::offset:
-					return "offset"sv;
-				case decl::slot_type::floating:
-					break;
-			}
-			return "float"sv;
-		}
 
 		// the input slots every named light has (see Light sources)
 		std::vector<decl::slot> const& light_slots() {

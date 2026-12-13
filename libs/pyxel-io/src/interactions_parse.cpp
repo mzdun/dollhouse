@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 #include "interactions_json.hpp"
+#include "interactions_names.hpp"
 
 using namespace std::literals;
 
@@ -92,23 +93,6 @@ namespace pyxel::io::interactions {
 		    {"scale.z"sv, channel_kind::scale, gfx::axis::z},
 		    {"scale"sv, channel_kind::scale, std::nullopt},
 		};
-
-		std::optional<decl::slot_type> slot_type_of(std::string_view name) {
-			if (name == "float"sv) return decl::slot_type::floating;
-			if (name == "factor"sv) return decl::slot_type::factor;
-			if (name == "boolean"sv) return decl::slot_type::boolean;
-			if (name == "angle"sv) return decl::slot_type::angle;
-			if (name == "length"sv) return decl::slot_type::length;
-			if (name == "offset"sv) return decl::slot_type::offset;
-			return std::nullopt;
-		}
-
-		std::optional<decl::direction> direction_of(std::string_view name) {
-			if (name == "input"sv) return decl::direction::input;
-			if (name == "output"sv) return decl::direction::output;
-			if (name == "variable"sv) return decl::direction::variable;
-			return std::nullopt;
-		}
 
 		std::optional<gfx::offset> offset_of(json const& value) {
 			if (!value.IsArray() || value.Size() != 3) return std::nullopt;
