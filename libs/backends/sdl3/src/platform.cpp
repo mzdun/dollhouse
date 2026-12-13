@@ -62,12 +62,15 @@ namespace pyxel::sdl3 {
 				case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
 					events.emplace_back(app::window_close_requested{.window = event.window.windowID});
 					break;
+				// GCOV_EXCL_START -- needs a gamepad plugged in; a pushed event
+				// names no device SDL could open
 				case SDL_EVENT_GAMEPAD_ADDED:
 					// a gamepad SDL cannot open sends nothing; there is
 					// nobody to tell
 					if (gamepad_ptr pad{SDL_OpenGamepad(event.gdevice.which)})
 						gamepads_.insert_or_assign(event.gdevice.which, std::move(pad));
 					break;
+					// GCOV_EXCL_STOP
 				case SDL_EVENT_GAMEPAD_REMOVED:
 					gamepads_.erase(event.gdevice.which);
 					events.emplace_back(app::gamepad_removed{.gamepad = event.gdevice.which});
