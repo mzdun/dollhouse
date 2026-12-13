@@ -5,11 +5,13 @@
 #include <cmath>
 #include <cstddef>
 #include <glm/gtc/epsilon.hpp>
+#include <memory>
 #include <optional>
 #include <plans/blueprint.hpp>
 #include <plans/floor_layout.hpp>
 #include <plans/rough_model.hpp>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -167,8 +169,7 @@ namespace plans::testing {
 		}
 
 		// the square room, cut in two by an invisible wall from north to
-		// south, 100 cm from either side; no room selects them, so the
-		// layout has the outside and the two areas
+		// south, 100 cm from either side
 		std::vector<wall> halved_room() {
 			auto walls = square_room();
 			walls.push_back(invisible("knife", 100, 10, 90, 180));
@@ -525,88 +526,68 @@ namespace plans::testing {
 		EXPECT_TRUE(model.meshes.empty());
 	}
 
-	TEST(painted_model, paints_follow_the_rough_materials) {
-		auto const model = model_of(halved_room(), painted_model);
-		ASSERT_EQ(model.materials.size(), 3u + 8u + 1u);
-		EXPECT_EQ(model.materials[0].name, "walls");
-		EXPECT_EQ(model.materials[3].name, "paint #00afff");
-		EXPECT_EQ(model.materials[10].name, "paint #ff0000");
-		EXPECT_EQ(model.materials[11].name, "unassigned");
-		EXPECT_EQ(model.materials[11].base_color, (glm::vec4{1.0f, 0.0f, 1.0f, 1.0f}));
-
-		// linear, from the sRGB of the greenprint
-		auto const& first = model.materials[3].base_color;
-		EXPECT_NEAR(first.r, 0.0f, near);
-		EXPECT_NEAR(first.g, 0.4287f, near);
-		EXPECT_NEAR(first.b, 1.0f, near);
-		EXPECT_NEAR(first.a, 1.0f, near);
-	}
-
-	TEST(painted_model, each_area_has_a_paint_of_its_own) {
-		auto const model = model_of(halved_room(), painted_model);
-		expect_windings_follow_normals(model);
-
-		// the plugs stay; everything else goes to the paints of the outside
-		// and of the two areas
-		EXPECT_EQ(mesh_of(model, 0), nullptr);
-		EXPECT_EQ(mesh_of(model, 2), nullptr);
-		ASSERT_NE(mesh_of(model, 1), nullptr);
-		auto const* outside = mesh_of(model, 3);
-		auto const* first = mesh_of(model, 4);
-		auto const* second = mesh_of(model, 5);
-		ASSERT_NE(outside, nullptr);
-		ASSERT_NE(first, nullptr);
-		ASSERT_NE(second, nullptr);
-		EXPECT_EQ(model.meshes.size(), 4u);
-		EXPECT_EQ(model.nodes.front().meshes, (std::vector<size_t>{0, 1, 2, 3}));
-
-		// 220 cm along the outside of every wall, with no floor and no
-		// ceiling
-		for (auto const& normal : {to_x, from_x, to_z, from_z}) {
-			EXPECT_NEAR(area_facing(*outside, normal), 5.5f, near);
-		}
-		EXPECT_NEAR(area_facing(*outside, up) + area_facing(*outside, down), 0.0f, near);
-
-		// each area has its own half of the north and the south walls, one
-		// of the east and the west walls, and its half of the floor and of
-		// the ceiling, 90 by 180
-		for (auto const* half : {first, second}) {
-			EXPECT_NEAR(area_facing(*half, to_z), 2.25f, near);
-			EXPECT_NEAR(area_facing(*half, from_z), 2.25f, near);
-			EXPECT_NEAR(area_facing(*half, to_x) + area_facing(*half, from_x), 4.5f, near);
-			EXPECT_NEAR(area_of(*half, 0.0f, up), 1.62f, near);
-			EXPECT_NEAR(area_of(*half, 2.5f, down), 1.62f, near);
-		}
-		EXPECT_NEAR(area_facing(*first, to_x) + area_facing(*second, to_x), 4.5f, near);
-	}
-
-	TEST(painted_model, keeps_the_surfaces_of_the_rough_model) {
-		auto walls = halved_room();
-		// 40 by 100, 90 above the floor, in the west half; the frame, 40 cm
-		// long and 120 cm tall, against the north wall in the east half
-		walls[0] = with_opening(walls[0], 30, 40, 100, 90);
-		walls.push_back(at("frame", 130, 20, 0, 40, 120));
-		auto const rough = model_of(walls);
-		auto const painted = model_of(walls, painted_model);
-		expect_windings_follow_normals(painted);
-
-		// the same surfaces, only split between more meshes
-		for (auto const& normal : {to_x, from_x, to_z, from_z, up, down}) {
-			EXPECT_NEAR(area_facing(painted, normal), area_facing(rough, normal), near);
-		}
-		EXPECT_EQ(mesh_of(painted, 0), nullptr);
-		EXPECT_EQ(mesh_of(painted, 2), nullptr);
-
-		// the hole goes through both faces of the north wall, and all of it
-		// belongs to the room, not to the outside
-		auto const* outside = mesh_of(painted, 3);
-		ASSERT_NE(outside, nullptr);
-		EXPECT_NEAR(area_facing(*outside, from_z), 5.5f - 0.4f, near);
-		EXPECT_NEAR(area_facing(*outside, to_x) + area_facing(*outside, from_x), 2 * 5.5f, near);
-		EXPECT_NEAR(area_facing(*outside, up) + area_facing(*outside, down), 0.0f, near);
-	}
-
 	namespace {
+		material painted(std::string name,
+		                 color shade = {.r = 0x80, .g = 0x80, .b = 0x80},
+		                 double alpha = 1.0,
+		                 double roughness = 1.0,
+		                 double metallic = 0.0) {
+			return {
+			    .name = std::move(name),
+			    .look = paint{.color = shade, .alpha = alpha, .roughness = roughness, .metallic = metallic},
+			};
+		}
+
+		// a room taking one paint of its own name for every kind of face
+		room painted_room(std::string name, std::vector<std::string> touches) {
+			return {
+			    .name = name,
+			    .touches = std::move(touches),
+			    .materials = {.floor = name, .walls = name, .ceiling = name},
+			};
+		}
+
+		// walls 20 cm wide and 250 cm tall, unless they say otherwise; a
+		// material named after its room is a paint, unless the library has
+		// it
+		pyxel::gfx::loaded_model colored_of(std::vector<wall> walls,
+		                                    std::vector<room> rooms,
+		                                    std::vector<material> materials = {},
+		                                    face_materials defaults = {}) {
+			material_library library{};
+			for (auto& item : materials) {
+				auto name = item.name;
+				library.emplace(std::move(name), std::move(item));
+			}
+			for (auto const& item : rooms) {
+				for (auto const& name : {item.materials.floor, item.materials.walls, item.materials.ceiling}) {
+					if (name && *name == item.name && !library.contains(*name)) library.emplace(*name, painted(*name));
+				}
+			}
+
+			blueprint bp{};
+			bp.settings.defaults.wall_width = as_cm(20);
+			bp.settings.defaults.wall_height = as_cm(250);
+			bp.settings.defaults.materials = std::move(defaults);
+			bp.floor_plan.walls = std::move(walls);
+			bp.floor_plan.rooms = std::move(rooms);
+			bp.floor_plan.materials = std::make_shared<material_library const>(std::move(library));
+			return colored_model(bp, lay_out(bp));
+		}
+
+		// the mesh of the material of the given name, if there is one
+		pyxel::gfx::loaded_model::mesh const* mesh_named(pyxel::gfx::loaded_model const& model, std::string_view name) {
+			for (auto const& mesh : model.meshes) {
+				if (model.materials[mesh.material].name == name) return &mesh;
+			}
+			return nullptr;
+		}
+
+		// the halves of the halved room
+		std::vector<room> halves() {
+			return {painted_room("west", {"knife", "west"}), painted_room("east", {"knife", "east"})};
+		}
+
 		// the square room, cut in two by a wall from north to south, 20 cm
 		// wide, from 90 to 110; its left side is the east one
 		std::vector<wall> divided_room(std::optional<wall_side> door_side) {
@@ -621,52 +602,242 @@ namespace plans::testing {
 			return walls;
 		}
 
-		struct sides {
-			pyxel::gfx::loaded_model::mesh const* west{};
-			pyxel::gfx::loaded_model::mesh const* east{};
-		};
-
-		// the west room looks at the inner face of the west wall, the east
-		// one at the inner face of the east wall
-		sides sides_of(pyxel::gfx::loaded_model const& model) {
-			sides result{};
-			for (auto const& mesh : model.meshes) {
-				if (mesh.material <= 3) continue;
-				if (area_facing(mesh, to_x) > 4.5f - near) result.west = &mesh;
-				if (area_facing(mesh, from_x) > 4.5f - near) result.east = &mesh;
-			}
-			return result;
+		// the rooms on both sides of the middle wall
+		std::vector<room> sides() {
+			return {painted_room("west", {"middle", "west"}), painted_room("east", {"middle", "east"})};
 		}
 
 		// the floor of each room is 80 by 180, the floor of the door 80 by
 		// 20, and so is its head
 		constexpr float room_floor = 1.44f;
 		constexpr float door_floor = 0.16f;
+
+		// the area of every face of the material
+		float area_named(pyxel::gfx::loaded_model const& model, std::string_view name, glm::vec3 const& normal) {
+			auto const* mesh = mesh_named(model, name);
+			return mesh ? area_facing(*mesh, normal) : 0.0f;
+		}
 	}  // namespace
 
-	TEST(painted_model, door_without_a_model_is_split_in_halves) {
-		auto const model = model_of(divided_room(std::nullopt), painted_model);
+	TEST(colored_model, paint_gives_its_color_alpha_roughness_and_metallic) {
+		auto const model = colored_of(square_room(), {painted_room("room", {"north"})},
+		                              {painted("room", {.r = 0x00, .g = 0xaf, .b = 0xff}, 0.5, 0.25, 0.75)});
+		ASSERT_EQ(model.materials.size(), 3u + 1u + 1u);
+		EXPECT_EQ(model.materials[0].name, "walls");
+		EXPECT_EQ(model.materials[3].name, "unassigned");
+		EXPECT_EQ(model.materials[3].base_color, (glm::vec4{1.0f, 0.0f, 1.0f, 1.0f}));
+
+		// linear, from sRGB
+		auto const& room = model.materials[4];
+		EXPECT_EQ(room.name, "room");
+		EXPECT_NEAR(room.base_color.r, 0.0f, near);
+		EXPECT_NEAR(room.base_color.g, 0.4287f, near);
+		EXPECT_NEAR(room.base_color.b, 1.0f, near);
+		EXPECT_NEAR(room.base_color.a, 0.5f, near);
+		EXPECT_EQ(room.alpha, pyxel::gfx::loaded_model::alpha_mode::blend);
+		EXPECT_NEAR(room.roughness, 0.25f, near);
+		EXPECT_NEAR(room.metallic, 0.75f, near);
+	}
+
+	TEST(colored_model, opaque_paint_is_opaque) {
+		auto const model = colored_of(square_room(), {painted_room("room", {"north"})});
+		auto const* room = mesh_named(model, "room");
+		ASSERT_NE(room, nullptr);
+		EXPECT_EQ(model.materials[room->material].alpha, pyxel::gfx::loaded_model::alpha_mode::opaque);
+	}
+
+	TEST(colored_model, tiles_stand_out_in_magenta_for_now) {
+		auto const model =
+		    colored_of(square_room(), {painted_room("room", {"north"})}, {{.name = "room", .look = tiles{}}});
+		auto const* room = mesh_named(model, "room");
+		ASSERT_NE(room, nullptr);
+		EXPECT_EQ(model.materials[room->material].base_color, (glm::vec4{1.0f, 0.0f, 1.0f, 1.0f}));
+	}
+
+	TEST(colored_model, each_kind_of_face_takes_its_material) {
+		auto const model = colored_of(square_room(),
+		                              {{
+		                                  .name = "room",
+		                                  .touches = {"north"},
+		                                  .materials = {.floor = "oak", .walls = "plaster", .ceiling = "white"},
+		                              }},
+		                              {painted("oak"), painted("plaster"), painted("white")});
 		expect_windings_follow_normals(model);
-		auto const [west, east] = sides_of(model);
+		EXPECT_EQ(mesh_named(model, "unassigned"), nullptr);
+		EXPECT_EQ(mesh_of(model, 2), nullptr);
+
+		// 180 by 180 inside, 250 tall
+		for (auto const& normal : {to_x, from_x, to_z, from_z}) {
+			EXPECT_NEAR(area_named(model, "plaster", normal), 4.5f, near);
+		}
+		EXPECT_NEAR(area_named(model, "plaster", up) + area_named(model, "plaster", down), 0.0f, near);
+		EXPECT_NEAR(area_named(model, "oak", up), 3.24f, near);
+		EXPECT_NEAR(area_named(model, "white", down), 3.24f, near);
+
+		// the outside, in the material of the walls of the rough model
+		for (auto const& normal : {to_x, from_x, to_z, from_z}) {
+			EXPECT_NEAR(area_facing(*mesh_of(model, 0), normal), 5.5f, near);
+		}
+	}
+
+	TEST(colored_model, room_falls_back_on_the_defaults) {
+		auto const model =
+		    colored_of(square_room(), {{.name = "room", .touches = {"north"}, .materials = {.floor = "oak"}}},
+		               {painted("oak"), painted("plaster"), painted("white"), painted("parquet")},
+		               {.floor = "parquet", .walls = "plaster", .ceiling = "white"});
+		EXPECT_NEAR(area_named(model, "oak", up), 3.24f, near);
+		EXPECT_EQ(mesh_named(model, "parquet"), nullptr);
+		EXPECT_NEAR(area_named(model, "plaster", to_x), 4.5f, near);
+		EXPECT_NEAR(area_named(model, "white", down), 3.24f, near);
+	}
+
+	TEST(colored_model, area_selected_by_no_room_takes_the_defaults) {
+		auto const model = colored_of(halved_room(), {painted_room("west", {"knife", "west"})},
+		                              {painted("plaster"), painted("parquet"), painted("white")},
+		                              {.floor = "parquet", .walls = "plaster", .ceiling = "white"});
+		EXPECT_NEAR(area_named(model, "west", up), 1.62f, near);
+		EXPECT_NEAR(area_named(model, "parquet", up), 1.62f, near);
+		EXPECT_NEAR(area_named(model, "white", down), 1.62f, near);
+		EXPECT_NEAR(area_named(model, "west", to_x) + area_named(model, "plaster", to_x), 4.5f, near);
+	}
+
+	TEST(colored_model, missing_material_stands_out) {
+		// the walls name a material the project lacks, and nothing names
+		// a ceiling
+		auto const model = colored_of(
+		    square_room(), {{.name = "room", .touches = {"north"}, .materials = {.floor = "oak", .walls = "nowhere"}}},
+		    {painted("oak")});
+		EXPECT_EQ(mesh_named(model, "nowhere"), nullptr);
+		EXPECT_NEAR(area_named(model, "unassigned", to_x), 4.5f, near);
+		EXPECT_NEAR(area_named(model, "unassigned", down), 3.24f, near);
+		EXPECT_NEAR(area_named(model, "oak", up), 3.24f, near);
+	}
+
+	TEST(colored_model, face_override_covers_every_face_of_its_wall_in_the_room) {
+		// a window, 40 by 100, 90 above the floor, in the north wall
+		auto walls = square_room();
+		walls[0] = with_opening(walls[0], 30, 40, 100, 90);
+		auto selected = painted_room("room", {"north"});
+		selected.faces["north"] = {.material = "tiles"};
+		auto const model = colored_of(std::move(walls), {std::move(selected)}, {painted("tiles")});
+
+		// the inside of the north wall, with the hole, its sides, its sill
+		// and its head; the outside stays out of the room
+		auto const* tiled = mesh_named(model, "tiles");
+		ASSERT_NE(tiled, nullptr);
+		EXPECT_NEAR(area_facing(*tiled, to_z), 4.5f - 0.4f, near);
+		EXPECT_NEAR(area_facing(*tiled, to_x), 0.2f, near);
+		EXPECT_NEAR(area_facing(*tiled, from_x), 0.2f, near);
+		EXPECT_NEAR(area_of(*tiled, 0.9f, up), 0.08f, near);
+		EXPECT_NEAR(area_of(*tiled, 1.9f, down), 0.08f, near);
+		EXPECT_NEAR(area_facing(*tiled, from_z), 0.0f, near);
+
+		// the other walls, the floor and the ceiling keep the room's
+		EXPECT_NEAR(area_named(model, "room", to_x), 4.5f, near);
+		EXPECT_NEAR(area_named(model, "room", up), 3.24f, near);
+		EXPECT_NEAR(area_named(model, "room", down), 3.24f, near);
+	}
+
+	TEST(colored_model, face_override_covers_the_top_of_a_lower_wall) {
+		// the frame, 40 cm long and 120 cm tall, against the north wall
+		auto walls = square_room();
+		walls.push_back(at("frame", 80, 20, 0, 40, 120));
+		auto selected = painted_room("room", {"north"});
+		selected.faces["frame"] = {.material = "tiles"};
+		auto const model = colored_of(std::move(walls), {std::move(selected)}, {painted("tiles")});
+
+		auto const* tiled = mesh_named(model, "tiles");
+		ASSERT_NE(tiled, nullptr);
+		EXPECT_NEAR(area_of(*tiled, 1.2f, up), 0.08f, near);
+		EXPECT_NEAR(area_facing(*tiled, to_z), 0.48f, near);
+	}
+
+	TEST(colored_model, each_area_has_its_own_materials) {
+		auto const model = colored_of(halved_room(), halves());
+		expect_windings_follow_normals(model);
+
+		// the plugs stay; everything else goes to the outside and to the two
+		// areas
+		EXPECT_EQ(mesh_of(model, 2), nullptr);
+		EXPECT_EQ(mesh_named(model, "unassigned"), nullptr);
+		ASSERT_NE(mesh_of(model, 1), nullptr);
+		auto const* outside = mesh_of(model, 0);
+		auto const* west = mesh_named(model, "west");
+		auto const* east = mesh_named(model, "east");
+		ASSERT_NE(outside, nullptr);
 		ASSERT_NE(west, nullptr);
 		ASSERT_NE(east, nullptr);
-		ASSERT_NE(west, east);
+		EXPECT_EQ(model.meshes.size(), 4u);
+
+		// 220 cm along the outside of every wall, with no floor and no
+		// ceiling
+		for (auto const& normal : {to_x, from_x, to_z, from_z}) {
+			EXPECT_NEAR(area_facing(*outside, normal), 5.5f, near);
+		}
+		EXPECT_NEAR(area_facing(*outside, up) + area_facing(*outside, down), 0.0f, near);
+
+		// each area has its own half of the north and the south walls, one
+		// of the east and the west walls, and its half of the floor and of
+		// the ceiling, 90 by 180
+		for (auto const* half : {west, east}) {
+			EXPECT_NEAR(area_facing(*half, to_z), 2.25f, near);
+			EXPECT_NEAR(area_facing(*half, from_z), 2.25f, near);
+			EXPECT_NEAR(area_of(*half, 0.0f, up), 1.62f, near);
+			EXPECT_NEAR(area_of(*half, 2.5f, down), 1.62f, near);
+		}
+		EXPECT_NEAR(area_facing(*west, to_x), 4.5f, near);
+		EXPECT_NEAR(area_facing(*east, from_x), 4.5f, near);
+	}
+
+	TEST(colored_model, keeps_the_surfaces_of_the_rough_model) {
+		auto walls = halved_room();
+		// 40 by 100, 90 above the floor, in the west half; the frame, 40 cm
+		// long and 120 cm tall, against the north wall in the east half
+		walls[0] = with_opening(walls[0], 30, 40, 100, 90);
+		walls.push_back(at("frame", 130, 20, 0, 40, 120));
+		auto const rough = model_of(walls);
+		auto const colored = colored_of(walls, halves());
+		expect_windings_follow_normals(colored);
+
+		// the same surfaces, only split between more meshes
+		for (auto const& normal : {to_x, from_x, to_z, from_z, up, down}) {
+			EXPECT_NEAR(area_facing(colored, normal), area_facing(rough, normal), near);
+		}
+		EXPECT_EQ(mesh_of(colored, 2), nullptr);
+		EXPECT_EQ(mesh_named(colored, "unassigned"), nullptr);
+
+		// the hole goes through both faces of the north wall, and all of it
+		// belongs to the room, not to the outside
+		auto const* outside = mesh_of(colored, 0);
+		ASSERT_NE(outside, nullptr);
+		EXPECT_NEAR(area_facing(*outside, from_z), 5.5f - 0.4f, near);
+		EXPECT_NEAR(area_facing(*outside, to_x) + area_facing(*outside, from_x), 2 * 5.5f, near);
+		EXPECT_NEAR(area_facing(*outside, up) + area_facing(*outside, down), 0.0f, near);
+	}
+
+	TEST(colored_model, door_without_a_model_is_split_in_halves) {
+		auto const model = colored_of(divided_room(std::nullopt), sides());
+		expect_windings_follow_normals(model);
+		auto const* west = mesh_named(model, "west");
+		auto const* east = mesh_named(model, "east");
+		ASSERT_NE(west, nullptr);
+		ASSERT_NE(east, nullptr);
 
 		for (auto const* room : {west, east}) {
 			EXPECT_NEAR(area_of(*room, 0.0f, up), room_floor + door_floor / 2, near);
 			EXPECT_NEAR(area_of(*room, 2.0f, down), door_floor / 2, near);
+			// the sides of the door, 20 by 200, looking south and north
+			EXPECT_NEAR(area_facing(*room, to_z) + area_facing(*room, from_z), 2 * 2.0f + 0.4f, near);
 		}
-		// the sides of the door, 20 by 200, looking south and north
-		EXPECT_NEAR(area_facing(*west, to_z) + area_facing(*west, from_z), 2 * 2.0f + 0.4f, near);
-		EXPECT_NEAR(area_facing(*east, to_z) + area_facing(*east, from_z), 2 * 2.0f + 0.4f, near);
 	}
 
-	TEST(painted_model, door_with_a_model_goes_to_the_room_across_its_side) {
+	TEST(colored_model, door_with_a_model_goes_to_the_room_across_its_side) {
 		for (auto const [side, name] : {std::pair{wall_side::right, "right"}, std::pair{wall_side::left, "left"}}) {
 			SCOPED_TRACE(name);
-			auto const model = model_of(divided_room(side), painted_model);
+			auto const model = colored_of(divided_room(side), sides());
 			expect_windings_follow_normals(model);
-			auto const [west, east] = sides_of(model);
+			auto const* west = mesh_named(model, "west");
+			auto const* east = mesh_named(model, "east");
 			ASSERT_NE(west, nullptr);
 			ASSERT_NE(east, nullptr);
 
@@ -683,7 +854,7 @@ namespace plans::testing {
 		}
 	}
 
-	TEST(painted_model, sides_of_a_wall_from_another_wall_are_its_own) {
+	TEST(colored_model, sides_of_a_wall_from_another_wall_are_its_own) {
 		// the north wall runs to the west, so the room lies on its left;
 		// the middle wall starts from that side, to the south, so its start
 		// is cut along the face of the north wall, looking the other way.
@@ -698,11 +869,11 @@ namespace plans::testing {
 			middle.openings.front().side = side;
 			walls.push_back(std::move(middle));
 
-			auto const model = model_of(std::move(walls), painted_model);
-			auto const [west, east] = sides_of(model);
+			auto const model = colored_of(std::move(walls), sides());
+			auto const* west = mesh_named(model, "west");
+			auto const* east = mesh_named(model, "east");
 			ASSERT_NE(west, nullptr);
 			ASSERT_NE(east, nullptr);
-			ASSERT_NE(west, east);
 
 			auto const* owner = side == wall_side::right ? east : west;
 			auto const* other = side == wall_side::right ? west : east;
@@ -711,7 +882,7 @@ namespace plans::testing {
 		}
 	}
 
-	TEST(painted_model, door_in_an_outer_wall_belongs_to_the_room) {
+	TEST(colored_model, door_in_an_outer_wall_belongs_to_the_room) {
 		// 40 by 200, in the west half of the north wall, whose left side is
 		// the outside; the side of the model does not matter
 		for (auto const [side, name] : {std::pair{wall_side::right, "right"}, std::pair{wall_side::left, "left"}}) {
@@ -720,44 +891,38 @@ namespace plans::testing {
 			walls[0] = with_opening(walls[0], 30, 40, 200);
 			walls[0].openings.front().model = "exit door";
 			walls[0].openings.front().side = side;
-			auto const model = model_of(std::move(walls), painted_model);
+			auto const model = colored_of(std::move(walls), halves());
 
-			auto const* outside = mesh_of(model, 3);
-			ASSERT_NE(outside, nullptr);
-			auto const inside = area_of(*mesh_of(model, 4), 2.0f, down) + area_of(*mesh_of(model, 5), 2.0f, down);
 			// the head, 40 by 20
-			EXPECT_NEAR(area_of(*outside, 2.0f, down), 0.0f, near);
-			EXPECT_NEAR(inside, 0.08f, near);
+			EXPECT_NEAR(area_of(*mesh_of(model, 0), 2.0f, down), 0.0f, near);
+			EXPECT_NEAR(area_of(*mesh_named(model, "west"), 2.0f, down), 0.08f, near);
 		}
 	}
 
-	TEST(painted_model, walls_above_the_ends_of_a_lower_wall_are_split_along_its_line) {
+	TEST(colored_model, walls_above_the_ends_of_a_lower_wall_are_split_along_its_line) {
 		// a half-wall, 100 cm tall, between the two rooms, from the north
 		// wall to the south one; above it, both show 20 cm more of their
 		// faces, each a chain of its own
 		auto walls = square_room();
 		walls.push_back(at("middle", 100, 10, 90, 180, 100));
-		auto const model = model_of(std::move(walls), painted_model);
+		auto const model = colored_of(std::move(walls), sides());
 		expect_windings_follow_normals(model);
-		auto const [west, east] = sides_of(model);
-		ASSERT_NE(west, nullptr);
-		ASSERT_NE(east, nullptr);
-		EXPECT_EQ(mesh_of(model, 11), nullptr);
+		EXPECT_EQ(mesh_named(model, "unassigned"), nullptr);
 
 		// 80 cm of the north and the south walls, with 10 by 150 above the
 		// half-wall
-		for (auto const* room : {west, east}) {
-			EXPECT_NEAR(area_facing(*room, to_z), 2.0f + 0.15f, near);
-			EXPECT_NEAR(area_facing(*room, from_z), 2.0f + 0.15f, near);
+		for (auto const name : {"west", "east"}) {
+			EXPECT_NEAR(area_named(model, name, to_z), 2.0f + 0.15f, near);
+			EXPECT_NEAR(area_named(model, name, from_z), 2.0f + 0.15f, near);
 		}
 		// nothing of the inside goes to the outside
-		auto const* outside = mesh_of(model, 3);
+		auto const* outside = mesh_of(model, 0);
 		ASSERT_NE(outside, nullptr);
 		EXPECT_NEAR(area_facing(*outside, to_z), 5.5f, near);
 		EXPECT_NEAR(area_facing(*outside, from_z), 5.5f, near);
 	}
 
-	TEST(painted_model, end_of_a_wall_above_a_lower_wall_is_split_along_its_line) {
+	TEST(colored_model, end_of_a_wall_above_a_lower_wall_is_split_along_its_line) {
 		// the half-wall from north to south, 100 cm tall; a full wall
 		// from the east wall cuts the east room in two and ends on the line
 		// of the half-wall, so its end, 20 by 150, shows above it, looking
@@ -765,43 +930,47 @@ namespace plans::testing {
 		auto walls = square_room();
 		walls.push_back(at("middle", 100, 10, 90, 180, 100));
 		walls.push_back(at("cross", 190, 100, 180, 90));
-		auto const model = model_of(std::move(walls), painted_model);
+		auto const model = colored_of(std::move(walls), {
+		                                                    painted_room("west", {"middle", "west"}),
+		                                                    painted_room("north-east", {"cross", "north"}),
+		                                                    painted_room("south-east", {"cross", "south"}),
+		                                                });
 		expect_windings_follow_normals(model);
-		EXPECT_EQ(mesh_of(model, 11), nullptr);
+		EXPECT_EQ(mesh_named(model, "unassigned"), nullptr);
 
 		// the end goes to the rooms north and south of the full wall
-		std::vector<float> ends{};
-		for (auto const& mesh : model.meshes) {
+		auto const end_of = [&](std::string_view name) {
 			auto area = 0.0f;
-			for (size_t index = 0; index + 2 < mesh.indices.size(); index += 3) {
-				auto const& a = mesh.positions[mesh.indices[index]];
-				auto const& b = mesh.positions[mesh.indices[index + 1]];
-				auto const& c = mesh.positions[mesh.indices[index + 2]];
+			auto const* mesh = mesh_named(model, name);
+			if (!mesh) return area;
+			for (size_t index = 0; index + 2 < mesh->indices.size(); index += 3) {
+				auto const& a = mesh->positions[mesh->indices[index]];
+				auto const& b = mesh->positions[mesh->indices[index + 1]];
+				auto const& c = mesh->positions[mesh->indices[index + 2]];
 				auto const at_end = [](glm::vec3 const& v) { return std::abs(v.x - 1.0f) < near && v.y > 1.0f - near; };
 				if (!at_end(a) || !at_end(b) || !at_end(c)) continue;
 				auto const cross = glm::cross(b - a, c - a);
 				if (glm::dot(cross, from_x) > 0.0f) area += glm::length(cross) / 2;
 			}
-			if (area > 0.0f) ends.push_back(area);
-		}
-		ASSERT_EQ(ends.size(), 2u);
-		EXPECT_NEAR(ends[0], 0.15f, near);
-		EXPECT_NEAR(ends[1], 0.15f, near);
+			return area;
+		};
+		EXPECT_NEAR(end_of("north-east"), 0.15f, near);
+		EXPECT_NEAR(end_of("south-east"), 0.15f, near);
+		EXPECT_NEAR(end_of("west"), 0.0f, near);
 	}
 
-	TEST(painted_model, top_of_a_lower_wall_is_split_along_its_line) {
+	TEST(colored_model, top_of_a_lower_wall_is_split_along_its_line) {
 		// a half-wall, 100 cm tall, between the two rooms
 		auto walls = square_room();
 		walls.push_back(at("middle", 100, 10, 90, 180, 100));
-		auto const model = model_of(std::move(walls), painted_model);
+		auto const model = colored_of(std::move(walls), sides());
 		expect_windings_follow_normals(model);
-		auto const [west, east] = sides_of(model);
-		ASSERT_NE(west, nullptr);
-		ASSERT_NE(east, nullptr);
 
 		// 10 by 180 of the top each, and of the ceiling above it, which
 		// spans both rooms
-		for (auto const* room : {west, east}) {
+		for (auto const name : {"west", "east"}) {
+			auto const* room = mesh_named(model, name);
+			ASSERT_NE(room, nullptr);
 			EXPECT_NEAR(area_of(*room, 1.0f, up), 0.18f, near);
 			EXPECT_NEAR(area_of(*room, 2.5f, down), 1.44f + 0.18f, near);
 		}

@@ -74,7 +74,8 @@ namespace house {
 			//  - [x] remove invisible walls
 			//  - [x] add opening holes
 			//  - [ ] build placements, fill requested_models
-			//  - [ ] enumerate and build materials for walls/plinths/moldings
+			//  - [x] enumerate and build materials for walls
+			//  - [ ] enumerate and build materials for plinths/moldings
 			//  - [ ] add texture paths to watcher
 			//  - [ ] update house model (lock)
 
@@ -100,10 +101,10 @@ namespace house {
 
 			if (token.stop_requested()) return;
 
-			// the painted house, which follows, replaces this one; the
+			// the colored house, which follows, replaces this one; the
 			// diagnostics go with both, as a house not taken yet is dropped
 			// for the next one
-			house::loaded painted{
+			house::loaded colored{
 			    .path = main_model.path,
 			    .diagnostics = main_model.diagnostics,
 			    .north = main_model.north,
@@ -117,13 +118,12 @@ namespace house {
 
 			if (token.stop_requested()) return;
 
-			// TODO: replace with the house painted in the materials of the
-			// project, in one go or one material at a time; for now, the
-			// walls of each room in a simulated paint of their own
-			painted.house = plans::painted_model(*layout);
-			if (blueprint.settings.title) painted.house.title = *blueprint.settings.title;
+			// TODO: textures of the tiles, which stand out in magenta for now,
+			// in one go or one material at a time
+			colored.house = plans::colored_model(blueprint, *layout);
+			if (blueprint.settings.title) colored.house.title = *blueprint.settings.title;
 			if (token.stop_requested()) return;
-			main_.post(std::move(painted));
+			main_.post(std::move(colored));
 
 			if (token.stop_requested()) return;
 
