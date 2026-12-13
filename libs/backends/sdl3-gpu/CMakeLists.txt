@@ -93,6 +93,7 @@ if(DOLLHOUSE_TESTING)
     set(TEST_SRCS
         tests/draw_order.test.cpp
         tests/packed_model.test.cpp
+        tests/resource.test.cpp
         tests/shaders.test.cpp
     )
     source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR}/tests FILES ${TEST_SRCS})
