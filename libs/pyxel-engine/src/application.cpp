@@ -281,6 +281,18 @@ namespace pyxel::app {
 		if (ui && layout_) ui->load_layout(*layout_);
 		setup();
 
+		// the UI taking the keyboard (the gamepad's menu or window selector,
+		// Ctrl+Tab) takes the focus from the view, so the locked mouse lets
+		// go, as Esc would not reach it anymore; only a change counts, as
+		// the click locking the mouse takes the focus from the UI a frame
+		// later
+		bool ui_had_keyboard = false;
+		auto const watch_ui_focus = [&] {
+			auto const has_keyboard = ui->wants_keyboard();
+			if (has_keyboard && !ui_had_keyboard) lock_mouse(false);
+			ui_had_keyboard = has_keyboard;
+		};
+
 		auto last = clock::now();
 		auto const frame = [&] {
 			auto const now = clock::now();
@@ -294,6 +306,7 @@ namespace pyxel::app {
 				ui->new_frame(window, dt);
 				draw_ui();
 				ui->end_frame();
+				watch_ui_focus();
 			}
 			renderer.render();
 		};
