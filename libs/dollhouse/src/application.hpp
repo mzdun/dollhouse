@@ -178,12 +178,17 @@ namespace house {
 		// hands the camera over to the scene, after it changes or the
 		// window gets a new size
 		void update_camera();
-		// house_ from the house of the project and the external models
-		// placed in it, the ones loaded so far
-		void assemble_house();
-		// hands house_ over to the scene; with `frame`, puts the camera where
-		// the last run of the project left it, or as reset_camera() does
-		void show_house(bool frame);
+		// The ids of the models in the scene: the house, then the external
+		// models, each after its id from the loader.
+		static constexpr size_t house_scene_id = 0;
+		static constexpr size_t scene_id(size_t external) noexcept { return external + 1; }
+		// the draws of house_, and of the external models loaded so far, at
+		// every node placing them
+		void show_draws();
+		// Hands house_ over to the scene; `alone` drops the other models, the
+		// external ones of an older run. With `frame`, puts the camera where
+		// the last run of the project left it, or as reset_camera() does.
+		void show_house(bool frame, bool alone);
 		// the camera on default_camera_side of house_
 		void frame_house();
 		// hands the sky box of the project over to the scene, or, with none,
@@ -198,13 +203,11 @@ namespace house {
 		void unregister_file_type();
 
 		options options_{};
-		// the house as the loader gave it, where its external models are
-		// placed, and the ones loaded so far, by their ids
-		pyxel::gfx::loaded_model bare_house_{};
+		// the house, where its external models are placed, and the ones
+		// loaded so far, by their ids from the loader
+		pyxel::gfx::loaded_model house_{};
 		std::vector<loaded::flatten_node> placed_{};
 		std::map<size_t, pyxel::gfx::loaded_model> externals_{};
-		// the house shown: bare_house_ with the external models in it
-		pyxel::gfx::loaded_model house_{};
 		unsigned long long project_cookie_{};
 		// the project the camera was last pointed at; a new house of the same
 		// project leaves the camera where it is

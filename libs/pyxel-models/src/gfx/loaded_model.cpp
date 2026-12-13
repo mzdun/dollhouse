@@ -7,7 +7,6 @@
 #include <optional>
 #include <pyxel/gfx/loaded_model.hpp>
 #include <pyxel/gfx/transform.hpp>
-#include <string>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -261,58 +260,6 @@ namespace pyxel::gfx {
 			if (reached[index]) result[index] = *reached[index];
 		}
 		return result;
-	}
-
-	loaded_model::parts loaded_model::add_parts(loaded_model const& other) {
-		parts const result{.meshes = meshes.size(), .materials = materials.size(), .images = images.size()};
-
-		images.insert(images.end(), other.images.begin(), other.images.end());
-		for (auto item : other.materials) {
-			for (auto* texture : {&item.base_color_texture, &item.metallic_roughness_texture, &item.occlusion_texture,
-			                      &item.emissive_texture, &item.normal_texture}) {
-				if (*texture) (*texture)->image += result.images;
-			}
-			materials.push_back(std::move(item));
-		}
-		for (auto item : other.meshes) {
-			item.material += result.materials;
-			meshes.push_back(std::move(item));
-		}
-		return result;
-	}
-
-	size_t loaded_model::place(loaded_model const& other, parts const& at, glm::mat4 const& local, std::string name) {
-		if (nodes.empty()) nodes.emplace_back();
-
-		auto const placed = nodes.size();
-		nodes.push_back({.parent = 0, .name = std::move(name), .local = local});
-
-		// the nodes of `other` follow, the root of it under the new child
-		auto const first = nodes.size();
-		auto const first_light = lights.size();
-		for (auto item : other.nodes) {
-			item.parent = item.parent ? *item.parent + first : placed;
-			for (auto& mesh : item.meshes)
-				mesh += at.meshes;
-			for (auto& light : item.lights)
-				light += first_light;
-			nodes.push_back(std::move(item));
-		}
-		for (auto item : other.lights) {
-			item.node += first;
-			lights.push_back(std::move(item));
-		}
-
-		auto const moved = [first](std::optional<size_t>& node) {
-			if (node) *node += first;
-		};
-		for (auto item : other.objects) {
-			std::ranges::for_each(item.nodes, moved);
-			std::ranges::for_each(item.glowing, moved);
-			if (item.light) *item.light += first_light;
-			objects.push_back(std::move(item));
-		}
-		return placed;
 	}
 
 	void loaded_model::resolve(interactions::loaded_objects loaded) {

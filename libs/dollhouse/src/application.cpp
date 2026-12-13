@@ -222,15 +222,14 @@ namespace house {
 				if (auto* next = std::get_if<loaded>(&*model)) {
 					// the external models come after the house of their run
 					if (first_of_run) externals_.clear();
-					bare_house_ = std::move(next->house);
+					house_ = std::move(next->house);
 					placed_ = std::move(next->openings_room.nodes);
 					for (auto& room : next->rooms) {
 						std::ranges::move(room.nodes, std::back_inserter(placed_));
 					}
-					assemble_house();
 					// for the sky box, which comes next
 					north_ = next->north;
-					show_house(framed_project_ != path);
+					show_house(framed_project_ != path, first_of_run);
 					framed_project_ = path;
 					update_title();
 					if (first_of_run) log_.note(std::format("[Load] {}", pyxel::as_str(path.u8string())));
@@ -278,6 +277,8 @@ namespace house {
 							log_.warning(std::format("[Model] {}: {}", name, line.text));
 						}
 					}
+					// uploaded alone, next to the house
+					if (scene_) scene_->add_model(scene_id(next->id), next->model);
 					externals_.insert_or_assign(next->id, std::move(next->model));
 					added = true;
 				} else {
@@ -286,10 +287,7 @@ namespace house {
 					log_.warning(std::format("[Model] {}: {}", pyxel::as_str(error.path.u8string()), error.message));
 				}
 			}
-			if (added) {
-				assemble_house();
-				show_house(false);
-			}
+			if (added) show_draws();
 		}
 
 		if (camera_changed_ || pixel_size() != frame_size_) update_camera();
@@ -706,20 +704,30 @@ namespace house {
 		}
 	}  // namespace
 
-	void application::assemble_house() {
-		house_ = bare_house_;
-		for (auto const& [id, model] : externals_) {
-			auto const parts = house_.add_parts(model);
-			for (auto const& node : placed_) {
-				if (node.model == id) house_.place(model, parts, node.position, node.name);
-			}
+	void application::show_draws() {
+		if (!scene_) return;
+		auto draws = pyxel::draw_list(house_);
+		for (auto const& node : placed_) {
+			auto const it = externals_.find(node.model);
+			if (it == externals_.end()) continue;
+			auto placed = pyxel::draw_list(it->second);
+			pyxel::place_draws(placed, node.position, scene_id(node.model));
+			draws.insert(draws.end(), placed.begin(), placed.end());
 		}
+		scene_->set_draws(std::move(draws));
 	}
 
-	void application::show_house(bool frame) {
+	void application::show_house(bool frame, bool alone) {
 		if (!scene_) return;
-		scene_->set_model(house_);
-		scene_->set_draws(pyxel::draw_list(house_));
+		if (alone) {
+			scene_->set_model(house_);
+			// none, after a new run, which drops them
+			for (auto const& [id, model] : externals_)
+				scene_->add_model(scene_id(id), model);
+		} else {
+			scene_->add_model(house_scene_id, house_);
+		}
+		show_draws();
 
 		camera_changed_ = true;
 		if (frame && options_.project_path) {
