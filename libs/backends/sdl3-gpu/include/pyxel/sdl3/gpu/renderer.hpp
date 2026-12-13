@@ -13,6 +13,8 @@
 #include <vector>
 
 namespace pyxel::sdl3::gpu {
+	// GCOV_EXCL_START -- nothing in here runs without an SDL_GPUDevice, and the
+	// tests have none: the CI runners have no GPU to make one with
 	// what a pass draws into
 	enum class pass_target {
 		// The scene target of the renderer: a floating-point texture, in
@@ -189,4 +191,5 @@ namespace pyxel::sdl3::gpu {
 		SDL_GPUTexture* ui_texture_{};
 		std::vector<pass*> passes_{};
 	};
+	// GCOV_EXCL_STOP
 }  // namespace pyxel::sdl3::gpu

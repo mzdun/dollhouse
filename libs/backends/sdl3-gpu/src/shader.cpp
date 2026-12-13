@@ -8,6 +8,8 @@
 #include <stdexcept>
 
 namespace pyxel::sdl3::gpu {
+	// GCOV_EXCL_START -- nothing in here runs without an SDL_GPUDevice, and the
+	// tests have none: the CI runners have no GPU to make one with
 	shader_ptr create_shader(SDL_GPUDevice* device,
 	                         compiled_shader const& shader,
 	                         SDL_GPUShaderStage stage,
@@ -85,4 +87,5 @@ namespace pyxel::sdl3::gpu {
 		if (!result) throw_error("SDL_CreateGPUSampler");
 		return result;
 	}
+	// GCOV_EXCL_STOP
 }  // namespace pyxel::sdl3::gpu

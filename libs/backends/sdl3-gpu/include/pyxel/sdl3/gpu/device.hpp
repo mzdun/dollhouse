@@ -6,6 +6,8 @@
 #include <pyxel/sdl3/handles.hpp>
 
 namespace pyxel::sdl3::gpu {
+	// GCOV_EXCL_START -- nothing in here runs without an SDL_GPUDevice, and the
+	// tests have none: the CI runners have no GPU to make one with
 	using device_ptr = c_ptr<SDL_GPUDevice, SDL_DestroyGPUDevice>;
 	static_assert(sizeof(device_ptr) == sizeof(SDL_GPUDevice*));
 
@@ -30,4 +32,5 @@ namespace pyxel::sdl3::gpu {
 		SDL_GPUDevice* device_;
 		SDL_Window* window_;
 	};
+	// GCOV_EXCL_STOP
 }  // namespace pyxel::sdl3::gpu

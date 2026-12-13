@@ -13,6 +13,8 @@
 #include "shader.hpp"
 
 namespace pyxel::sdl3::gpu {
+	// GCOV_EXCL_START -- nothing in here runs without an SDL_GPUDevice, and the
+	// tests have none: the CI runners have no GPU to make one with
 	namespace {
 		// one channel is enough, if the device can draw into it
 		SDL_GPUTextureFormat best_mask_format(SDL_GPUDevice* device) {
@@ -164,4 +166,5 @@ namespace pyxel::sdl3::gpu {
 		SDL_BindGPUFragmentSamplers(target, 0, &binding, 1);
 		SDL_DrawGPUPrimitives(target, 3, 1, 0, 0);
 	}
+	// GCOV_EXCL_STOP
 }  // namespace pyxel::sdl3::gpu

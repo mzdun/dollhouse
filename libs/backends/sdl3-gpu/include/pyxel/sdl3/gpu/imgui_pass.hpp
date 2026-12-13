@@ -7,6 +7,8 @@
 #include <pyxel/sdl3/gpu/renderer.hpp>
 
 namespace pyxel::sdl3::gpu {
+	// GCOV_EXCL_START -- nothing in here runs without an SDL_GPUDevice, and the
+	// tests have none: the CI runners have no GPU to make one with
 	// draws ImGui::GetDrawData() of the current ImGui context with
 	// imgui_impl_sdlgpu3, in renderer::ui_format(): on the screen, for the
 	// SDR output, or into the UI layer, for the HDR ones, which a
@@ -29,4 +31,5 @@ namespace pyxel::sdl3::gpu {
 		init_guard<ImGui_ImplSDLGPU3_Shutdown> backend_;
 		ImDrawData* draw_data_{};
 	};
+	// GCOV_EXCL_STOP
 }  // namespace pyxel::sdl3::gpu

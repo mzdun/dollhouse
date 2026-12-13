@@ -17,6 +17,8 @@
 #include <vector>
 
 namespace pyxel::sdl3::gpu {
+	// GCOV_EXCL_START -- nothing in here runs without an SDL_GPUDevice, and the
+	// tests have none: the CI runners have no GPU to make one with
 	// Draws the meshes of a model with the scene shaders (the metallic/
 	// roughness materials of glTF 2, lit by the sun, the lights of the model
 	// and the ambient light, with no shadows),
@@ -119,4 +121,5 @@ namespace pyxel::sdl3::gpu {
 		std::vector<pyxel::antialiasing> modes_{};
 		pyxel::antialiasing antialiasing_{pyxel::antialiasing::off};
 	};
+	// GCOV_EXCL_STOP
 }  // namespace pyxel::sdl3::gpu

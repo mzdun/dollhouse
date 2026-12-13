@@ -9,6 +9,8 @@
 #include <pyxel/sdl3/gpu/resource.hpp>
 
 namespace pyxel::sdl3::gpu {
+	// GCOV_EXCL_START -- nothing in here runs without an SDL_GPUDevice, and the
+	// tests have none: the CI runners have no GPU to make one with
 	// Temporal Anti-Aliasing: blends the scene target of each frame, drawn
 	// with a jitter of the projection (see jitter()), into a history of the
 	// frames before, reprojected by the depth buffer and the camera of the
@@ -71,4 +73,5 @@ namespace pyxel::sdl3::gpu {
 		glm::vec2 jitter_{};
 		SDL_GPUTexture* resolved_{};
 	};
+	// GCOV_EXCL_STOP
 }  // namespace pyxel::sdl3::gpu

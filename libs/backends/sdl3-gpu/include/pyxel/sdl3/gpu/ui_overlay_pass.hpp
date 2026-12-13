@@ -7,6 +7,8 @@
 #include <pyxel/sdl3/gpu/resource.hpp>
 
 namespace pyxel::sdl3::gpu {
+	// GCOV_EXCL_START -- nothing in here runs without an SDL_GPUDevice, and the
+	// tests have none: the CI runners have no GPU to make one with
 	// Blends the UI layer of the renderer over the screen, for an HDR
 	// output: the sRGB of the UI, decoded, with its white at the paper white
 	// (see renderer::levels()), encoded for the screen. Draws nothing in a
@@ -32,4 +34,5 @@ namespace pyxel::sdl3::gpu {
 		graphics_pipeline_ptr pipeline_;
 		sampler_ptr sampler_;
 	};
+	// GCOV_EXCL_STOP
 }  // namespace pyxel::sdl3::gpu

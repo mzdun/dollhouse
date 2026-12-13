@@ -37,6 +37,8 @@
 #endif
 
 namespace pyxel::sdl3::gpu {
+	// GCOV_EXCL_START -- nothing in here runs without an SDL_GPUDevice, and the
+	// tests have none: the CI runners have no GPU to make one with
 	namespace {
 		enum class blending { opaque, transparent };
 
@@ -992,4 +994,5 @@ namespace pyxel::sdl3::gpu {
 			SDL_DrawGPUIndexedPrimitives(target, mesh.index_count, 1, mesh.first_index, mesh.vertex_offset, 0);
 		}
 	}
+	// GCOV_EXCL_STOP
 }  // namespace pyxel::sdl3::gpu

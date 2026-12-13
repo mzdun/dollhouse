@@ -5,6 +5,8 @@
 #include <stdexcept>
 
 namespace pyxel::sdl3::gpu {
+	// GCOV_EXCL_START -- nothing in here runs without an SDL_GPUDevice, and the
+	// tests have none: the CI runners have no GPU to make one with
 	namespace {
 		bool init(renderer const& target) {
 			ImGui_ImplSDLGPU3_InitInfo info{};
@@ -48,4 +50,5 @@ namespace pyxel::sdl3::gpu {
 		if (draw_data_) ImGui_ImplSDLGPU3_RenderDrawData(draw_data_, commands, target);
 		draw_data_ = nullptr;
 	}
+	// GCOV_EXCL_STOP
 }  // namespace pyxel::sdl3::gpu

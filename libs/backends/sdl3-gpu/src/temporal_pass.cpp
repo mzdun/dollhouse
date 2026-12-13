@@ -9,6 +9,8 @@
 #include "temporal_uniforms.hpp"
 
 namespace pyxel::sdl3::gpu {
+	// GCOV_EXCL_START -- nothing in here runs without an SDL_GPUDevice, and the
+	// tests have none: the CI runners have no GPU to make one with
 	namespace {
 		// the share of each new frame in the history: about the last ten
 		// frames show in it, enough for the eight offsets of the jitter
@@ -130,4 +132,5 @@ namespace pyxel::sdl3::gpu {
 		history_valid_ = true;
 		previous_clip_from_world_ = clip_from_world_;
 	}
+	// GCOV_EXCL_STOP
 }  // namespace pyxel::sdl3::gpu
