@@ -49,12 +49,13 @@ namespace plans::testing {
 		}
 
 		// walls 20 cm wide and 250 cm tall, unless they say otherwise
-		pyxel::gfx::loaded_model model_of(std::vector<wall> walls) {
+		pyxel::gfx::loaded_model model_of(std::vector<wall> walls,
+		                                  pyxel::gfx::loaded_model (*build)(floor_layout const&) = rough_model) {
 			blueprint bp{};
 			bp.settings.defaults.wall_width = as_cm(20);
 			bp.settings.defaults.wall_height = as_cm(250);
 			bp.floor_plan.walls = std::move(walls);
-			return rough_model(lay_out(bp));
+			return build(lay_out(bp));
 		}
 
 		std::vector<wall> square_room() {
@@ -145,6 +146,33 @@ namespace plans::testing {
 				if (same(item.low_A, low_A) && same(item.high_B, high_B)) return item;
 			}
 			return std::nullopt;
+		}
+
+		// the mesh of the given material, if there is one
+		pyxel::gfx::loaded_model::mesh const* mesh_of(pyxel::gfx::loaded_model const& model, size_t material) {
+			for (auto const& mesh : model.meshes) {
+				if (mesh.material == material) return &mesh;
+			}
+			return nullptr;
+		}
+
+		// the area, in square meters, of every triangle of the model looking
+		// the given way
+		float area_facing(pyxel::gfx::loaded_model const& model, glm::vec3 const& normal) {
+			auto result = 0.0f;
+			for (auto const& mesh : model.meshes) {
+				result += area_facing(mesh, normal);
+			}
+			return result;
+		}
+
+		// the square room, cut in two by an invisible wall from north to
+		// south, 100 cm from either side; no room selects them, so the
+		// layout has the outside and the two areas
+		std::vector<wall> halved_room() {
+			auto walls = square_room();
+			walls.push_back(invisible("knife", 100, 10, 90, 180));
+			return walls;
 		}
 	}  // namespace
 
@@ -495,5 +523,287 @@ namespace plans::testing {
 		ASSERT_EQ(model.nodes.size(), 1u);
 		EXPECT_TRUE(model.nodes.front().meshes.empty());
 		EXPECT_TRUE(model.meshes.empty());
+	}
+
+	TEST(painted_model, paints_follow_the_rough_materials) {
+		auto const model = model_of(halved_room(), painted_model);
+		ASSERT_EQ(model.materials.size(), 3u + 8u + 1u);
+		EXPECT_EQ(model.materials[0].name, "walls");
+		EXPECT_EQ(model.materials[3].name, "paint #00afff");
+		EXPECT_EQ(model.materials[10].name, "paint #ff0000");
+		EXPECT_EQ(model.materials[11].name, "unassigned");
+		EXPECT_EQ(model.materials[11].base_color, (glm::vec4{1.0f, 0.0f, 1.0f, 1.0f}));
+
+		// linear, from the sRGB of the greenprint
+		auto const& first = model.materials[3].base_color;
+		EXPECT_NEAR(first.r, 0.0f, near);
+		EXPECT_NEAR(first.g, 0.4287f, near);
+		EXPECT_NEAR(first.b, 1.0f, near);
+		EXPECT_NEAR(first.a, 1.0f, near);
+	}
+
+	TEST(painted_model, each_area_has_a_paint_of_its_own) {
+		auto const model = model_of(halved_room(), painted_model);
+		expect_windings_follow_normals(model);
+
+		// the plugs stay; everything else goes to the paints of the outside
+		// and of the two areas
+		EXPECT_EQ(mesh_of(model, 0), nullptr);
+		EXPECT_EQ(mesh_of(model, 2), nullptr);
+		ASSERT_NE(mesh_of(model, 1), nullptr);
+		auto const* outside = mesh_of(model, 3);
+		auto const* first = mesh_of(model, 4);
+		auto const* second = mesh_of(model, 5);
+		ASSERT_NE(outside, nullptr);
+		ASSERT_NE(first, nullptr);
+		ASSERT_NE(second, nullptr);
+		EXPECT_EQ(model.meshes.size(), 4u);
+		EXPECT_EQ(model.nodes.front().meshes, (std::vector<size_t>{0, 1, 2, 3}));
+
+		// 220 cm along the outside of every wall, with no floor and no
+		// ceiling
+		for (auto const& normal : {to_x, from_x, to_z, from_z}) {
+			EXPECT_NEAR(area_facing(*outside, normal), 5.5f, near);
+		}
+		EXPECT_NEAR(area_facing(*outside, up) + area_facing(*outside, down), 0.0f, near);
+
+		// each area has its own half of the north and the south walls, one
+		// of the east and the west walls, and its half of the floor and of
+		// the ceiling, 90 by 180
+		for (auto const* half : {first, second}) {
+			EXPECT_NEAR(area_facing(*half, to_z), 2.25f, near);
+			EXPECT_NEAR(area_facing(*half, from_z), 2.25f, near);
+			EXPECT_NEAR(area_facing(*half, to_x) + area_facing(*half, from_x), 4.5f, near);
+			EXPECT_NEAR(area_of(*half, 0.0f, up), 1.62f, near);
+			EXPECT_NEAR(area_of(*half, 2.5f, down), 1.62f, near);
+		}
+		EXPECT_NEAR(area_facing(*first, to_x) + area_facing(*second, to_x), 4.5f, near);
+	}
+
+	TEST(painted_model, keeps_the_surfaces_of_the_rough_model) {
+		auto walls = halved_room();
+		// 40 by 100, 90 above the floor, in the west half; the frame, 40 cm
+		// long and 120 cm tall, against the north wall in the east half
+		walls[0] = with_opening(walls[0], 30, 40, 100, 90);
+		walls.push_back(at("frame", 130, 20, 0, 40, 120));
+		auto const rough = model_of(walls);
+		auto const painted = model_of(walls, painted_model);
+		expect_windings_follow_normals(painted);
+
+		// the same surfaces, only split between more meshes
+		for (auto const& normal : {to_x, from_x, to_z, from_z, up, down}) {
+			EXPECT_NEAR(area_facing(painted, normal), area_facing(rough, normal), near);
+		}
+		EXPECT_EQ(mesh_of(painted, 0), nullptr);
+		EXPECT_EQ(mesh_of(painted, 2), nullptr);
+
+		// the hole goes through both faces of the north wall, and all of it
+		// belongs to the room, not to the outside
+		auto const* outside = mesh_of(painted, 3);
+		ASSERT_NE(outside, nullptr);
+		EXPECT_NEAR(area_facing(*outside, from_z), 5.5f - 0.4f, near);
+		EXPECT_NEAR(area_facing(*outside, to_x) + area_facing(*outside, from_x), 2 * 5.5f, near);
+		EXPECT_NEAR(area_facing(*outside, up) + area_facing(*outside, down), 0.0f, near);
+	}
+
+	namespace {
+		// the square room, cut in two by a wall from north to south, 20 cm
+		// wide, from 90 to 110; its left side is the east one
+		std::vector<wall> divided_room(std::optional<wall_side> door_side) {
+			auto walls = square_room();
+			// 80 by 200, 50 from the north wall
+			auto middle = with_opening(at("middle", 100, 10, 90, 180), 50, 80, 200);
+			if (door_side) {
+				middle.openings.front().model = "door";
+				middle.openings.front().side = *door_side;
+			}
+			walls.push_back(std::move(middle));
+			return walls;
+		}
+
+		struct sides {
+			pyxel::gfx::loaded_model::mesh const* west{};
+			pyxel::gfx::loaded_model::mesh const* east{};
+		};
+
+		// the west room looks at the inner face of the west wall, the east
+		// one at the inner face of the east wall
+		sides sides_of(pyxel::gfx::loaded_model const& model) {
+			sides result{};
+			for (auto const& mesh : model.meshes) {
+				if (mesh.material <= 3) continue;
+				if (area_facing(mesh, to_x) > 4.5f - near) result.west = &mesh;
+				if (area_facing(mesh, from_x) > 4.5f - near) result.east = &mesh;
+			}
+			return result;
+		}
+
+		// the floor of each room is 80 by 180, the floor of the door 80 by
+		// 20, and so is its head
+		constexpr float room_floor = 1.44f;
+		constexpr float door_floor = 0.16f;
+	}  // namespace
+
+	TEST(painted_model, door_without_a_model_is_split_in_halves) {
+		auto const model = model_of(divided_room(std::nullopt), painted_model);
+		expect_windings_follow_normals(model);
+		auto const [west, east] = sides_of(model);
+		ASSERT_NE(west, nullptr);
+		ASSERT_NE(east, nullptr);
+		ASSERT_NE(west, east);
+
+		for (auto const* room : {west, east}) {
+			EXPECT_NEAR(area_of(*room, 0.0f, up), room_floor + door_floor / 2, near);
+			EXPECT_NEAR(area_of(*room, 2.0f, down), door_floor / 2, near);
+		}
+		// the sides of the door, 20 by 200, looking south and north
+		EXPECT_NEAR(area_facing(*west, to_z) + area_facing(*west, from_z), 2 * 2.0f + 0.4f, near);
+		EXPECT_NEAR(area_facing(*east, to_z) + area_facing(*east, from_z), 2 * 2.0f + 0.4f, near);
+	}
+
+	TEST(painted_model, door_with_a_model_goes_to_the_room_across_its_side) {
+		for (auto const [side, name] : {std::pair{wall_side::right, "right"}, std::pair{wall_side::left, "left"}}) {
+			SCOPED_TRACE(name);
+			auto const model = model_of(divided_room(side), painted_model);
+			expect_windings_follow_normals(model);
+			auto const [west, east] = sides_of(model);
+			ASSERT_NE(west, nullptr);
+			ASSERT_NE(east, nullptr);
+
+			// set into the right side, the door opens into the room on the
+			// left of the wall, the east one
+			auto const* owner = side == wall_side::right ? east : west;
+			auto const* other = side == wall_side::right ? west : east;
+			EXPECT_NEAR(area_of(*owner, 0.0f, up), room_floor + door_floor, near);
+			EXPECT_NEAR(area_of(*owner, 2.0f, down), door_floor, near);
+			EXPECT_NEAR(area_facing(*owner, to_z) + area_facing(*owner, from_z), 2 * 2.0f + 2 * 0.4f, near);
+			EXPECT_NEAR(area_of(*other, 0.0f, up), room_floor, near);
+			EXPECT_NEAR(area_of(*other, 2.0f, down), 0.0f, near);
+			EXPECT_NEAR(area_facing(*other, to_z) + area_facing(*other, from_z), 2 * 2.0f, near);
+		}
+	}
+
+	TEST(painted_model, sides_of_a_wall_from_another_wall_are_its_own) {
+		// the north wall runs to the west, so the room lies on its left;
+		// the middle wall starts from that side, to the south, so its start
+		// is cut along the face of the north wall, looking the other way.
+		// Its left side is still the east one, looking along it.
+		for (auto const [side, name] : {std::pair{wall_side::right, "right"}, std::pair{wall_side::left, "left"}}) {
+			SCOPED_TRACE(name);
+			auto walls = square_room();
+			walls[0] = at("north", 210, 0, 180, 220);
+			auto middle = with_opening(at("middle", 0, 0, 90, 190), 50, 80, 200);
+			middle.origin = wall_reference{.from = "north", .side = wall_side::left, .offset = as_cm(90)};
+			middle.openings.front().model = "door";
+			middle.openings.front().side = side;
+			walls.push_back(std::move(middle));
+
+			auto const model = model_of(std::move(walls), painted_model);
+			auto const [west, east] = sides_of(model);
+			ASSERT_NE(west, nullptr);
+			ASSERT_NE(east, nullptr);
+			ASSERT_NE(west, east);
+
+			auto const* owner = side == wall_side::right ? east : west;
+			auto const* other = side == wall_side::right ? west : east;
+			EXPECT_NEAR(area_of(*owner, 2.0f, down), door_floor, near);
+			EXPECT_NEAR(area_of(*other, 2.0f, down), 0.0f, near);
+		}
+	}
+
+	TEST(painted_model, door_in_an_outer_wall_belongs_to_the_room) {
+		// 40 by 200, in the west half of the north wall, whose left side is
+		// the outside; the side of the model does not matter
+		for (auto const [side, name] : {std::pair{wall_side::right, "right"}, std::pair{wall_side::left, "left"}}) {
+			SCOPED_TRACE(name);
+			auto walls = halved_room();
+			walls[0] = with_opening(walls[0], 30, 40, 200);
+			walls[0].openings.front().model = "exit door";
+			walls[0].openings.front().side = side;
+			auto const model = model_of(std::move(walls), painted_model);
+
+			auto const* outside = mesh_of(model, 3);
+			ASSERT_NE(outside, nullptr);
+			auto const inside = area_of(*mesh_of(model, 4), 2.0f, down) + area_of(*mesh_of(model, 5), 2.0f, down);
+			// the head, 40 by 20
+			EXPECT_NEAR(area_of(*outside, 2.0f, down), 0.0f, near);
+			EXPECT_NEAR(inside, 0.08f, near);
+		}
+	}
+
+	TEST(painted_model, walls_above_the_ends_of_a_lower_wall_are_split_along_its_line) {
+		// a half-wall, 100 cm tall, between the two rooms, from the north
+		// wall to the south one; above it, both show 20 cm more of their
+		// faces, each a chain of its own
+		auto walls = square_room();
+		walls.push_back(at("middle", 100, 10, 90, 180, 100));
+		auto const model = model_of(std::move(walls), painted_model);
+		expect_windings_follow_normals(model);
+		auto const [west, east] = sides_of(model);
+		ASSERT_NE(west, nullptr);
+		ASSERT_NE(east, nullptr);
+		EXPECT_EQ(mesh_of(model, 11), nullptr);
+
+		// 80 cm of the north and the south walls, with 10 by 150 above the
+		// half-wall
+		for (auto const* room : {west, east}) {
+			EXPECT_NEAR(area_facing(*room, to_z), 2.0f + 0.15f, near);
+			EXPECT_NEAR(area_facing(*room, from_z), 2.0f + 0.15f, near);
+		}
+		// nothing of the inside goes to the outside
+		auto const* outside = mesh_of(model, 3);
+		ASSERT_NE(outside, nullptr);
+		EXPECT_NEAR(area_facing(*outside, to_z), 5.5f, near);
+		EXPECT_NEAR(area_facing(*outside, from_z), 5.5f, near);
+	}
+
+	TEST(painted_model, end_of_a_wall_above_a_lower_wall_is_split_along_its_line) {
+		// the half-wall from north to south, 100 cm tall; a full wall
+		// from the east wall cuts the east room in two and ends on the line
+		// of the half-wall, so its end, 20 by 150, shows above it, looking
+		// west, over the half of the half-wall next to the west room
+		auto walls = square_room();
+		walls.push_back(at("middle", 100, 10, 90, 180, 100));
+		walls.push_back(at("cross", 190, 100, 180, 90));
+		auto const model = model_of(std::move(walls), painted_model);
+		expect_windings_follow_normals(model);
+		EXPECT_EQ(mesh_of(model, 11), nullptr);
+
+		// the end goes to the rooms north and south of the full wall
+		std::vector<float> ends{};
+		for (auto const& mesh : model.meshes) {
+			auto area = 0.0f;
+			for (size_t index = 0; index + 2 < mesh.indices.size(); index += 3) {
+				auto const& a = mesh.positions[mesh.indices[index]];
+				auto const& b = mesh.positions[mesh.indices[index + 1]];
+				auto const& c = mesh.positions[mesh.indices[index + 2]];
+				auto const at_end = [](glm::vec3 const& v) { return std::abs(v.x - 1.0f) < near && v.y > 1.0f - near; };
+				if (!at_end(a) || !at_end(b) || !at_end(c)) continue;
+				auto const cross = glm::cross(b - a, c - a);
+				if (glm::dot(cross, from_x) > 0.0f) area += glm::length(cross) / 2;
+			}
+			if (area > 0.0f) ends.push_back(area);
+		}
+		ASSERT_EQ(ends.size(), 2u);
+		EXPECT_NEAR(ends[0], 0.15f, near);
+		EXPECT_NEAR(ends[1], 0.15f, near);
+	}
+
+	TEST(painted_model, top_of_a_lower_wall_is_split_along_its_line) {
+		// a half-wall, 100 cm tall, between the two rooms
+		auto walls = square_room();
+		walls.push_back(at("middle", 100, 10, 90, 180, 100));
+		auto const model = model_of(std::move(walls), painted_model);
+		expect_windings_follow_normals(model);
+		auto const [west, east] = sides_of(model);
+		ASSERT_NE(west, nullptr);
+		ASSERT_NE(east, nullptr);
+
+		// 10 by 180 of the top each, and of the ceiling above it, which
+		// spans both rooms
+		for (auto const* room : {west, east}) {
+			EXPECT_NEAR(area_of(*room, 1.0f, up), 0.18f, near);
+			EXPECT_NEAR(area_of(*room, 2.5f, down), 1.44f + 0.18f, near);
+		}
 	}
 }  // namespace plans::testing
