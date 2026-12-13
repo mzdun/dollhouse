@@ -40,10 +40,13 @@ namespace pyxel::sdl3::gpu {
 		// drawn already, with the alpha of the material, leaving 1 - alpha of
 		// what showed through before, and tests the depth without writing it,
 		// so the semi-transparent meshes do not hide each other.
+		// With `mirrored`, for the meshes a mirroring matrix turns inside
+		// out, the clockwise triangles face the camera.
 		graphics_pipeline_ptr create_pipeline(renderer const& target,
 		                                      SDL_GPUShader* vertex,
 		                                      SDL_GPUShader* fragment,
-		                                      blending mode) {
+		                                      blending mode,
+		                                      bool mirrored) {
 			auto* const device = target.device();
 
 			SDL_GPUVertexBufferDescription buffer{};
@@ -92,7 +95,8 @@ namespace pyxel::sdl3::gpu {
 			info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
 			info.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
 			info.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_BACK;
-			info.rasterizer_state.front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE;
+			info.rasterizer_state.front_face =
+			    mirrored ? SDL_GPU_FRONTFACE_CLOCKWISE : SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE;
 			// the depth buffer is cleared to 1, the far plane of a ZO projection
 			info.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS;
 			info.depth_stencil_state.enable_depth_test = true;
@@ -135,9 +139,16 @@ namespace pyxel::sdl3::gpu {
 			return result;
 		}
 
+		// the scene pipelines, for the meshes as they are, and turned inside
+		// out by a mirroring matrix (see mirrored())
+		struct scene_pipelines {
+			graphics_pipeline_ptr as_is;
+			graphics_pipeline_ptr mirrored;
+		};
+
 		struct pipelines {
-			graphics_pipeline_ptr opaque;
-			graphics_pipeline_ptr transparent;
+			scene_pipelines opaque;
+			scene_pipelines transparent;
 			graphics_pipeline_ptr sky;
 		};
 
@@ -149,8 +160,10 @@ namespace pyxel::sdl3::gpu {
 			                                    scene::fragment_uniforms, scene::fragment_samplers);
 			// the pipelines keep what they need; the shaders go
 			return {
-			    .opaque = create_pipeline(target, vertex.get(), fragment.get(), blending::opaque),
-			    .transparent = create_pipeline(target, vertex.get(), fragment.get(), blending::transparent),
+			    .opaque = {create_pipeline(target, vertex.get(), fragment.get(), blending::opaque, false),
+			               create_pipeline(target, vertex.get(), fragment.get(), blending::opaque, true)},
+			    .transparent = {create_pipeline(target, vertex.get(), fragment.get(), blending::transparent, false),
+			                    create_pipeline(target, vertex.get(), fragment.get(), blending::transparent, true)},
 			    .sky = create_sky_pipeline(target),
 			};
 		}
@@ -608,10 +621,10 @@ namespace pyxel::sdl3::gpu {
 		SDL_GPUTextureSamplerBinding binding_of(std::optional<loaded_model::texture> const& texture,
 		                                        std::vector<texture_ptr> const& images);
 		// the draws of `items`, which order_draws() checked, with one
-		// of the pipelines
+		// pair of the pipelines, each draw with the one for its matrix
 		void draw(SDL_GPUCommandBuffer* commands,
 		          SDL_GPURenderPass* target,
-		          SDL_GPUGraphicsPipeline* with,
+		          scene_pipelines const& with,
 		          std::span<size_t const> items) const;
 	};
 
@@ -924,17 +937,19 @@ namespace pyxel::sdl3::gpu {
 
 		// the opaque meshes first, filling the depth buffer, then the
 		// semi-transparent ones over them
-		current.draw(commands, target, current.pipeline.opaque.get(), order.opaque);
-		current.draw(commands, target, current.pipeline.transparent.get(), order.transparent);
+		current.draw(commands, target, current.pipeline.opaque, order.opaque);
+		current.draw(commands, target, current.pipeline.transparent, order.transparent);
 	}
 
 	void scene_pass::state::draw(SDL_GPUCommandBuffer* commands,
 	                             SDL_GPURenderPass* target,
-	                             SDL_GPUGraphicsPipeline* with,
+	                             scene_pipelines const& with,
 	                             std::span<size_t const> items) const {
 		if (items.empty()) return;
 
-		SDL_BindGPUGraphicsPipeline(target, with);
+		// bound again only when a draw needs the other one
+		SDL_GPUGraphicsPipeline* bound = with.as_is.get();
+		SDL_BindGPUGraphicsPipeline(target, bound);
 
 		// the tables of the area lights and the sky, the same for every draw
 		std::array<SDL_GPUTextureSamplerBinding, scene::fragment_samplers - scene::material_samplers> const tables{{
@@ -956,6 +971,12 @@ namespace pyxel::sdl3::gpu {
 		for (auto const index : items) {
 			auto const& draw = draws[index];
 			auto const& mesh = meshes[draw.mesh];
+
+			auto* const wanted = mirrored(draw.world_from_model) ? with.mirrored.get() : with.as_is.get();
+			if (wanted != bound) {
+				bound = wanted;
+				SDL_BindGPUGraphicsPipeline(target, bound);
+			}
 
 			scene::draw_uniforms const uniforms{
 			    .clip_from_model = frame_clip_from_world * draw.world_from_model,

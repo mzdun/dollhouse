@@ -8,6 +8,10 @@
 #include <vector>
 
 namespace pyxel::sdl3::gpu {
+	bool mirrored(glm::mat4 const& world_from_model) noexcept {
+		return glm::determinant(glm::mat3{world_from_model}) < 0.0f;
+	}
+
 	draw_order order_draws(std::span<draw_item const> draws,
 	                       std::span<mesh_range const> meshes,
 	                       glm::mat4 const& clip_from_world) {

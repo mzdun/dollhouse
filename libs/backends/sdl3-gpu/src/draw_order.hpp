@@ -24,6 +24,11 @@ namespace pyxel::sdl3::gpu {
 		bool operator==(draw_order const&) const = default;
 	};
 
+	// The matrix turns the model inside out, as a mirror does: its
+	// triangles go the other way around on the screen, so the front faces
+	// of its meshes are the clockwise ones.
+	bool mirrored(glm::mat4 const& world_from_model) noexcept;
+
 	// Splits the draws by mesh_range::transparent() and sorts the
 	// semi-transparent ones by the depth of their mesh_range::center, as
 	// the camera sees it; the ones equally far stay in the order of the

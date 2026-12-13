@@ -27,6 +27,16 @@ namespace pyxel::sdl3::gpu::testing {
 			return cam.projection(1.0f) * view;
 		}
 
+		TEST(draw_order, mirrored_by_an_odd_number_of_flipped_axes) {
+			EXPECT_FALSE(mirrored(glm::mat4{1.0f}));
+			EXPECT_FALSE(mirrored(glm::translate(glm::mat4{1.0f}, glm::vec3{-1, -2, -3})));
+			EXPECT_TRUE(mirrored(glm::scale(glm::mat4{1.0f}, glm::vec3{-1, 1, 1})));
+			EXPECT_TRUE(mirrored(glm::scale(glm::mat4{1.0f}, glm::vec3{0.01f, 0.01f, -0.01f})));
+			// two flips are a half turn
+			EXPECT_FALSE(mirrored(glm::scale(glm::mat4{1.0f}, glm::vec3{-1, 1, -1})));
+			EXPECT_TRUE(mirrored(glm::scale(glm::mat4{1.0f}, glm::vec3{-1, -1, -1})));
+		}
+
 		TEST(draw_order, opaque_keep_their_order) {
 			std::vector<mesh_range> const meshes{opaque};
 			std::vector<draw_item> const draws{at(0, -5), at(0, 5), at(0, 0)};
