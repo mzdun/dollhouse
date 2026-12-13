@@ -4,6 +4,8 @@
 #include <pyxel/sdl3/gpu/device.hpp>
 
 namespace pyxel::sdl3::gpu {
+	// GCOV_EXCL_START -- nothing in here runs without an SDL_GPUDevice, and the
+	// tests have none: the CI runners have no GPU to make one with
 	device_ptr create_device(bool try_vulkan) {
 		SDL_GPUShaderFormat const formats =
 		    SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_DXIL | SDL_GPU_SHADERFORMAT_METALLIB;
@@ -25,4 +27,5 @@ namespace pyxel::sdl3::gpu {
 	}
 
 	window_claim::~window_claim() { SDL_ReleaseWindowFromGPUDevice(device_, window_); }
+	// GCOV_EXCL_STOP
 }  // namespace pyxel::sdl3::gpu

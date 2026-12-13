@@ -9,6 +9,8 @@
 #include <pyxel/sdl3/gpu/temporal_pass.hpp>
 
 namespace pyxel::sdl3::gpu {
+	// GCOV_EXCL_START -- nothing in here runs without an SDL_GPUDevice, and the
+	// tests have none: the CI runners have no GPU to make one with
 	// Brings the scene target of the renderer to the screen, or to the
 	// display target for an antialias_pass to finish: the luminance, after
 	// the exposure, through the tone map, with the clear color of the
@@ -48,4 +50,5 @@ namespace pyxel::sdl3::gpu {
 		pass_target output_{pass_target::screen};
 		temporal_pass const* source_{nullptr};
 	};
+	// GCOV_EXCL_STOP
 }  // namespace pyxel::sdl3::gpu

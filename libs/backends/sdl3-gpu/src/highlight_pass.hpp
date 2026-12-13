@@ -14,6 +14,8 @@
 #include "packed_model.hpp"
 
 namespace pyxel::sdl3::gpu {
+	// GCOV_EXCL_START -- nothing in here runs without an SDL_GPUDevice, and the
+	// tests have none: the CI runners have no GPU to make one with
 	// The outline of some meshes of the scene, over the screen. The meshes
 	// are drawn into a mask of their own, the size of the frame, in
 	// prepare() of the scene pass, which has the buffers of the model (see
@@ -73,4 +75,5 @@ namespace pyxel::sdl3::gpu {
 		glm::vec4 color_{1.0f};
 		float width_{2.0f};
 	};
+	// GCOV_EXCL_STOP
 }  // namespace pyxel::sdl3::gpu

@@ -8,6 +8,8 @@
 #include <pyxel/sdl3/gpu/resource.hpp>
 
 namespace pyxel::sdl3::gpu {
+	// GCOV_EXCL_START -- nothing in here runs without an SDL_GPUDevice, and the
+	// tests have none: the CI runners have no GPU to make one with
 	// Brings the display target of the renderer to the screen, with its
 	// edges smoothed by the mode set. Draws nothing in a mode other than
 	// fxaa, nor in a frame with no display target; the pass before it then
@@ -35,4 +37,5 @@ namespace pyxel::sdl3::gpu {
 		sampler_ptr sampler_;
 		pyxel::antialiasing mode_{pyxel::antialiasing::off};
 	};
+	// GCOV_EXCL_STOP
 }  // namespace pyxel::sdl3::gpu

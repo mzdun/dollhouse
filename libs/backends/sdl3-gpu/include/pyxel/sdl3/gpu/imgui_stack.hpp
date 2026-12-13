@@ -14,6 +14,8 @@
 #include <pyxel/ui/context.hpp>
 
 namespace pyxel::sdl3::gpu {
+	// GCOV_EXCL_START -- nothing in here runs without an SDL_GPUDevice, and the
+	// tests have none: the CI runners have no GPU to make one with
 	// SDL3 window and SDL GPU renderer drawing a scene, with a Dear ImGui UI
 	// over it, fed from the engine events; the stack of Inspector and
 	// Dollhouse
@@ -44,4 +46,5 @@ namespace pyxel::sdl3::gpu {
 		imgui_pass widgets_;
 		ui_overlay_pass overlay_;
 	};
+	// GCOV_EXCL_STOP
 }  // namespace pyxel::sdl3::gpu

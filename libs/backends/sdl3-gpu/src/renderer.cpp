@@ -13,6 +13,8 @@
 using namespace std::literals;
 
 namespace pyxel::sdl3::gpu {
+	// GCOV_EXCL_START -- nothing in here runs without an SDL_GPUDevice, and the
+	// tests have none: the CI runners have no GPU to make one with
 	namespace {
 		// the fastest present mode without the VSync; VSYNC itself, if the
 		// window has none
@@ -366,4 +368,5 @@ namespace pyxel::sdl3::gpu {
 			    {.source = "SDL", .label = "Levels", .value = std::format("{:.0f} / {:.0f} nits", paper_white, peak)});
 		}
 	}
+	// GCOV_EXCL_STOP
 }  // namespace pyxel::sdl3::gpu

@@ -10,6 +10,8 @@
 #include "tone_map_uniforms.hpp"
 
 namespace pyxel::sdl3::gpu {
+	// GCOV_EXCL_START -- nothing in here runs without an SDL_GPUDevice, and the
+	// tests have none: the CI runners have no GPU to make one with
 	namespace {
 		float srgb_to_linear(float value) noexcept {
 			return value <= 0.04045f ? value / 12.92f : std::pow((value + 0.055f) / 1.055f, 2.4f);
@@ -108,4 +110,5 @@ namespace pyxel::sdl3::gpu {
 		SDL_BindGPUFragmentSamplers(target, 0, &binding, 1);
 		SDL_DrawGPUPrimitives(target, 3, 1, 0, 0);
 	}
+	// GCOV_EXCL_STOP
 }  // namespace pyxel::sdl3::gpu

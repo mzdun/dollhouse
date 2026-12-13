@@ -47,10 +47,13 @@ namespace pyxel::sdl3::gpu {
 		T* ptr_{nullptr};
 	};
 
+	// GCOV_EXCL_START -- the releases of SDL need a device, which the tests do
+	// not have; gpu_ptr itself is tested with a release of their own
 	using buffer_ptr = gpu_ptr<SDL_GPUBuffer, SDL_ReleaseGPUBuffer>;
 	using transfer_buffer_ptr = gpu_ptr<SDL_GPUTransferBuffer, SDL_ReleaseGPUTransferBuffer>;
 	using texture_ptr = gpu_ptr<SDL_GPUTexture, SDL_ReleaseGPUTexture>;
 	using sampler_ptr = gpu_ptr<SDL_GPUSampler, SDL_ReleaseGPUSampler>;
 	using shader_ptr = gpu_ptr<SDL_GPUShader, SDL_ReleaseGPUShader>;
 	using graphics_pipeline_ptr = gpu_ptr<SDL_GPUGraphicsPipeline, SDL_ReleaseGPUGraphicsPipeline>;
+	// GCOV_EXCL_STOP
 }  // namespace pyxel::sdl3::gpu
