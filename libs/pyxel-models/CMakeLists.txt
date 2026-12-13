@@ -11,6 +11,7 @@ set(SRCS
     include/pyxel/math/cubic_bezier.hpp
     include/pyxel/math/format.hpp
     include/pyxel/math/glm.hpp
+    include/pyxel/math/glm_ext.hpp
     include/pyxel/math/newell_normal.hpp
     include/pyxel/math/ray.hpp
     include/pyxel/math/rotation.hpp

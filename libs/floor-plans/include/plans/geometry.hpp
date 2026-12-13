@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include <glm/glm.hpp>
 #include <plans/values.hpp>
+#include <pyxel/math/glm.hpp>
 
 // The vector arithmetic on the plan, in doubles: the points of the plan are
 // floats, so the calculations go through vec2d and come back as point_2d.

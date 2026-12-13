@@ -16,6 +16,7 @@
 #include <optional>
 #include <pyxel/base/str.hpp>
 #include <pyxel/io/pose.hpp>
+#include <pyxel/math/glm_ext.hpp>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -24,16 +25,6 @@
 #include <vector>
 #include "glb.hpp"
 #include "gltf2.hpp"
-
-#ifdef __GNUC__
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wnull-dereference"
-#endif
-#include <glm/gtc/matrix_transform.hpp>
-#include <glm/gtc/quaternion.hpp>
-#ifdef __GNUC__
-#pragma GCC diagnostic pop
-#endif
 
 using namespace std::literals;
 

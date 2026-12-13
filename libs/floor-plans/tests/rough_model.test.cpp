@@ -7,12 +7,12 @@
 #include <cmath>
 #include <cstddef>
 #include <filesystem>
-#include <glm/gtc/epsilon.hpp>
 #include <memory>
 #include <optional>
 #include <plans/blueprint.hpp>
 #include <plans/floor_layout.hpp>
 #include <plans/rough_model.hpp>
+#include <pyxel/math/glm_ext.hpp>
 #include <string>
 #include <string_view>
 #include <utility>

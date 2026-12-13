@@ -5,16 +5,8 @@
 #include <cmath>
 #include <pyxel/camera.hpp>
 #include <pyxel/math/glm.hpp>
+#include <pyxel/math/glm_ext.hpp>
 #include <pyxel/sun.hpp>
-
-#ifdef __GNUC__
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wnull-dereference"
-#endif
-#include <glm/gtc/matrix_transform.hpp>
-#ifdef __GNUC__
-#pragma GCC diagnostic pop
-#endif
 
 namespace pyxel::testing {
 	namespace {

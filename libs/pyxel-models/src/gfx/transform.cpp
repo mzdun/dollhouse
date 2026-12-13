@@ -3,16 +3,8 @@
 
 #include <cmath>
 #include <pyxel/gfx/transform.hpp>
+#include <pyxel/math/glm_ext.hpp>
 #include <stdexcept>
-
-#ifdef __GNUC__
-#pragma GCC diagnostic push
-#pragma GCC diagnostic ignored "-Wnull-dereference"
-#endif
-#include <glm/gtc/matrix_transform.hpp>
-#ifdef __GNUC__
-#pragma GCC diagnostic pop
-#endif
 
 namespace pyxel::gfx {
 	// the new transformation goes on the left, so it is applied last
