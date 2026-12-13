@@ -11,6 +11,7 @@ set(SRCS
     include/plans/json_schema.hpp
     include/plans/materials.hpp
     include/plans/paths.hpp
+    include/plans/placements.hpp
     include/plans/project.hpp
     include/plans/relief.hpp
     include/plans/room_faces.hpp
@@ -33,6 +34,7 @@ set(SRCS
     src/json_schema.cpp
     src/materials.cpp
     src/paths.cpp
+    src/placements.cpp
     src/project.cpp
     src/read.cpp
     src/read.hpp
@@ -98,6 +100,7 @@ if(DOLLHOUSE_TESTING)
         tests/json_schema.test.cpp
         tests/materials.test.cpp
         tests/paths.test.cpp
+        tests/placements.test.cpp
         tests/project.test.cpp
         tests/relief.test.cpp
         tests/room_faces.test.cpp
