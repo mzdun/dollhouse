@@ -117,8 +117,8 @@ namespace plans {
 	// rough model, and the materials of the project come after it, in the
 	// order the faces first use them, each with a mesh of its own. The
 	// meshes of the rough model keep only the plugs.
-	pyxel::gfx::loaded_model colored_model(blueprint const& project,
-	                                       floor_layout const& layout,
-	                                       pyxel::io::file_list& files,
-	                                       picture_reader const& read = pyxel::io::read_image);
+	pyxel::gfx::loaded_model finished_model(blueprint const& project,
+	                                        floor_layout const& layout,
+	                                        pyxel::io::file_list& files,
+	                                        picture_reader const& read = pyxel::io::read_image);
 }  // namespace plans

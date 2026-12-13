@@ -86,7 +86,7 @@ namespace house {
 	// Each time it is woken up, by open() and reload(), or by its watcher,
 	// it reads the project into a blueprint, places the walls and hands
 	// the house over to the render thread, the rough one first and the
-	// colored one after it, then builds the sky box and
+	// finished one after it, then builds the sky box and
 	// hands it over, and loads the external models the house uses, one at
 	// a time. Every result carries the cookie of
 	// its run. The watcher gets every file the run read, or looked for, so
