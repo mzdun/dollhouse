@@ -2,6 +2,88 @@
 
 All notable changes to this project will be documented in this file. See [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) and [COMMITS.md](COMMITS.md) for commit guidelines.
 
+## [0.8.0](https://github.com/mzdun/dollhouse/compare/v0.7.0...v0.8.0) (2026-12-13)
+
+### New Features
+
+- **dollhouse**: turn Dollhouse into an ImGui app with an idle loader ([484e253](https://github.com/mzdun/dollhouse/commit/484e25324764d25b403faaaef0722e5b4492ec62))
+- **dollhouse**: register the .house files with --register ([d3183c9](https://github.com/mzdun/dollhouse/commit/d3183c9c23d1894018f6f966e8ec7c111ed25284))
+- **dollhouse**: show the .house files with their own icon ([8fd2d1a](https://github.com/mzdun/dollhouse/commit/8fd2d1acdb0d4c914f52f299cb76e32889fc29d1))
+- **dollhouse**: read the project into a blueprint on the loader thread ([20ef0b1](https://github.com/mzdun/dollhouse/commit/20ef0b1dd25d39093b6c0bc49d1944cada72708f))
+- **dollhouse**: show the walls of the house ([51ebbd7](https://github.com/mzdun/dollhouse/commit/51ebbd775653ffd5838041207e6bc779cbd288cb))
+- **dollhouse**: fly the camera around the house ([86f77da](https://github.com/mzdun/dollhouse/commit/86f77dadef438f16e9f36dfe5e786bdb216cf16f))
+- **dollhouse**: show the sky box, with the Sky and Camera controls ([70e8422](https://github.com/mzdun/dollhouse/commit/70e84227a6c7b70d78ebb410b1d96403ec9b6889))
+- **dollhouse**: fly along the view with W and S ([1749b2c](https://github.com/mzdun/dollhouse/commit/1749b2c1e905e345d3330ef9a37076d8aa311d7c))
+- **dollhouse**: show the painted house after the rough one ([5c2896a](https://github.com/mzdun/dollhouse/commit/5c2896a609179b0d974b0fbe04439f72c7fe3e91))
+- **engine**: fly a camera with no origin to orbit ([f0239b1](https://github.com/mzdun/dollhouse/commit/f0239b1c00a58eedfc7150ad7384bfaa4a2cbf1b))
+- **engine**: lock the mouse to the window ([f77d463](https://github.com/mzdun/dollhouse/commit/f77d463814496eafe741b9675f79b1f334aa2117))
+- **engine**: build the sky map in C++ ([ecb0e64](https://github.com/mzdun/dollhouse/commit/ecb0e647d83ea1010e1e6e875b61438b4fa2916c))
+- **engine**: frame the free-flying camera from a side ([d871f00](https://github.com/mzdun/dollhouse/commit/d871f005cabcb62180baa3ed2ea6291d1e9969ea))
+- **io**: list the files read with their stats from before the read ([b7cc617](https://github.com/mzdun/dollhouse/commit/b7cc617efe956b8b70541ea6acf650a9677d85cb))
+- **io**: read pictures as linear radiance ([d47555e](https://github.com/mzdun/dollhouse/commit/d47555e2a7df0c051f724dbdd52da8ad9e6da2a3))
+- **io**: read the pictures of a project upright, as their EXIF shows them ([9ade536](https://github.com/mzdun/dollhouse/commit/9ade5361d1b37b02239d169e5f5ccc983c2dcaa0))
+- **models**: take the normals of the corners from the solid generators ([b9ec096](https://github.com/mzdun/dollhouse/commit/b9ec096080a83eef1571491b087484d14b8fc535))
+- **plans**: find the root file of a project directory ([b6fccf4](https://github.com/mzdun/dollhouse/commit/b6fccf4efb87ce184f9d8909916c19ed987c3c4d))
+- **plans**: read a project with its includes into one ([5e856c9](https://github.com/mzdun/dollhouse/commit/5e856c998d5c1f816e526b87adfd0d51674f0184))
+- **plans**: verify a project against its JSON Schema and itself ([3b2e556](https://github.com/mzdun/dollhouse/commit/3b2e556fbb9ba2331022fc33cb4a85d9362c5f4f))
+- **plans**: record every file a project reads, missing ones included ([5087d04](https://github.com/mzdun/dollhouse/commit/5087d043295bf3388898fbd3787671d17281787b))
+- **plans**: read the materials of a project ([4ddc387](https://github.com/mzdun/dollhouse/commit/4ddc3877a9fb4e33da10f0d6764dff9624f94425))
+- **plans**: read the title, north, defaults, sky box and cameras ([d86212d](https://github.com/mzdun/dollhouse/commit/d86212db3bd7af0715e8db1533203f77589d2624))
+- **plans**: read the walls, rooms, models and nodes as loaded_floor_plan ([2a1a5d5](https://github.com/mzdun/dollhouse/commit/2a1a5d50f746892014eeebba085c65b39052e8bf))
+- **plans**: read the description of a material ([36dc902](https://github.com/mzdun/dollhouse/commit/36dc902c2badae83cc0106b51d079499e8d33f22))
+- **breaking, plans**: read the roughness and metallic of tiles from maps ([aa4f780](https://github.com/mzdun/dollhouse/commit/aa4f78095caf7294e23739351d61aa990dc7643b))
+- **plans**: read and verify a project into a blueprint ([071c055](https://github.com/mzdun/dollhouse/commit/071c0556063d3451483b6a1001b9abb530b60157))
+- **plans**: follow the references between walls ([9cbecd4](https://github.com/mzdun/dollhouse/commit/9cbecd4617a8aae1c8e0c8009f72b0ce25b924d1))
+- **plans**: anchor a wall starting from another wall by a line ([93d2ff6](https://github.com/mzdun/dollhouse/commit/93d2ff60a1abc5783030739152ab3f7979549658))
+- **plans**: place the walls on the plan ([6439b9f](https://github.com/mzdun/dollhouse/commit/6439b9f009e4d0a9ed442a42d93f8c5e8e56ef5f))
+- **plans**: drop the elevation of walls ([3a72f2b](https://github.com/mzdun/dollhouse/commit/3a72f2ba892b9c846387ba9fcb3a5a8b7acd43f4))
+- **plans**: walk the faces of the walls into outlines ([ed05097](https://github.com/mzdun/dollhouse/commit/ed05097397ddbf81bb09b8429f1e977b61f577f3))
+- **plans**: split the outlines between the rooms ([95cd0e7](https://github.com/mzdun/dollhouse/commit/95cd0e76ffb240d108505d405ad0fe5a86341554))
+- **plans**: lay out the floor plan from a blueprint ([3fd2d16](https://github.com/mzdun/dollhouse/commit/3fd2d162f41c9fe39e5839243c6ad66358fc405a))
+- **plans**: raise a rough model of the walls ([dade23c](https://github.com/mzdun/dollhouse/commit/dade23c1b8146a8e71a2fd8e0d138f18ac12315a))
+- **plans**: close the walls of the rough model ([456639b](https://github.com/mzdun/dollhouse/commit/456639b042ab71590a1179610e88b945a18b20d3))
+- **plans**: add a white floor and ceiling to the rough model ([a532ad5](https://github.com/mzdun/dollhouse/commit/a532ad5f0db55c137dde7df4b9c768f1c03b54d8))
+- **plans**: cut the openings in the rough model ([5b2cdea](https://github.com/mzdun/dollhouse/commit/5b2cdea6ef79dec3a43e7660aab51516ec1b99be))
+- **plans**: build the sky box and its light ([b3edb7e](https://github.com/mzdun/dollhouse/commit/b3edb7e27e8173763078a9557a4d2e1d6d3ab7a6))
+- **plans**: paint the house in a simulated paint for each room ([8236192](https://github.com/mzdun/dollhouse/commit/8236192bcc6e1eb86077a006b37f3bd3a11e099b))
+- **plans**: color the house in the materials of the project ([8df90f9](https://github.com/mzdun/dollhouse/commit/8df90f9ef514ca1c83e1a4957c6758d51cfd9e85))
+- **plans**: lay the tiles of the house from the corners of its rooms ([e5c19f3](https://github.com/mzdun/dollhouse/commit/e5c19f346dee3408d296c247003fb9762cc44d29))
+- **plans**: give the bump map of the tiles its depth ([c286132](https://github.com/mzdun/dollhouse/commit/c286132fdda33d12e8c4f9d44b9e0b9c59e34211))
+- **plans**: give the tiles the normals of their bump map ([1b1adb4](https://github.com/mzdun/dollhouse/commit/1b1adb4e24051d8d06e960dc06e9d5fb378be8f2))
+- **sdl3-gpu**: lay tiles with grout in the scene shader ([d8e7c1e](https://github.com/mzdun/dollhouse/commit/d8e7c1e7f88b8f223884a24a8d22320c20eebb3a))
+- **sdl3-gpu**: light the relief of the tiles and their grout ([d0a186d](https://github.com/mzdun/dollhouse/commit/d0a186d69b260846d50312379158fa3d74a34e48))
+- **shapes**: read and give the normals of the corners of a solid ([ae9d689](https://github.com/mzdun/dollhouse/commit/ae9d68949c49fff073f04de3c47cee00c5f9a16f))
+
+### Bug Fixes
+
+- **engine**: keep the claim pipe until the client has the answer ([a7cc611](https://github.com/mzdun/dollhouse/commit/a7cc6117525467c9d1842b720b4ab6a82abf30df))
+- **engine**: unlock the mouse when the UI takes the keyboard ([6dc7a67](https://github.com/mzdun/dollhouse/commit/6dc7a67a56c9733c400a6636b0dc1570a000e175))
+- **inspector**: keep the moving parts of a model inside the frustum ([8a5b036](https://github.com/mzdun/dollhouse/commit/8a5b0362087b9042c9f2cb9a438b8566689123d0))
+- **io**: split the faces into triangles in the exporter, without losing any ([5d62526](https://github.com/mzdun/dollhouse/commit/5d625267736bac9185605c1a08e556858320d0e5))
+- **io**: keep the moves of nodes shorter than a centimeter ([e171cef](https://github.com/mzdun/dollhouse/commit/e171cef9c4a6525390064bf28d75e5ae5e24ae20))
+- **plans**: add the floor plans to the build only once ([0b21186](https://github.com/mzdun/dollhouse/commit/0b21186b3209882d6a81a0d4825e5183b629eea8))
+- **plans**: choose the root file of a directory in one place ([3779806](https://github.com/mzdun/dollhouse/commit/37798069d8657d813b9f0ff1747bdefd9abb80c5))
+- **plans**: define to_csubstr() for std::string in every ryml use ([e05b9ef](https://github.com/mzdun/dollhouse/commit/e05b9effc8e2f020c337e73e42e23cd7f747102c))
+- **plans**: show a wall above a lower one sunk into it ([7c2b357](https://github.com/mzdun/dollhouse/commit/7c2b357f71866431736ba833d0057cf43b386af9))
+- **shapes**: never throw while restoring sys.path after a script ([8f968ad](https://github.com/mzdun/dollhouse/commit/8f968ad77e91d4ca81dd08e369f72825b1f0cca9))
+
+### Documentation
+
+- **plans**: keep the faces apart, sharing their corners in one plane ([4c7c81a](https://github.com/mzdun/dollhouse/commit/4c7c81af8ca229ba2a26a7e512caa33a422d6c17))
+- **roadmap**: finish the exact normals from the solid generators ([3724335](https://github.com/mzdun/dollhouse/commit/37243358b110e332864ffcff96b6bd24f2c52118))
+- **roadmap**: finish reading the project ([5d9d3fc](https://github.com/mzdun/dollhouse/commit/5d9d3fc4b4073f6ba9655eae44e3a8cce57acc92))
+- **roadmap**: finish the project verifier ([8d558b9](https://github.com/mzdun/dollhouse/commit/8d558b9370281e17f8519f57f267beae46d8c4ac))
+- **roadmap**: read the sky box, the sun and the model setups ([bfcf209](https://github.com/mzdun/dollhouse/commit/bfcf209e3cf2937fcd2c8427babbb9b5f4f78ccf))
+- **roadmap**: note the mouse stuck panning after a gamepad focus change ([ad3034b](https://github.com/mzdun/dollhouse/commit/ad3034bd539f8be6e2e53464ad190ccf4354cfb0))
+- **roadmap**: place the walls, split the rooms and assign the faces ([d0254e1](https://github.com/mzdun/dollhouse/commit/d0254e1abde3b9330aa82d376767557fe395f005))
+- **schemas**: write the placeholders as {name}, not <name> ([2b3ee82](https://github.com/mzdun/dollhouse/commit/2b3ee829bf4b97bb0a6def3ec9f0fcfb5b005fd2))
+- **schemas**: let a wall not hide its own starting point ([1bf2012](https://github.com/mzdun/dollhouse/commit/1bf20129bb943bc1fc92748364014633ac88ceab))
+- **schemas**: calculate the reference point of a side once ([1203c1d](https://github.com/mzdun/dollhouse/commit/1203c1d08500d6990ab05930c4783ec9c3abea09))
+
+### BREAKING CHANGES
+
+the `texture` of a tiles material is now called `base` and its `bumps` is now called `bump map`, so they read alongside the new maps. Rename both keys in the material files of a project.
+
 ## [0.7.0](https://github.com/mzdun/dollhouse/compare/v0.6.0...v0.7.0) (2026-12-02)
 
 ### New Features

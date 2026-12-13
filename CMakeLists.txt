@@ -3,7 +3,7 @@
 
 cmake_minimum_required (VERSION 4.2)
 project (dollhouse
-  VERSION 0.7.0
+  VERSION 0.8.0
   DESCRIPTION "Your house, your furniture, in one place"
   LANGUAGES CXX)
 

@@ -2,7 +2,7 @@
 
 This project uses [Conventional Commits v1.0.0](https://www.conventionalcommits.org/en/v1.0.0/). The commit history is the source of both the version bumps and the changelog, so each commit message should say what kind of change it brings.
 
-```
+```text
 <type>[(<scope>)][!]: <subject>
 
 [body]
@@ -13,7 +13,7 @@ This project uses [Conventional Commits v1.0.0](https://www.conventionalcommits.
 ## Subject
 
 | Type | Use for | Version bump | Changelog section |
-|------|---------|--------------|-------------------|
+| ---- | ------- | ------------ | ----------------- |
 | `feat` | new feature visible to the users of the project | MINOR | New Features |
 | `fix` | bug fix visible to the users of the project | PATCH | Bug Fixes |
 | `docs` | changes to the documentation | PATCH | Bug Fixes |
@@ -47,7 +47,7 @@ The body is optional. When present, it explains the motivation for the change an
 
 Issues closed by the commit are listed in a `Closes` (or `Fixes`) footer, the ones only related to it in a `Refs` footer:
 
-```
+```text
 Closes: #234
 Refs: #123, #245
 ```
@@ -56,9 +56,18 @@ Refs: #123, #245
 
 A change, which breaks compatibility, has a `!` after the type (or scope) and a `BREAKING CHANGE` footer as the last part of the message. The footer describes the change, the reason for it and the way to migrate. Any breaking change bumps the MAJOR version.
 
-```
+```text
 feat(cli)!: rename --out to --output
 
 BREAKING CHANGE: the `--out` option is now called `--output`, consistent with
 the configuration file. Replace `--out` with `--output` in your scripts.
+```
+
+While the version is `0.x.y`, no commit is breaking: in major-zero everything is in flux, and only the maintainer decides when the project goes to `1.0.0`. Do not write the `!` or the `BREAKING CHANGE` footer then, whatever the change does to the API or the file formats; say in the body what changed and how to adapt, as plain text.
+
+```text
+feat(cli): rename --out to --output
+
+The `--out` option is now called `--output`, consistent with the
+configuration file. Replace `--out` with `--output` in your scripts.
 ```
