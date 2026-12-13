@@ -91,7 +91,8 @@ Independent of stages 1 and 2; a library, tested without UI.
 - [ ] Export texture materials with bumps and normals
 - [ ] Emissive textures on paints, multiplied by the emissive color and strength
 - [ ] Textures in the shaders (Inspector and Dollhouse)
-- [ ] Tiling materials in Plans, with the pattern continued across neighboring faces
+- [ ] Tiling materials in Plans, with the walls tiled from the corner of their room and the floors and ceilings from the corner of the rooms they run through
+  - [ ] The room and the point the tiles start from, chosen in the project
 
 ## Stage 7: polish
 

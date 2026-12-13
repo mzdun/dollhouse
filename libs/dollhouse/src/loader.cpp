@@ -14,6 +14,7 @@
 #include <plans/rough_model.hpp>
 #include <plans/sky_box.hpp>
 #include <pyxel/io/import.hpp>
+#include <pyxel/io/source_file.hpp>
 #include <string>
 #include <utility>
 #include <vector>
@@ -76,7 +77,7 @@ namespace house {
 			//  - [ ] build placements, fill requested_models
 			//  - [x] enumerate and build materials for walls
 			//  - [ ] enumerate and build materials for plinths/moldings
-			//  - [ ] add texture paths to watcher
+			//  - [x] add texture paths to watcher
 			//  - [ ] update house model (lock)
 
 			std::optional<plans::floor_layout> layout{};
@@ -118,9 +119,12 @@ namespace house {
 
 			if (token.stop_requested()) return;
 
-			// TODO: textures of the tiles, which stand out in magenta for now,
-			// in one go or one material at a time
-			colored.house = plans::colored_model(blueprint, *layout);
+			// the pictures of the tiles, which show up or change, load the
+			// project again
+			pyxel::io::file_list pictures{};
+			colored.house = plans::colored_model(blueprint, *layout, pictures);
+			std::ranges::move(std::move(pictures).take(), std::back_inserter(collected));
+			watcher_.watch(collected, pyxel::watch_list::mode::append);
 			if (blueprint.settings.title) colored.house.title = *blueprint.settings.title;
 			if (token.stop_requested()) return;
 			main_.post(std::move(colored));

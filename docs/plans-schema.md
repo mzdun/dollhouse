@@ -456,8 +456,8 @@ The faces of an area selected by no room skip the steps that refer to the room, 
 
 Every wall face belongs to one room and one wall, and every floor or ceiling face to one room, up to the viewer: faces are not merged, even where they lie in one plane and share a material. Each triangle is drawn on its own, so keeping the faces apart costs neither the texture nor the pattern:
 
-- **The texture repeats.** The texture coordinates of a face run past 1 and the texture wraps around, so the texture holds a single period of its pattern, such as one tile with its grout, whatever the size of the face.
-- **The pattern goes on across faces.** The faces of one [tile group](#tiles-across-neighboring-faces) take their texture coordinates from one mapping of the plan, starting where the group starts, so the tiles meet on a shared edge as if they were laid in one go.
+- **The pattern repeats.** The texture coordinates of a face give its place in the pattern, and the grid of the [tiles](#tiles) is laid over them when the face is drawn: the picture holds a single tile, which the grid repeats with the grout and the offsets, whatever the size of the face.
+- **The pattern goes on across faces.** The faces which [start their tiles](#where-the-tiles-start) at one point take their texture coordinates from one mapping of the plan, measured from that point, so the tiles meet on a shared edge as if they were laid in one go.
 - **Touching faces share their corners.** Where a corner of one face lies on an edge of another face in the same plane, that edge gets the corner, too. Two edges with different corners are rounded differently when drawn, and leave a hairline crack between the faces.
 
 ### Plinths and moldings
@@ -573,44 +573,19 @@ Tiles cover the face with a grid of identical tiles separated by grout, the way 
   - `width` is the width of the gap, in centimeters. If the `width` is below 1 millimeter, the whole grout is treated as if it was not used in this tiling.
   - `color` is the color of the grout, written as for a paint.
   - `depth` _(optional)_ is how far the grout is sunk below the tiles, in centimeters. It defaults to 0.2. The relief of the tiles and the sunk grout together give the bump map of the face.
+  - The grout is a rough dielectric, whatever the tiles: its `roughness` is 1 and its `metallic` is 0.
 
-The pattern repeats along the whole face, every `width` plus the grout `width` across and every `height` plus the grout `width` up. On a wall face, rows run horizontally and the lowest row rests on the floor. On a floor or a ceiling, rows run along the plan's X axis and the grid starts at the plan's origin.
+The pattern repeats along the whole face, every `width` plus the grout `width` across and every `height` plus the grout `width` up. On a wall face, rows run horizontally and the lowest row rests on the floor. On a floor or a ceiling, rows run along the plan's X axis. Where the grid starts on the face is described in [Where the tiles start](#where-the-tiles-start).
 
-#### Tiles across neighboring faces
+#### Where the tiles start
 
-Where two faces next to each other use the same tiles, the pattern continues from one face to the other across their shared edge, as if the tiles were laid in one go. In a corner of a room, the row on one wall carries on around the corner to the next wall.
+Each face lays its tiles from a point on the plan, the origin of its tiles, the way a tiler sets out a room from one corner: the joints of the grid lie every period away from that point. On a floor or a ceiling, the periods are counted along the plan's X and Y axes. On a wall face, they are counted along the line of the face, from the point where a line through the origin, across the face, meets it, and up from the floor. Faces with the same origin and the same tiles meet on a shared edge as if the tiles were laid in one go.
 
-Within a group of such faces, the pattern starts on one face and flows from face to face over the shared edges. If the group holds both floor and wall faces, the pattern starts on the floor and spills over to the walls.
-
-For now, the starting face is always chosen automatically, as described below. A later version of the format may let the project name it.
-
-In a group of floor or ceiling faces, the starting face is found like this:
-
-1. Look at the faces as they lie on the plan. Ceiling faces are projected onto it, ignoring their elevation.
-2. Take the smallest rectangle that holds all the faces of the group. Its top-left corner, with the smallest X and Y, is the point O.
-3. For each face, find its vertex closest to O, and sort the faces by the distance of that vertex from O.
-4. Take the faces at the smallest distance. If there is only one, it is the starting face.
-5. Otherwise, sweep clockwise around O, starting from the direction of the X axis, and take the face whose closest vertex is met first.
-6. If several faces share that vertex, sweep again over their centroids.
-
-In a group of wall faces, the starting face is found like this:
-
-1. Look at the faces on the plan, as for floors.
-2. Leave out the faces exposed by [lower walls](#height-and-width), such as the tops and the ends of the walls. The remaining faces of the walls are the candidates.
-3. Reduce each candidate to the line it projects to on the floor.
-4. Take the smallest rectangle that holds all the lines. Its top-left corner, with the smallest X and Y, is the point O.
-5. For each line, find its end closest to O, and continue with steps 3 to 5 for floors, with the lines in place of the faces.
-6. If several lines share that end, for example two walls meeting in a corner, sweep again over their other ends.
-7. If the lines share the other end as well, take the face whose normal points against the sweep. A point just off that face, along its normal, is met by the sweep before the face itself.
+- **Walls.** The faces of the walls of a room start at the origin of the room, the top-left corner, with the smallest X and Y, of the bounding rectangle of the room's floor, the same point the [nodes](#nodes) of the room are placed from. The joints of two opposite walls of a rectangular room line up, and the two walls meeting in that corner both start their grid there. In the other corners, the pattern of one wall does not carry on to the next one, as each wall is set out on its own. The tops of the [lower walls](#height-and-width), the ends of the walls, and the sides, the sills and the heads of the [openings](#openings-doors-and-windows) the room takes start at the origin of the room, too.
+- **Floors and ceilings.** Rooms whose floors use the same material and run into each other make one group: through an [invisible wall](#walls-and-rooms), or through an opening which reaches the floor, such as a door. The floors of the group start at the top-left corner of the bounding rectangle of all their floors, so the grid goes on from one room to the next. A room whose floor runs into no other room with the same material is a group of its own, starting at its own origin. The ceilings make their groups the same way, through an invisible wall or an opening which reaches the top of its wall.
 
 > [!NOTE]
-> Where on the starting wall face the pattern starts, and how it is oriented there, is not decided yet.
-
-A face reachable in more than one way, for example the top of a low wall that boxes in a concealed toilet cistern, takes the pattern from one neighbor only, chosen in this order:
-
-1. The neighbor on the shortest path from the starting face, counted in shared edges.
-2. Among equally short paths, the neighbor that is closer to vertical.
-3. If that still leaves a tie, the first neighbor going clockwise around the face, as seen on the plan.
+> For now, the origins are always chosen this way. A later version of the format may let the project choose them, for the walls as well as for the floors and the ceilings: both the room a group starts in and the point in that room. A tiler may, for example, start the floor of a bathroom at the inner edge of the shower tray, so that the glass of the cabin stands on a joint and the first whole tile lies just outside it.
 
 ### Material example
 

@@ -2,8 +2,11 @@
 // This code is licensed under MIT license (see LICENSE for details)
 
 #include <gtest/gtest.h>
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
+#include <filesystem>
 #include <glm/gtc/epsilon.hpp>
 #include <memory>
 #include <optional>
@@ -134,6 +137,66 @@ namespace plans::testing {
 					auto const winding = glm::normalize(glm::cross(b - a, c - a));
 					EXPECT_TRUE(same(winding, mesh.normals[mesh.indices[index]]))
 					    << "material " << mesh.material << ", triangle #" << index / 3;
+				}
+			}
+		}
+
+		// Every triangle has its texture coordinates in centimeters, u along
+		// the tangent and v against the bitangent, cross(normal, tangent)
+		// times the sign in w, which points up the image.
+		void expect_texture_follows_tangents(pyxel::gfx::loaded_model const& model) {
+			for (auto const& mesh : model.meshes) {
+				auto const& uvs = mesh.uvs[0];
+				ASSERT_EQ(uvs.size(), mesh.positions.size());
+				ASSERT_EQ(mesh.tangents.size(), mesh.positions.size());
+				for (size_t index = 0; index < mesh.indices.size(); index += 3) {
+					auto const a = mesh.indices[index];
+					auto const b = mesh.indices[index + 1];
+					auto const c = mesh.indices[index + 2];
+					auto const e1 = mesh.positions[b] - mesh.positions[a];
+					auto const e2 = mesh.positions[c] - mesh.positions[a];
+					auto const d1 = uvs[b] - uvs[a];
+					auto const d2 = uvs[c] - uvs[a];
+					auto const det = d1.x * d2.y - d2.x * d1.y;
+					ASSERT_GT(std::abs(det), near) << "material " << mesh.material << ", triangle #" << index / 3;
+					auto const along_u = (e1 * d2.y - e2 * d1.y) / det;
+					auto const along_v = (e2 * d1.x - e1 * d2.x) / det;
+					auto const& tangent = mesh.tangents[a];
+					auto const bitangent = glm::cross(mesh.normals[a], glm::vec3{tangent}) * tangent.w;
+					EXPECT_TRUE(same(along_u, glm::vec3{tangent} * 0.01f))
+					    << "material " << mesh.material << ", triangle #" << index / 3;
+					EXPECT_TRUE(same(along_v, bitangent * -0.01f))
+					    << "material " << mesh.material << ", triangle #" << index / 3;
+				}
+			}
+		}
+
+		// The texture coordinates of every triangle of the mesh, in
+		// centimeters from the origin of its tiles, which `origin_at` gives for
+		// the center of the triangle on the plan: on a flat face, (x, y) of the
+		// plan less the origin; on a standing one, u from the origin along the
+		// tangent and v down from the floor.
+		void expect_tiles_from(pyxel::gfx::loaded_model::mesh const& mesh, auto const& origin_at) {
+			auto const plan = [&](unsigned index) {
+				auto const& pos = mesh.positions[index];
+				return glm::vec2{pos.x, pos.z} * 100.0f;
+			};
+			for (size_t index = 0; index + 2 < mesh.indices.size(); index += 3) {
+				std::array const corners{mesh.indices[index], mesh.indices[index + 1], mesh.indices[index + 2]};
+				auto const center = (plan(corners[0]) + plan(corners[1]) + plan(corners[2])) / 3.0f;
+				glm::vec2 const origin = origin_at(center);
+				for (auto const corner : corners) {
+					auto const& uv = mesh.uvs[0][corner];
+					auto const from_origin = plan(corner) - origin;
+					if (std::abs(mesh.normals[corner].y) > 0.5f) {
+						EXPECT_NEAR(uv.x, from_origin.x, 1e-2f) << "triangle #" << index / 3;
+						EXPECT_NEAR(uv.y, from_origin.y, 1e-2f) << "triangle #" << index / 3;
+						continue;
+					}
+					auto const& tangent = mesh.tangents[corner];
+					EXPECT_NEAR(uv.x, glm::dot(from_origin, glm::vec2{tangent.x, tangent.z}), 1e-2f)
+					    << "triangle #" << index / 3;
+					EXPECT_NEAR(uv.y, -mesh.positions[corner].y * 100, 1e-2f) << "triangle #" << index / 3;
 				}
 			}
 		}
@@ -526,6 +589,47 @@ namespace plans::testing {
 		EXPECT_TRUE(model.meshes.empty());
 	}
 
+	TEST(rough_model, texture_follows_the_tangents) {
+		auto walls = square_room();
+		walls[0] = with_opening(walls[0], 50, 80, 120, 90);
+		walls[1] = with_opening(walls[1], 40, 90, 210);
+		walls.push_back(at("frame", 80, 20, 0, 40, 120));
+		expect_texture_follows_tangents(model_of(std::move(walls)));
+	}
+
+	TEST(rough_model, floor_takes_its_texture_from_the_plan) {
+		auto const model = model_of(square_room());
+		ASSERT_EQ(model.meshes.size(), 3u);
+		for (auto const* mesh : {&model.meshes[1], &model.meshes[2]}) {
+			for (size_t index = 0; index < mesh->positions.size(); ++index) {
+				auto const& pos = mesh->positions[index];
+				EXPECT_NEAR(mesh->uvs[0][index].x, pos.x * 100, 1e-3f);
+				EXPECT_NEAR(mesh->uvs[0][index].y, pos.z * 100, 1e-3f);
+			}
+		}
+	}
+
+	TEST(rough_model, wall_texture_starts_at_the_floor) {
+		auto const model = model_of(square_room());
+		ASSERT_FALSE(model.meshes.empty());
+		auto const& mesh = model.meshes.front();
+		for (size_t index = 0; index < mesh.positions.size(); ++index) {
+			EXPECT_NEAR(mesh.uvs[0][index].y, -mesh.positions[index].y * 100, 1e-3f);
+		}
+	}
+
+	TEST(rough_model, walls_take_their_texture_from_the_plan) {
+		// a window, a door and a box lower than the walls, with the face
+		// above it, its top, the sides of the holes, a sill and the heads
+		auto walls = square_room();
+		walls[0] = with_opening(walls[0], 50, 80, 120, 90);
+		walls[1] = with_opening(walls[1], 40, 90, 210);
+		walls.push_back(at("box", 80, 20, 0, 40, 120));
+		auto const model = model_of(std::move(walls));
+		ASSERT_FALSE(model.meshes.empty());
+		expect_tiles_from(model.meshes.front(), [](glm::vec2 const&) { return glm::vec2{}; });
+	}
+
 	namespace {
 		material painted(std::string name,
 		                 color shade = {.r = 0x80, .g = 0x80, .b = 0x80},
@@ -550,10 +654,19 @@ namespace plans::testing {
 		// walls 20 cm wide and 250 cm tall, unless they say otherwise; a
 		// material named after its room is a paint, unless the library has
 		// it
+		// a picture of one white texel for a path to a PNG file, which
+		// need not be there, and nothing for any other path
+		std::optional<pyxel::gfx::loaded_model::image> fake_picture(std::filesystem::path const& path) {
+			if (path.extension() != ".png") return std::nullopt;
+			return pyxel::gfx::loaded_model::image{
+			    .name = path.filename().string(), .width = 1, .height = 1, .pixels = {255, 255, 255, 255}};
+		}
+
 		pyxel::gfx::loaded_model colored_of(std::vector<wall> walls,
 		                                    std::vector<room> rooms,
 		                                    std::vector<material> materials = {},
-		                                    face_materials defaults = {}) {
+		                                    face_materials defaults = {},
+		                                    pyxel::io::file_list* files = nullptr) {
 			material_library library{};
 			for (auto& item : materials) {
 				auto name = item.name;
@@ -572,7 +685,8 @@ namespace plans::testing {
 			bp.floor_plan.walls = std::move(walls);
 			bp.floor_plan.rooms = std::move(rooms);
 			bp.floor_plan.materials = std::make_shared<material_library const>(std::move(library));
-			return colored_model(bp, lay_out(bp));
+			pyxel::io::file_list ignored{};
+			return colored_model(bp, lay_out(bp), files ? *files : ignored, fake_picture);
 		}
 
 		// the mesh of the material of the given name, if there is one
@@ -646,12 +760,73 @@ namespace plans::testing {
 		EXPECT_EQ(model.materials[room->material].alpha, pyxel::gfx::loaded_model::alpha_mode::opaque);
 	}
 
-	TEST(colored_model, tiles_stand_out_in_magenta_for_now) {
-		auto const model =
-		    colored_of(square_room(), {painted_room("room", {"north"})}, {{.name = "room", .look = tiles{}}});
+	namespace {
+		material tiled(std::string name, std::filesystem::path picture) {
+			return {
+			    .name = std::move(name),
+			    .look =
+			        tiles{
+			            .size = {.width = 60_cm, .height = 30_cm},
+			            .base = {.path = std::move(picture)},
+			            .roughness = 0.25,
+			            .metallic = 0.5,
+			            .offset_x = 15_cm,
+			            .grout = grout{.width = 0.25_cm, .color = {.r = 0xFF, .g = 0, .b = 0}},
+			        },
+			};
+		}
+	}  // namespace
+
+	TEST(colored_model, tiles_lay_the_picture_of_a_tile) {
+		auto const model = colored_of(square_room(), {painted_room("room", {"north"})}, {tiled("room", "tile.png")});
 		auto const* room = mesh_named(model, "room");
 		ASSERT_NE(room, nullptr);
-		EXPECT_EQ(model.materials[room->material].base_color, (glm::vec4{1.0f, 0.0f, 1.0f, 1.0f}));
+		auto const& look = model.materials[room->material];
+		EXPECT_EQ(look.base_color, glm::vec4{1.0f});
+		EXPECT_FLOAT_EQ(look.roughness, 0.25f);
+		EXPECT_FLOAT_EQ(look.metallic, 0.5f);
+		EXPECT_EQ(look.tiles, (pyxel::gfx::loaded_model::tiling{
+		                          .size = {60.0f, 30.0f},
+		                          .offset = {15.0f, 0.0f},
+		                          .grout_width = 0.25f,
+		                          .grout_color = {1.0f, 0.0f, 0.0f},
+		                      }));
+
+		// one tile, which the shader repeats, so nothing past its edges
+		ASSERT_TRUE(look.base_color_texture);
+		ASSERT_LT(look.base_color_texture->image, model.images.size());
+		EXPECT_EQ(model.images[look.base_color_texture->image].name, "tile.png");
+		EXPECT_EQ(look.base_color_texture->sampling.wrap_u, pyxel::gfx::loaded_model::wrap::clamp_to_edge);
+		EXPECT_EQ(look.base_color_texture->sampling.wrap_v, pyxel::gfx::loaded_model::wrap::clamp_to_edge);
+	}
+
+	TEST(colored_model, tiles_without_their_picture_stand_out_in_magenta) {
+		auto const model = colored_of(square_room(), {painted_room("room", {"north"})}, {tiled("room", "missing.jpg")});
+		auto const* room = mesh_named(model, "room");
+		ASSERT_NE(room, nullptr);
+		auto const& look = model.materials[room->material];
+		EXPECT_EQ(look.base_color, (glm::vec4{1.0f, 0.0f, 1.0f, 1.0f}));
+		EXPECT_FALSE(look.base_color_texture);
+		// the grid and the grout still show
+		EXPECT_TRUE(look.tiles);
+	}
+
+	TEST(colored_model, each_picture_is_listed_and_read_once) {
+		pyxel::io::file_list files{};
+		auto const model = colored_of(
+		    square_room(),
+		    {{
+		        .name = "room",
+		        .touches = {"north"},
+		        .materials = {.floor = "floor", .walls = "walls", .ceiling = "ceiling"},
+		    }},
+		    {tiled("floor", "tile.png"), tiled("walls", "tile.png"), tiled("ceiling", "missing.jpg")}, {}, &files);
+		EXPECT_EQ(model.images.size(), 1u);
+		std::vector<std::filesystem::path> listed{};
+		for (auto const& file : files.peek()) {
+			listed.push_back(file.path);
+		}
+		EXPECT_EQ(listed, (std::vector<std::filesystem::path>{"tile.png", "missing.jpg"}));
 	}
 
 	TEST(colored_model, each_kind_of_face_takes_its_material) {
@@ -974,5 +1149,103 @@ namespace plans::testing {
 			EXPECT_NEAR(area_of(*room, 1.0f, up), 0.18f, near);
 			EXPECT_NEAR(area_of(*room, 2.5f, down), 1.44f + 0.18f, near);
 		}
+	}
+
+	TEST(colored_model, texture_follows_the_tangents) {
+		// split faces, a hidden strip above a lower wall, and the sides of
+		// a door between the rooms
+		auto walls = square_room();
+		walls.push_back(with_opening(at("middle", 100, 10, 90, 180, 100), 40, 80, 90));
+		walls[0] = with_opening(walls[0], 50, 80, 120, 90);
+		expect_texture_follows_tangents(colored_of(std::move(walls), sides()));
+		expect_texture_follows_tangents(colored_of(divided_room(wall_side::left), sides()));
+	}
+
+	namespace {
+		// the rooms on both sides of the wall `between`, with walls of their
+		// own and the given floors and ceilings
+		std::vector<room> tiled_rooms(std::string const& between,
+		                              std::string west_floor,
+		                              std::string east_floor,
+		                              std::string ceiling = "plaster") {
+			return {
+			    {.name = "west",
+			     .touches = {between, "west"},
+			     .materials = {.floor = std::move(west_floor), .walls = "west walls", .ceiling = ceiling}},
+			    {.name = "east",
+			     .touches = {between, "east"},
+			     .materials = {.floor = std::move(east_floor), .walls = "east walls", .ceiling = ceiling}},
+			};
+		}
+
+		std::vector<material> tiled_materials() {
+			return {painted("west walls"), painted("east walls"), painted("west tiles"),
+			        painted("east tiles"), painted("tiles"),      painted("plaster")};
+		}
+
+		// the inside of the square room is from 10 to 190 cm both ways
+		constexpr glm::vec2 west_corner{10.0f, 10.0f};
+
+		// the origin of the room the center lies in, on either side of the
+		// line x = 100 cm, with the east room starting at `east_corner`
+		auto by_side(glm::vec2 east_corner) {
+			return [=](glm::vec2 const& center) { return center.x < 100.0f ? west_corner : east_corner; };
+		}
+
+		auto always(glm::vec2 corner) {
+			return [=](glm::vec2 const&) { return corner; };
+		}
+	}  // namespace
+
+	TEST(colored_model, walls_tile_from_the_corner_of_their_room) {
+		// the sides and the head of the door, too, split between the rooms
+		auto const model =
+		    colored_of(divided_room(std::nullopt), tiled_rooms("middle", "tiles", "tiles"), tiled_materials());
+		auto const* west = mesh_named(model, "west walls");
+		auto const* east = mesh_named(model, "east walls");
+		ASSERT_TRUE(west);
+		ASSERT_TRUE(east);
+		expect_tiles_from(*west, always(west_corner));
+		expect_tiles_from(*east, always({110.0f, 10.0f}));
+	}
+
+	TEST(colored_model, floor_through_a_door_tiles_from_one_corner) {
+		auto const model =
+		    colored_of(divided_room(std::nullopt), tiled_rooms("middle", "tiles", "tiles"), tiled_materials());
+		auto const* floor = mesh_named(model, "tiles");
+		auto const* ceiling = mesh_named(model, "plaster");
+		ASSERT_TRUE(floor);
+		ASSERT_TRUE(ceiling);
+		expect_tiles_from(*floor, always(west_corner));
+		// the door does not reach the ceiling
+		expect_tiles_from(*ceiling, by_side({110.0f, 10.0f}));
+	}
+
+	TEST(colored_model, invisible_wall_joins_the_floors_and_the_ceilings) {
+		auto const model = colored_of(halved_room(), tiled_rooms("knife", "tiles", "tiles"), tiled_materials());
+		auto const* floor = mesh_named(model, "tiles");
+		auto const* ceiling = mesh_named(model, "plaster");
+		ASSERT_TRUE(floor);
+		ASSERT_TRUE(ceiling);
+		expect_tiles_from(*floor, always(west_corner));
+		expect_tiles_from(*ceiling, always(west_corner));
+	}
+
+	TEST(colored_model, floor_keeps_its_own_corner_in_other_tiles_or_behind_a_wall) {
+		auto const other = colored_of(divided_room(std::nullopt), tiled_rooms("middle", "west tiles", "east tiles"),
+		                              tiled_materials());
+		auto const* west = mesh_named(other, "west tiles");
+		auto const* east = mesh_named(other, "east tiles");
+		ASSERT_TRUE(west);
+		ASSERT_TRUE(east);
+		expect_tiles_from(*west, always(west_corner));
+		expect_tiles_from(*east, always({110.0f, 10.0f}));
+
+		auto walls = square_room();
+		walls.push_back(at("middle", 100, 10, 90, 180));
+		auto const closed = colored_of(std::move(walls), tiled_rooms("middle", "tiles", "tiles"), tiled_materials());
+		auto const* floor = mesh_named(closed, "tiles");
+		ASSERT_TRUE(floor);
+		expect_tiles_from(*floor, by_side({110.0f, 10.0f}));
 	}
 }  // namespace plans::testing
