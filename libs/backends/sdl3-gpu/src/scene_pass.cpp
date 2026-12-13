@@ -988,6 +988,7 @@ namespace pyxel::sdl3::gpu {
 			    .normal_coords = coords_of(mesh.normal_texture),
 			    .tile = mesh.tiles ? glm::vec4{mesh.tiles->size, mesh.tiles->offset} : glm::vec4{},
 			    .grout = mesh.tiles ? glm::vec4{mesh.tiles->grout_color, mesh.tiles->grout_width} : glm::vec4{},
+			    .grout_depth = mesh.tiles ? mesh.tiles->grout_depth : 0.0f,
 			};
 			SDL_PushGPUFragmentUniformData(commands, scene::material_slot, &material, sizeof(material));
 			auto const& textures = bindings[draw.mesh];

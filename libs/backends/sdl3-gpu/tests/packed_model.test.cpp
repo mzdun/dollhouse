@@ -189,8 +189,11 @@ namespace pyxel::sdl3::gpu::testing {
 		TEST(packed_model, tiles_of_the_material) {
 			using gfx::loaded_model;
 			loaded_model model{};
-			loaded_model::tiling const tiles{
-			    .size = {60, 30}, .offset = {15, 0}, .grout_width = 0.25f, .grout_color = {1, 0, 0}};
+			loaded_model::tiling const tiles{.size = {60, 30},
+			                                 .offset = {15, 0},
+			                                 .grout_width = 0.25f,
+			                                 .grout_color = {1, 0, 0},
+			                                 .grout_depth = 0.2f};
 			model.materials = {{.name = "tiles", .tiles = tiles}, {.name = "paint"}};
 			model.meshes = {triangle(0), triangle(1)};
 			auto const packed = pack(model);

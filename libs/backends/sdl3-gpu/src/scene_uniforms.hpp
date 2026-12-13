@@ -56,6 +56,9 @@ namespace pyxel::sdl3::gpu::scene {
 		glm::vec4 tile{};
 		// linear RGB of the grout, with its width in w
 		glm::vec4 grout{};
+		// how far the grout is sunk below the faces of the tiles
+		float grout_depth{};
+		float pad_material[3]{};
 	};
 
 	// fragment slot 1, once a frame
@@ -179,7 +182,8 @@ namespace pyxel::sdl3::gpu::scene {
 	static_assert(sizeof(texture_coords) == 32);
 	static_assert(offsetof(texture_coords, v_row) == 16);
 
-	static_assert(sizeof(material_uniforms) == 240);
+	static_assert(sizeof(material_uniforms) == 256);
+	static_assert(offsetof(material_uniforms, grout_depth) == 240);
 	static_assert(offsetof(material_uniforms, tile) == 208);
 	static_assert(offsetof(material_uniforms, grout) == 224);
 	static_assert(offsetof(material_uniforms, emissive) == 128);
