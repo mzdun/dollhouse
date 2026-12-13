@@ -136,6 +136,37 @@ def cube():
 
 RunPython = Callable[[str], subprocess.CompletedProcess[str]]
 
+_FAULT_REPORT = re.compile(r"^Windows fatal exception: code 0x[0-9a-fA-F]+$")
+
+
+def drop_handled_fault_reports(stderr: str) -> str:
+    """
+    Removes the faulthandler reports of exceptions the child survived.
+
+    On Windows, faulthandler reports every SEH exception when it is raised,
+    before any handler sees it, so a handled one (the AddressSanitizer runtime
+    of MSVC raises some while a module loads) shows up as a "fatal exception".
+    Only call it for a child that exited normally.
+    """
+    lines = stderr.splitlines(keepends=True)
+    kept: list[str] = []
+    index = 0
+    while index < len(lines):
+        if not _FAULT_REPORT.match(lines[index].rstrip("\r\n")):
+            kept.append(lines[index])
+            index += 1
+            continue
+        # the report: blank lines, thread headers and indented frames
+        index += 1
+        while index < len(lines):
+            line = lines[index].rstrip("\r\n")
+            if line and not line.startswith(
+                ("  ", "Current thread", "Thread 0x", "Stack (most recent")
+            ):
+                break
+            index += 1
+    return "".join(kept)
+
 
 @pytest.fixture
 def run_python(module_env: dict[str, str], tmp_path: Path) -> RunPython:
@@ -144,7 +175,7 @@ def run_python(module_env: dict[str, str], tmp_path: Path) -> RunPython:
     def run(source: str) -> subprocess.CompletedProcess[str]:
         script = tmp_path / "script.py"
         script.write_text(PRELUDE + textwrap.dedent(source), encoding="UTF-8")
-        return subprocess.run(
+        proc = subprocess.run(
             [sys.executable, "-X", "faulthandler", str(script)],
             env=module_env,
             cwd=tmp_path,
@@ -153,6 +184,9 @@ def run_python(module_env: dict[str, str], tmp_path: Path) -> RunPython:
             timeout=60,
             check=False,
         )
+        if proc.returncode == 0:
+            proc.stderr = drop_handled_fault_reports(proc.stderr)
+        return proc
 
     return run
 
