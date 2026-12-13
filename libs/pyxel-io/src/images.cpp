@@ -61,67 +61,6 @@ namespace pyxel::io::images {
 			return std::vector<unsigned char>{text.begin(), text.end()};
 		}
 
-		// The Orientation of the EXIF block of a JPEG file, 1 to 8, as TIFF
-		// has it; 1, the picture as it is kept, for any other file, or for
-		// a tag missing or out of the range.
-		unsigned exif_orientation(std::span<unsigned char const> bytes) {
-			auto const big = [](std::span<unsigned char const> at) {
-				return static_cast<unsigned>(at[0] << 8 | at[1]);
-			};
-			if (bytes.size() < 4 || bytes[0] != 0xFF || bytes[1] != 0xD8) return 1;
-
-			size_t index = 2;
-			while (index + 4 <= bytes.size()) {
-				if (bytes[index] != 0xFF) return 1;
-				auto const marker = bytes[index + 1];
-				// a fill byte before the marker
-				if (marker == 0xFF) {
-					++index;
-					continue;
-				}
-				// the picture starts, or the file ends, with no EXIF block
-				if (marker == 0xDA || marker == 0xD9) return 1;
-				auto const length = big(bytes.subspan(index + 2));
-				if (length < 2 || index + 2 + length > bytes.size()) return 1;
-				auto const segment = bytes.subspan(index + 4, length - 2);
-				index += 2 + length;
-
-				static constexpr std::array<unsigned char, 6> exif{'E', 'x', 'i', 'f', 0, 0};
-				if (marker != 0xE1 || segment.size() < exif.size() + 8 ||
-				    !std::ranges::equal(segment.first(exif.size()), exif))
-					continue;
-
-				auto const tiff = segment.subspan(exif.size());
-				auto const little = tiff[0] == 'I' && tiff[1] == 'I';
-				if (!little && (tiff[0] != 'M' || tiff[1] != 'M')) return 1;
-				auto const read16 = [&](size_t at) -> std::optional<unsigned> {
-					if (at + 2 > tiff.size()) return std::nullopt;
-					return little ? static_cast<unsigned>(tiff[at] | tiff[at + 1] << 8) : big(tiff.subspan(at));
-				};
-				auto const read32 = [&](size_t at) -> std::optional<size_t> {
-					auto const first = read16(at);
-					auto const second = read16(at + 2);
-					if (!first || !second) return std::nullopt;
-					return little ? size_t{*second} << 16 | *first : size_t{*first} << 16 | *second;
-				};
-
-				auto const ifd = read32(4);
-				auto const count = ifd ? read16(*ifd) : std::nullopt;
-				if (!count) return 1;
-				for (size_t entry = 0; entry < *count; ++entry) {
-					auto const at = *ifd + 2 + entry * 12;
-					auto const tag = read16(at);
-					if (!tag) return 1;
-					// a SHORT, kept in the entry itself
-					if (*tag != 0x0112) continue;
-					auto const value = read16(at + 8);
-					return value && *value >= 1 && *value <= 8 ? *value : 1;
-				}
-				return 1;
-			}
-			return 1;
-		}
-
 		// The picture turned and mirrored the way the EXIF Orientation shows
 		// it: the pixel of the result at (x, y) comes from the one at
 		// (from_x, from_y) of the picture as it is kept.
@@ -220,6 +159,62 @@ namespace pyxel::io::images {
 			result.pixels.insert(result.pixels.end(), {texel.r, texel.g, texel.b, texel.a});
 		}
 		return result;
+	}
+
+	unsigned exif_orientation(std::span<unsigned char const> bytes) {
+		auto const big = [](std::span<unsigned char const> at) { return static_cast<unsigned>(at[0] << 8 | at[1]); };
+		if (bytes.size() < 4 || bytes[0] != 0xFF || bytes[1] != 0xD8) return 1;
+
+		size_t index = 2;
+		while (index + 4 <= bytes.size()) {
+			if (bytes[index] != 0xFF) return 1;
+			auto const marker = bytes[index + 1];
+			// a fill byte before the marker
+			if (marker == 0xFF) {
+				++index;
+				continue;
+			}
+			// the picture starts, or the file ends, with no EXIF block
+			if (marker == 0xDA || marker == 0xD9) return 1;
+			auto const length = big(bytes.subspan(index + 2));
+			if (length < 2 || index + 2 + length > bytes.size()) return 1;
+			auto const segment = bytes.subspan(index + 4, length - 2);
+			index += 2 + length;
+
+			static constexpr std::array<unsigned char, 6> exif{'E', 'x', 'i', 'f', 0, 0};
+			if (marker != 0xE1 || segment.size() < exif.size() + 8 ||
+			    !std::ranges::equal(segment.first(exif.size()), exif))
+				continue;
+
+			auto const tiff = segment.subspan(exif.size());
+			auto const little = tiff[0] == 'I' && tiff[1] == 'I';
+			if (!little && (tiff[0] != 'M' || tiff[1] != 'M')) return 1;
+			auto const read16 = [&](size_t at) -> std::optional<unsigned> {
+				if (at + 2 > tiff.size()) return std::nullopt;
+				return little ? static_cast<unsigned>(tiff[at] | tiff[at + 1] << 8) : big(tiff.subspan(at));
+			};
+			auto const read32 = [&](size_t at) -> std::optional<size_t> {
+				auto const first = read16(at);
+				auto const second = read16(at + 2);
+				if (!first || !second) return std::nullopt;
+				return little ? size_t{*second} << 16 | *first : size_t{*first} << 16 | *second;
+			};
+
+			auto const ifd = read32(4);
+			auto const count = ifd ? read16(*ifd) : std::nullopt;
+			if (!count) return 1;
+			for (size_t entry = 0; entry < *count; ++entry) {
+				auto const at = *ifd + 2 + entry * 12;
+				auto const tag = read16(at);
+				if (!tag) return 1;
+				// a SHORT, kept in the entry itself
+				if (*tag != 0x0112) continue;
+				auto const value = read16(at + 8);
+				return value && *value >= 1 && *value <= 8 ? *value : 1;
+			}
+			return 1;
+		}
+		return 1;
 	}
 }  // namespace pyxel::io::images
 

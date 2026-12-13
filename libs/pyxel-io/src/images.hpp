@@ -24,4 +24,9 @@ namespace pyxel::io::images {
 	// An image Assimp keeps in the scene: compressed, as a glb has it, or as
 	// the BGRA texels of another format.
 	std::optional<image> from_embedded(aiTexture const& texture, std::string name);
+
+	// The Orientation of the EXIF block of a JPEG file, 1 to 8, as TIFF
+	// has it; 1, the picture as it is kept, for any other file, or for
+	// a tag missing or out of the range.
+	unsigned exif_orientation(std::span<unsigned char const> bytes);
 }  // namespace pyxel::io::images
