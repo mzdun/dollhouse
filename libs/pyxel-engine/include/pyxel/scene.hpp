@@ -30,6 +30,9 @@ namespace pyxel {
 		float glow{1.0f};
 		// the node placing the mesh, into loaded_model::nodes
 		size_t node{};
+		// the id of the model the mesh is in, as the scene pass has the
+		// models; 0 for a scene of one model
+		size_t model{};
 
 		bool operator==(draw_item const&) const = default;
 	};
@@ -42,6 +45,12 @@ namespace pyxel {
 	std::vector<draw_item> draw_list(gfx::loaded_model const& model,
 	                                 std::span<glm::mat4 const> moves = {},
 	                                 std::span<float const> glows = {});
+
+	// The draws of a model placed in the world by `placement`, the matrix of
+	// a node placing the model, as the model `model` of the scene pass: the
+	// placement comes before the matrices of the draws, and the normal
+	// matrices are made again from what comes out.
+	void place_draws(std::span<draw_item> draws, glm::mat4 const& placement, size_t model) noexcept;
 
 	// the inverse transpose of the upper 3x3 of `world`, as a 4x4; the
 	// matrix itself, when it has no inverse (a scale of zero)

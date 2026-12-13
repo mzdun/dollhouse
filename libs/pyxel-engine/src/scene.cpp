@@ -42,6 +42,14 @@ namespace pyxel {
 		return glm::mat4{glm::transpose(glm::inverse(upper))};
 	}
 
+	void place_draws(std::span<draw_item> draws, glm::mat4 const& placement, size_t model) noexcept {
+		for (auto& draw : draws) {
+			draw.world_from_model = placement * draw.world_from_model;
+			draw.normal_from_model = normal_matrix(draw.world_from_model);
+			draw.model = model;
+		}
+	}
+
 	std::vector<draw_item> draw_list(gfx::loaded_model const& model,
 	                                 std::span<glm::mat4 const> moves,
 	                                 std::span<float const> glows) {

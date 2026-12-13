@@ -79,6 +79,29 @@ namespace pyxel::testing {
 
 		TEST(draw_list, empty_model) { EXPECT_TRUE(draw_list(gfx::loaded_model{}).empty()); }
 
+		TEST(draw_list, of_a_single_model) {
+			for (auto const& draw : draw_list(two_nodes()))
+				EXPECT_EQ(draw.model, 0u);
+		}
+
+		TEST(place_draws, placement_comes_first) {
+			auto draws = draw_list(two_nodes());
+			// a mirror along x, moved 10 m up
+			auto const placement =
+			    glm::scale(glm::translate(glm::mat4{1.0f}, glm::vec3{0, 10, 0}), glm::vec3{-1, 1, 1});
+			place_draws(draws, placement, 4);
+			ASSERT_EQ(draws.size(), 3u);
+			for (auto const& draw : draws) {
+				EXPECT_EQ(draw.model, 4u);
+				EXPECT_EQ(draw.normal_from_model, normal_matrix(draw.world_from_model));
+			}
+			expect_near(glm::vec3{draws[0].world_from_model[3]}, {0, 10, 0});
+			expect_near(glm::vec3{draws[1].world_from_model[3]}, {-1, 12, 3});
+			// the meshes and the nodes stay
+			EXPECT_EQ(draws[1].mesh, 2u);
+			EXPECT_EQ(draws[1].node, 1u);
+		}
+
 		TEST(normal_matrix, rotation_stays) {
 			auto const world = glm::rotate(glm::mat4{1.0f}, 0.7f, glm::normalize(glm::vec3{1, 2, 3}));
 			auto const normal = normal_matrix(glm::translate(world, glm::vec3{5, 6, 7}));
