@@ -3,6 +3,7 @@
 
 #include <gtest/gtest.h>
 #include <pyxel/sdl3/platform.hpp>
+#include <stdexcept>
 #include <variant>
 #include <vector>
 
@@ -129,5 +130,103 @@ namespace pyxel::sdl3::testing {
 		window->set_cursor(app::cursor::arrow);
 		window->text_input(app::text_area{.x = 10, .y = 20, .width = 1, .height = 16});
 		window->text_input(std::nullopt);
+	}
+
+	TEST_F(platform_test, opens_window_where_it_was_left) {
+		platform sdl{};
+		app::window_state const kept{
+		    .normal = {.x = 40, .y = 30, .width = 320, .height = 200},
+		    .maximized = app::rect{.x = 0, .y = 0, .width = 640, .height = 480},
+		    .mode = app::window_mode::maximized,
+		};
+		auto window = sdl.open_window({.title = "test", .state = kept});
+		ASSERT_NE(nullptr, window);
+
+		auto const state = window->state();
+		ASSERT_TRUE(state);
+		EXPECT_EQ(state->mode, app::window_mode::maximized);
+		EXPECT_EQ(state->maximized, kept.maximized);
+		// fitted on the display of the dummy driver
+		EXPECT_GT(state->normal.width, 0);
+		EXPECT_GT(state->normal.height, 0);
+	}
+
+	TEST_F(platform_test, window_calls_go_through) {
+		platform sdl{};
+		auto window = sdl.open_window({.title = "test", .size = {320, 200}});
+		ASSERT_NE(nullptr, window);
+
+		window->set_title("another title");
+		EXPECT_STREQ("another title", SDL_GetWindowTitle(window->native()));
+
+		// whatever the video driver can do with them, they go through
+		window->raise();
+		window->lock_mouse(true);
+		window->lock_mouse(false);
+		for (auto shape = static_cast<int>(app::cursor::arrow); shape <= static_cast<int>(app::cursor::hidden);
+		     ++shape) {
+			window->set_cursor(static_cast<app::cursor>(shape));
+		}
+		// the same one twice is nothing new
+		window->set_cursor(app::cursor::hidden);
+		window->set_cursor(app::cursor::arrow);
+		// the area changes, or stays
+		window->text_input(app::text_area{.x = 10, .y = 20, .width = 1, .height = 16});
+		window->text_input(app::text_area{.x = 10, .y = 20, .width = 1, .height = 16});
+		window->text_input(app::text_area{.x = 12, .y = 20, .width = 1, .height = 16});
+		window->text_input(std::nullopt);
+		window->text_input(std::nullopt);
+	}
+
+	TEST_F(platform_test, clipboard) {
+		platform sdl{};
+		sdl.set_clipboard("\xC5\xBC\xC3\xB3\xC5\x82w");
+		EXPECT_EQ("\xC5\xBC\xC3\xB3\xC5\x82w", sdl.clipboard());
+	}
+
+	TEST_F(platform_test, keymap_change_is_a_new_revision) {
+		platform sdl{};
+		std::vector<app::event> drained{};
+		sdl.poll(drained);
+
+		auto const before = sdl.revision();
+		push(SDL_EVENT_KEYMAP_CHANGED);
+		std::vector<app::event> events{};
+		sdl.poll(events);
+		EXPECT_TRUE(events.empty());
+		EXPECT_EQ(before + 1, sdl.revision());
+
+		std::vector<app::info_line> lines{};
+		sdl.describe(lines);
+		ASSERT_FALSE(lines.empty());
+		EXPECT_EQ(lines[0].label, "AltGr");
+	}
+
+	TEST_F(platform_test, gamepad_removed) {
+		platform sdl{};
+		std::vector<app::event> drained{};
+		sdl.poll(drained);
+
+		SDL_Event event{};
+		event.type = SDL_EVENT_GAMEPAD_REMOVED;
+		event.gdevice.which = 9;
+		ASSERT_TRUE(SDL_PushEvent(&event)) << SDL_GetError();
+
+		std::vector<app::event> events{};
+		sdl.poll(events);
+		ASSERT_EQ(1u, events.size());
+		ASSERT_TRUE(std::holds_alternative<app::gamepad_removed>(events[0]));
+		EXPECT_EQ(9u, std::get<app::gamepad_removed>(events[0]).gamepad);
+	}
+
+	TEST(sdl_error, names_the_call) {
+		SDL_SetError("it broke");
+		try {
+			throw_error("SDL_Something");
+		} catch (std::runtime_error const& error) {
+			EXPECT_STREQ("SDL_Something: it broke", error.what());
+			return;
+		}
+		FAIL() << "throw_error() returned";
 	}
 }  // namespace pyxel::sdl3::testing
