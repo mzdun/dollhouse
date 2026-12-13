@@ -93,7 +93,10 @@ namespace plans {
 
 			if (auto const bump_map = child(node, "bump map"sv); !bump_map.invalid()) {
 				result.bump_map = read::path(file, bump_map);
-				if (!result.bump_map) return std::nullopt;
+				result.max_depth = read::positive(child(node, "max depth"sv)).transform(as_cm);
+				if (!result.bump_map || !result.max_depth) return std::nullopt;
+			} else if (!child(node, "max depth"sv).invalid()) {
+				return std::nullopt;
 			}
 
 			if (!fraction_or_map_of(file, node, "roughness"sv, "roughness map"sv, result.roughness) ||

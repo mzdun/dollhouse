@@ -100,6 +100,20 @@ models:
 		                                       "p/index.yaml:6:1: error: `title` must be a string"));
 	}
 
+	TEST(verify, bump_map_with_its_depth) {
+		memory_file_system files{};
+		files.add("p/index.yaml", std::string{header} + R"(materials:
+  - {name: a, type: tiles, size: [1, 1], base: a.png, bump map: b.png, max depth: 0.1}
+  - {name: b, type: tiles, size: [1, 1], base: a.png, bump map: b.png}
+  - {name: c, type: tiles, size: [1, 1], base: a.png, max depth: 0.1}
+  - {name: d, type: tiles, size: [1, 1], base: a.png, bump map: b.png, max depth: 0}
+)");
+		EXPECT_THAT(verify(files),
+		            ElementsAre("p/index.yaml:7:5: error: `materials[1]` needs `max depth`",
+		                        "p/index.yaml:8:5: error: `materials[2]` needs `bump map`",
+		                        "p/index.yaml:9:72: error: `materials[3].max depth` must be larger than 0"));
+	}
+
 	TEST(verify, file_of_another_shape) {
 		memory_file_system files{};
 		files.add("p/index.yaml", "- a\n- b\n");
