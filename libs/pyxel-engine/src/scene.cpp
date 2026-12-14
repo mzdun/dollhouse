@@ -167,4 +167,38 @@ namespace pyxel {
 		}
 		return result;
 	}
+
+	std::vector<punctual_light> place_lights(std::vector<punctual_light> lights, glm::mat4 const& placement) {
+		std::erase_if(lights, [&placement](punctual_light& light) {
+			auto const direction = glm::vec3{placement * glm::vec4{light.direction, 0.0f}};
+			auto const length = glm::length(direction);
+			if (!(length > 0.0f) || !std::isfinite(length)) return true;
+			light.position = glm::vec3{placement * glm::vec4{light.position, 1.0f}};
+			light.direction = direction / length;
+			return false;
+		});
+		return lights;
+	}
+
+	std::vector<area_light> place_lights(std::vector<area_light> lights, glm::mat4 const& placement) {
+		std::erase_if(lights, [&placement](area_light& light) {
+			auto const direction = glm::vec3{placement * glm::vec4{light.direction, 0.0f}};
+			auto const half_width = glm::vec3{placement * glm::vec4{light.half_width, 0.0f}};
+			auto const half_height = glm::vec3{placement * glm::vec4{light.half_height, 0.0f}};
+			auto const length = glm::length(direction);
+			// the ellipse and the rectangle scale alike, so the ratio of the
+			// spans is the ratio of the surfaces
+			auto const before = glm::length(glm::cross(light.half_width, light.half_height));
+			auto const after = glm::length(glm::cross(half_width, half_height));
+			if (!(length > 0.0f) || !std::isfinite(length) || !(after > 0.0f) || !std::isfinite(after)) return true;
+
+			light.center = glm::vec3{placement * glm::vec4{light.center, 1.0f}};
+			light.half_width = half_width;
+			light.half_height = half_height;
+			light.direction = direction / length;
+			light.radiance *= before / after;
+			return false;
+		});
+		return lights;
+	}
 }  // namespace pyxel
