@@ -9,15 +9,23 @@ Python standard library. Run them from the root of the repository.
 | `document.py` | `data/icons/house-document.svg`: the icon for `.house` files |
 | `dollhouse_big.py` | `data/icons/dollhouse-big.svg`: the app icon for 16 to 48 px, showing only the blueprint, seen from above |
 | `model.py` | `data/icons/dollhouse.svg`: the app icon, the walls of the flat in isometric view, standing on the blueprint |
+| `social_card.py` | `data/artwork/social-card.svg`: the social preview of the repository, 1280 x 640 as the GitHub template, with the name in the safe area and the plan of the blueprint around it |
 
 ```sh
 python tools/artworks/blueprint.py data/artwork/blueprint.svg
 python tools/artworks/document.py data/icons/house-document.svg
 python tools/artworks/dollhouse_big.py data/icons/dollhouse-big.svg
 python tools/artworks/model.py data/artwork/blueprint.svg data/icons/dollhouse.svg holes 30
+python tools/artworks/social_card.py data/artwork/blueprint.svg data/artwork/social-card.svg
 ```
 
-All four scripts use the same plan: the walls, doors and windows of the flat,
+`social_card.py` reuses the layers of `blueprint.svg`, so run it again after
+changing the blueprint. GitHub takes the social preview as a picture, not an
+SVG: `data/assets/social-card.png` is rendered from the card with ImageMagick,
+`magick -density 96 data/artwork/social-card.svg -strip data/assets/social-card.png`,
+and uploaded by hand in the settings of the repository.
+
+The first four scripts use the same plan: the walls, doors and windows of the flat,
 in centimeters along the centerlines of the walls. If you change the plan in
 one script, change it in the others too.
 

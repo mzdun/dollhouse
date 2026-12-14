@@ -6,6 +6,8 @@
 
 Your house, your furniture, in one place.
 
+![Dollhouse, drawn as a blueprint](data/assets/social-card.png)
+
 Welcome! Dollhouse turns a plain-text description of your flat into a 3D model you can walk around in. You write down the walls as you measured them, name the rooms, pick the paint and the tiles, and place the furniture, lamps and doors you made in any 3D editor. Dollhouse builds the rest: the floor, the ceiling, the plinths, the openings, and the light switches that actually switch the lights.
 
 > [!NOTE]
