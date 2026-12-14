@@ -299,23 +299,16 @@ namespace inspector {
 		aim_changed_ = true;
 		if (!scene_) return;
 
-		// one per object; glow_factors() skips the geometry-based ones
-		std::vector<double> light_factors(model_.objects.size(), 1.0);
-		for (size_t index = 0; index < light_factors.size() && index < storage().size(); ++index)
-			light_factors[index] = storage()[index].light.value_or(1.0);
-
-		auto const glows = model_.glow_factors(light_factors);
-		auto const precise = model_.moves(storage());
-		std::vector<glm::mat4> const moves(precise.begin(), precise.end());
+		auto posed = pyxel::pose(model_, storage());
 		// the near and far planes around the model as it is posed now
-		orbit_.set_subject(model_.bounds(moves));
+		orbit_.set_subject(posed_bounds());
 		subject_moved_ = true;
-		draws_ = pyxel::draw_list(model_, moves, glows);
+		draws_ = std::move(posed.draws);
 		scene_->set_draws(draws_);
 		// the outline moves with the meshes
 		update_highlight();
-		scene_->set_lights(pyxel::punctual_lights(model_, moves, light_factors));
-		scene_->set_area_lights(pyxel::area_lights(model_, moves, light_factors));
+		scene_->set_lights(posed.lights);
+		scene_->set_area_lights(posed.area_lights);
 	}
 
 	pyxel::AABB application::posed_bounds() const {

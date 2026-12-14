@@ -201,4 +201,24 @@ namespace pyxel {
 		});
 		return lights;
 	}
+
+	std::vector<double> light_factors(gfx::loaded_model const& model,
+	                                  std::span<gfx::interactions::storage const> storage) {
+		std::vector<double> factors(model.objects.size(), 1.0);
+		for (size_t index = 0; index < factors.size() && index < storage.size(); ++index)
+			factors[index] = storage[index].light.value_or(1.0);
+		return factors;
+	}
+
+	posed_model pose(gfx::loaded_model const& model, std::span<gfx::interactions::storage const> storage) {
+		auto const factors = light_factors(model, storage);
+		auto const glows = model.glow_factors(factors);
+		auto const precise = model.moves(storage);
+		std::vector<glm::mat4> const moves(precise.begin(), precise.end());
+		return {
+		    .draws = draw_list(model, moves, glows),
+		    .lights = punctual_lights(model, moves, factors),
+		    .area_lights = area_lights(model, moves, factors),
+		};
+	}
 }  // namespace pyxel

@@ -202,4 +202,25 @@ namespace pyxel {
 	// left out, as punctual_lights() and area_lights() leave them out.
 	std::vector<punctual_light> place_lights(std::vector<punctual_light> lights, glm::mat4 const& placement);
 	std::vector<area_light> place_lights(std::vector<area_light> lights, glm::mat4 const& placement);
+
+	// The intensity factor of every light source in `storage`, one per
+	// object of the model, for punctual_lights(), area_lights() and
+	// loaded_model::glow_factors(); an object with no light, or past the
+	// end of `storage`, gets 1, which those leave unused, or fully on.
+	std::vector<double> light_factors(gfx::loaded_model const& model,
+	                                  std::span<gfx::interactions::storage const> storage);
+
+	// A model in the poses of its active objects: the draws and the lights
+	// of draw_list(), punctual_lights() and area_lights(), with the moves
+	// of loaded_model::moves(storage) and the glows and the lights of
+	// light_factors(model, storage). With no storage, every object stays
+	// where the model has it, and every light is on.
+	struct posed_model {
+		std::vector<draw_item> draws{};
+		std::vector<punctual_light> lights{};
+		std::vector<area_light> area_lights{};
+
+		bool operator==(posed_model const&) const = default;
+	};
+	posed_model pose(gfx::loaded_model const& model, std::span<gfx::interactions::storage const> storage = {});
 }  // namespace pyxel
