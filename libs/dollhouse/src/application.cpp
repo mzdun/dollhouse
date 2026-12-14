@@ -63,10 +63,7 @@ namespace house {
 	bool application::init(::args::args_view const& args) {
 		options_ = parse_options(args, title());
 
-		if (options_.project_path) {
-			loader_.open(*options_.project_path);
-			loader_.reload();
-		}
+		if (options_.project_path) loader_.open(*options_.project_path);
 		return true;
 	}
 
@@ -280,6 +277,10 @@ namespace house {
 
 		if (auto externals = loader_.take_external(); externals) {
 			auto added = false;
+			// a model loaded again, after a change to its files alone, may
+			// have other objects and slots: the wires to and from its nodes
+			// are resolved again
+			auto replaced = false;
 			for (auto& external : *externals) {
 				auto const model_cookie = std::visit([](auto const& item) { return item.cookie; }, external);
 				if (model_cookie != project_cookie_) continue;
@@ -294,7 +295,7 @@ namespace house {
 					}
 					// uploaded alone, next to the house
 					if (scene_) scene_->add_model(scene_id(next->id), next->model);
-					externals_.insert_or_assign(next->id, std::move(next->model));
+					if (!externals_.insert_or_assign(next->id, std::move(next->model)).second) replaced = true;
 					auto const plan = start_placements(next->id);
 					for (auto const& [object, slot] : plan.cycles) {
 						auto const& loaded = externals_.at(next->id).objects[object].object;
@@ -311,6 +312,7 @@ namespace house {
 				}
 			}
 			if (added) {
+				if (replaced) plan_wires();
 				connect_wires();
 				show_draws();
 			}
@@ -611,6 +613,7 @@ namespace house {
 			write_settings();
 			options_.project_path = std::move(*root);
 			loader_.open(*options_.project_path);
+			return;
 		}
 		loader_.reload();
 	}

@@ -35,34 +35,121 @@ namespace house {
 	}  // namespace
 
 	void loader::open(std::filesystem::path root) {
-		std::lock_guard lock{path_mutex_};
-		path_ = std::move(root);
+		{
+			std::lock_guard lock{data_mutex_};
+			path_ = std::move(root);
+			modified_.clear();
+			full_load_ = true;
+		}
+		thread_.wake();
+	}
+
+	void loader::reload() {
+		{
+			std::lock_guard lock{data_mutex_};
+			full_load_ = true;
+		}
+		thread_.wake();
+	}
+
+	void loader::store_modified_files(std::span<std::filesystem::path const> const& modified) {
+		std::lock_guard lock{data_mutex_};
+		modified_.insert(modified_.end(), modified.begin(), modified.end());
 	}
 
 	void loader::load(std::stop_token const& token) {
 		std::optional<std::filesystem::path> path{};
+		std::vector<std::filesystem::path> modified{};
+		bool full = false;
 		{
-			std::lock_guard lock{path_mutex_};
+			std::lock_guard lock{data_mutex_};
 			path = path_;
+			if (!path) return;
+
+			std::swap(modified_, modified);
+			full = std::exchange(full_load_, false);
 		}
-		if (!path) return;
 
 		raise_flag on{loading_};
 
+		auto const resets = resets_requested_.load(std::memory_order_relaxed);
+
+		if (!full) {
+			if (auto const reached = models_reached(*path, modified)) {
+				load_models(token, *reached, resets);
+				return;
+			}
+		}
+
 		auto const cookie = next_cookie_;
 		++next_cookie_;
+		load_project(token, *path, resets, cookie);
+	}
 
-		auto const resets = resets_requested_.load(std::memory_order_relaxed);
+	std::optional<std::vector<std::filesystem::path>> loader::models_reached(
+	    std::filesystem::path const& path,
+	    std::vector<std::filesystem::path> const& modified) const {
+		// a wake-up with no files named asks for the whole project
+		if (!last_ || last_->path != path || modified.empty()) return std::nullopt;
+
+		auto const read = [](std::vector<pyxel::io::source_file> const& files, std::filesystem::path const& file) {
+			return std::ranges::find(files, file, &pyxel::io::source_file::path) != files.end();
+		};
+
+		std::vector<std::filesystem::path> reached{};
+		for (auto const& file : modified) {
+			if (read(last_->project_files, file)) return std::nullopt;
+
+			auto found = false;
+			for (auto const& [model, files] : last_->model_files) {
+				if (!read(files, file)) continue;
+				found = true;
+				if (std::ranges::find(reached, model) == reached.end()) reached.push_back(model);
+			}
+			// a file the last run did not read: it cannot tell what it reaches
+			if (!found) return std::nullopt;
+		}
+		return reached;
+	}
+
+	void loader::load_models(std::stop_token const& token,
+	                         std::vector<std::filesystem::path> const& reached,
+	                         unsigned resets) {
+		auto& last = *last_;
+		for (auto const& [id, model_path] : last.models) {
+			if (std::ranges::find(reached, model_path) == reached.end()) continue;
+
+			std::vector<pyxel::io::source_file> files{};
+			load_external_model(token, files, id, model_path, resets, last.cookie);
+			if (token.stop_requested()) {
+				last_.reset();
+				return;
+			}
+			last.model_files.insert_or_assign(model_path, std::move(files));
+		}
+
+		auto collected = last.project_files;
+		for (auto const& [_, files] : last.model_files)
+			collected.insert(collected.end(), files.begin(), files.end());
+		watcher_.watch(std::move(collected), pyxel::watch_list::mode::replace);
+	}
+
+	void loader::load_project(std::stop_token const& token,
+	                          std::filesystem::path const& path,
+	                          unsigned resets,
+	                          unsigned long long cookie) {
+		// set again only by a run, which goes to the end
+		last_.reset();
+
 		try {
 			// every file the project reads, or looks for, with the stats it
 			// had before it was read (see Missed changes in docs/threads.md)
-			auto blueprint = plans::read_blueprint(*path);
+			auto blueprint = plans::read_blueprint(path);
 
 			if (token.stop_requested()) return;
 
 			house::loaded main_model{
-			    // copied: the handlers below report the path, too
-			    .path = *path,
+			    .path = path,
 			    .diagnostics = std::move(blueprint.diagnostics),
 			    .north = blueprint.settings.north,
 			    .resets = resets,
@@ -93,7 +180,7 @@ namespace house {
 				auto diagnostics = std::move(main_model.diagnostics);
 				std::ranges::move(error.diagnostics(), std::back_inserter(diagnostics));
 				watcher_.watch(blueprint.sources, pyxel::watch_list::mode::append);
-				main_.post(loaded::failed{*path, error.what(), std::move(diagnostics), cookie});
+				main_.post(loaded::failed{path, error.what(), std::move(diagnostics), cookie});
 				return;
 			}
 
@@ -179,20 +266,34 @@ namespace house {
 				return std::ranges::find(requested_models, item.first,
 				                         &std::pair<size_t, std::filesystem::path>::second) == requested_models.end();
 			});
-			for (auto& [id, model_path] : requested_models) {
-				load_external_model(token, collected, id, std::move(model_path), resets, cookie);
+			// the files of the project end here; the ones after them belong
+			// to the models
+			auto project_files = collected;
+			std::map<std::filesystem::path, std::vector<pyxel::io::source_file>> model_files{};
+			for (auto const& [id, model_path] : requested_models) {
+				std::vector<pyxel::io::source_file> files{};
+				load_external_model(token, files, id, model_path, resets, cookie);
 				if (token.stop_requested()) return;
+				collected.insert(collected.end(), files.begin(), files.end());
+				model_files.insert_or_assign(model_path, std::move(files));
 				watcher_.watch(collected, pyxel::watch_list::mode::append);
 			}
 
 			watcher_.watch(std::move(collected), pyxel::watch_list::mode::replace);
+			last_ = last_run{
+			    .path = path,
+			    .cookie = cookie,
+			    .project_files = std::move(project_files),
+			    .models = std::move(requested_models),
+			    .model_files = std::move(model_files),
+			};
 		} catch (plans::verification_error const& error) {
 			watcher_.watch(error.sources(), pyxel::watch_list::mode::append);
-			main_.post(loaded::failed{*path, error.what(), error.diagnostics(), cookie});
+			main_.post(loaded::failed{path, error.what(), error.diagnostics(), cookie});
 		} catch (std::exception const& error) {
-			main_.post(loaded::failed{*path, error.what(), {}, cookie});
+			main_.post(loaded::failed{path, error.what(), {}, cookie});
 		} catch (...) {
-			main_.post(loaded::failed{*path, "unknown error while loading the floor plan"s, {}, cookie});
+			main_.post(loaded::failed{path, "unknown error while loading the floor plan"s, {}, cookie});
 		}
 	}
 

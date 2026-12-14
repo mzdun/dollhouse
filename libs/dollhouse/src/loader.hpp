@@ -113,6 +113,13 @@ namespace house {
 	// a time. Every result carries the cookie of
 	// its run. The watcher gets every file the run read, or looked for, so
 	// a change to any of them wakes the loader up again.
+	//
+	// A run woken up by the watcher alone, with only the files of external
+	// models changed since the last full run, loads those models again and
+	// nothing else. They carry the cookie of the last full run, as they
+	// replace models of its house. Any other file, a file of the project,
+	// a picture of its tiles or of its sky, or one the last run did not
+	// read, loads the whole project again.
 	class loader {
 	public:
 		loader() = default;
@@ -121,10 +128,10 @@ namespace house {
 		// shutdown()
 		~loader() { shutdown(); }
 
-		// the root file of the project to load from now on; does not load it
+		// the root file of the project to load from now on; loads it
 		void open(std::filesystem::path root);
-		// loads the project again
-		void reload() { thread_.wake(); }
+		// loads the whole project again
+		void reload();
 		// the house of the newest run not taken yet
 		std::optional<expected<loaded>> take_loaded() { return main_.take(); }
 		// the sky box of the newest run not taken yet; every run hands one
@@ -142,8 +149,22 @@ namespace house {
 		}
 
 	private:
+		void store_modified_files(std::span<std::filesystem::path const> const&);
 		// the loader thread
 		void load(std::stop_token const& token);
+		void load_project(std::stop_token const& token,
+		                  std::filesystem::path const& path,
+		                  unsigned resets,
+		                  unsigned long long cookie);
+		// the external models of the last run, which use any of the
+		// `modified` files, by their paths; none, when a run has to load the
+		// whole project again
+		std::optional<std::vector<std::filesystem::path>> models_reached(
+		    std::filesystem::path const& path,
+		    std::vector<std::filesystem::path> const& modified) const;
+		void load_models(std::stop_token const& token,
+		                 std::vector<std::filesystem::path> const& reached,
+		                 unsigned resets);
 		void load_sky(std::stop_token const& token,
 		              std::vector<pyxel::io::source_file>& collected,
 		              plans::sky const& sky,
@@ -187,8 +208,30 @@ namespace house {
 			bool unchanged() const;
 		};
 
-		std::mutex path_mutex_{};
+		// What the last full run read, kept by the loader thread, so the next
+		// run can tell what the files reported by the watcher reach. None
+		// before the first run, or after one which failed, or stopped.
+		struct last_run {
+			std::filesystem::path path{};
+			unsigned long long cookie{};
+			// the files of the project, of its tiles and of its sky box
+			std::vector<pyxel::io::source_file> project_files{};
+			// the external models of the house, by their ids
+			std::vector<std::pair<size_t, std::filesystem::path>> models{};
+			// the files each import read, or looked for, by the paths of the
+			// models
+			std::map<std::filesystem::path, std::vector<pyxel::io::source_file>> model_files{};
+		};
+
+		std::mutex data_mutex_{};
 		std::optional<std::filesystem::path> path_{};
+		// the files changed since the last run, as the watcher reported them
+		std::vector<std::filesystem::path> modified_{};
+		// the next run loads the whole project, as open() and reload() ask;
+		// set under the same lock as the path, so a run woken up by the
+		// watcher in between cannot take a new path for a partial run
+		bool full_load_{false};
+		std::optional<last_run> last_{};
 		unsigned long long next_cookie_{1ull};
 		std::optional<built_sky_map> sky_map_{};
 		// by the paths of the models
@@ -203,6 +246,9 @@ namespace house {
 		// before any member is gone; the task first runs on the first
 		// wake(), with the watcher below already there
 		pyxel::task_thread thread_{[this](std::stop_token token) { load(token); }};
-		pyxel::watcher watcher_{[this] { thread_.wake(); }};
+		pyxel::watcher watcher_{[this](auto const& files) {
+			store_modified_files(files);
+			thread_.wake();
+		}};
 	};
 }  // namespace house
