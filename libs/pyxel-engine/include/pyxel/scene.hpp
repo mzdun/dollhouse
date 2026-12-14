@@ -223,4 +223,33 @@ namespace pyxel {
 		bool operator==(posed_model const&) const = default;
 	};
 	posed_model pose(gfx::loaded_model const& model, std::span<gfx::interactions::storage const> storage = {});
+
+	// A model placed in the world, by the matrix of a node, as
+	// place_draws() and place_lights() take it, with the storage of its
+	// active objects, one per object.
+	struct placed_model {
+		gfx::loaded_model const* model{};
+		glm::mat4 placement{1.0f};
+		std::span<gfx::interactions::storage const> storage{};
+	};
+
+	// The active object a ray in the world aims at, of the model placed
+	// `placement`th: the object, the node of its mesh and the t of the
+	// point along the ray (see loaded_model::aim).
+	struct placed_aim {
+		size_t placement{};
+		size_t object{};
+		size_t node{};
+		double t{};
+
+		bool operator==(placed_aim const&) const = default;
+	};
+
+	// The active object the ray, in the world, aims at, among the models
+	// placed in it: the nearest surface of every model along the ray, as
+	// loaded_model::hit() finds it, if it is one of an object. A surface
+	// of no object, of any model, hides what is behind it, so nothing is
+	// aimed at through a wall of the house, or through another model.
+	// Models flattened by their placement, or with none, are skipped.
+	std::optional<placed_aim> aim(std::span<placed_model const> models, math::ray const& ray);
 }  // namespace pyxel

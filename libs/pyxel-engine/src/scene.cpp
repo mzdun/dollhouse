@@ -221,4 +221,24 @@ namespace pyxel {
 		    .area_lights = area_lights(model, moves, factors),
 		};
 	}
+
+	std::optional<placed_aim> aim(std::span<placed_model const> models, math::ray const& ray) {
+		std::optional<placed_aim> nearest{};
+		std::optional<double> nearest_t{};
+		for (size_t index = 0; index < models.size(); ++index) {
+			auto const& placed = models[index];
+			if (!placed.model) continue;
+			glm::dmat4 const matrix{placed.placement};
+			if (std::abs(glm::determinant(matrix)) < 1e-18) continue;
+
+			// the ray in the space of the model keeps the t of every point
+			auto const hit = placed.model->hit(ray.transformed(glm::inverse(matrix)), placed.storage);
+			if (!hit || (nearest_t && *nearest_t <= hit->t)) continue;
+			nearest_t = hit->t;
+			nearest.reset();
+			if (hit->object)
+				nearest = placed_aim{.placement = index, .object = *hit->object, .node = hit->node, .t = hit->t};
+		}
+		return nearest;
+	}
 }  // namespace pyxel

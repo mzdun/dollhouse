@@ -485,5 +485,111 @@ namespace pyxel::testing {
 			ASSERT_EQ(posed.lights.size(), 2u);
 			expect_near(posed.lights[0].intensity, {1, 1, 1});
 		}
+
+		// a square of 1 m facing +z, from (0, 0) to (1, 1), at z
+		gfx::loaded_model::mesh square(float z) {
+			return {
+			    .positions = {{0, 0, z}, {1, 0, z}, {1, 1, z}, {0, 1, z}},
+			    .indices = {0, 1, 2, 0, 2, 3},
+			};
+		}
+
+		// a square in the group of an active object, which highlights it
+		gfx::loaded_model button() {
+			namespace ia = gfx::interactions;
+			gfx::loaded_model model{
+			    .nodes = {{.name = ""}, {.parent = 0, .name = "face", .meshes = {0}}},
+			    .meshes = {square(0)},
+			};
+			ia::geo_active_object const press{
+			    .name = "press",
+			    .states = {ia::state("up"),
+			               ia::state("down").transform("face", ia::channel::translate_z(math::meters_f{-0.01}))},
+			    .actions = {{"Press", "up", "down"}, {"Release", "down", "up"}},
+			};
+			model.resolve(ia::load({press}, {}));
+			return model;
+		}
+
+		// a square of no object
+		gfx::loaded_model pane() { return {.nodes = {{.name = "", .meshes = {0}}}, .meshes = {square(0)}}; }
+
+		std::vector<gfx::interactions::storage> storage_of(gfx::loaded_model const& model) {
+			std::vector<gfx::interactions::storage> result{};
+			for (auto const& active : model.objects)
+				result.push_back(active.object.storage);
+			return result;
+		}
+
+		glm::mat4 moved_to(float x, float y, float z) { return glm::translate(glm::mat4{1.0f}, glm::vec3{x, y, z}); }
+
+		// down -z, from 10 m away
+		math::ray down_to(double x, double y) { return {.origin = {x, y, 10.0}, .direction = {0.0, 0.0, -1.0}}; }
+
+		TEST(aim, at_the_placed_object) {
+			auto const model = button();
+			auto const storage = storage_of(model);
+			std::vector<placed_model> const placed{
+			    {.model = &model, .placement = moved_to(0, 0, 0), .storage = storage},
+			    {.model = &model, .placement = moved_to(5, 0, 2), .storage = storage},
+			};
+
+			auto const first = aim(placed, down_to(0.5, 0.5));
+			ASSERT_TRUE(first);
+			EXPECT_EQ(first->placement, 0u);
+			EXPECT_EQ(first->object, 0u);
+			EXPECT_EQ(first->node, 1u);
+			EXPECT_DOUBLE_EQ(first->t, 10.0);
+
+			auto const second = aim(placed, down_to(5.5, 0.5));
+			ASSERT_TRUE(second);
+			EXPECT_EQ(second->placement, 1u);
+			EXPECT_DOUBLE_EQ(second->t, 8.0);
+
+			EXPECT_FALSE(aim(placed, down_to(3, 0.5)));
+		}
+
+		TEST(aim, the_nearest_of_the_models) {
+			auto const model = button();
+			auto const storage = storage_of(model);
+			// one button over the other, the upper one placed second
+			std::vector<placed_model> const placed{
+			    {.model = &model, .placement = moved_to(0, 0, 0), .storage = storage},
+			    {.model = &model, .placement = moved_to(0, 0, 1), .storage = storage},
+			};
+			auto const aimed = aim(placed, down_to(0.5, 0.5));
+			ASSERT_TRUE(aimed);
+			EXPECT_EQ(aimed->placement, 1u);
+		}
+
+		TEST(aim, hidden_by_a_surface_of_no_object) {
+			auto const model = button();
+			auto const glass = pane();
+			auto const storage = storage_of(model);
+			std::vector<placed_model> placed{
+			    {.model = &glass, .placement = moved_to(0, 0, 1)},
+			    {.model = &model, .storage = storage},
+			};
+			EXPECT_FALSE(aim(placed, down_to(0.5, 0.5)));
+
+			// behind the button, the pane hides nothing
+			placed[0].placement = moved_to(0, 0, -1);
+			EXPECT_TRUE(aim(placed, down_to(0.5, 0.5)));
+
+			// with no storage, the button is no object, and hides the pane
+			placed[1].storage = {};
+			EXPECT_FALSE(aim(placed, down_to(0.5, 0.5)));
+		}
+
+		TEST(aim, skips_flattened_and_missing_models) {
+			auto const model = button();
+			auto const storage = storage_of(model);
+			std::vector<placed_model> const placed{
+			    {.model = nullptr},
+			    {.model = &model, .placement = glm::scale(glm::mat4{1.0f}, glm::vec3{1, 1, 0}), .storage = storage},
+			};
+			EXPECT_FALSE(aim(placed, down_to(0.5, 0.5)));
+			EXPECT_FALSE(aim({}, down_to(0.5, 0.5)));
+		}
 	}  // namespace
 }  // namespace pyxel::testing
