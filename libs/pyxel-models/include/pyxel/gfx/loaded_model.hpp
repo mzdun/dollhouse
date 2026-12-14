@@ -318,6 +318,23 @@ namespace pyxel::gfx {
 		// highlights, so they are never aimed at.
 		std::optional<aimed> aim(math::ray const& ray, std::span<interactions::storage const> storage) const;
 
+		// What a ray hit, active or not: the node of the mesh, the t of the
+		// point along the ray and the object aim() takes it for, if any.
+		struct surface {
+			size_t node{};  // into `nodes`
+			double t{};
+			std::optional<size_t> object{};  // into `objects`
+
+			bool operator==(surface const&) const = default;
+		};
+
+		// The nearest surface of any mesh along the ray, in the space of
+		// the model, moved as in moves(storage), with the object aim()
+		// would take it for. The surfaces of no object hide what is behind
+		// them, so the t of hits of several models placed in one world
+		// tell which one is in front.
+		std::optional<surface> hit(math::ray const& ray, std::span<interactions::storage const> storage) const;
+
 		// The nodes in or below the groups in the highlights of the current
 		// state of the object (see Actions in the specification), in the
 		// order of `nodes`; none for an object with no current state, or
