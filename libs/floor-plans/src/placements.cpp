@@ -130,6 +130,7 @@ namespace plans {
 					    .where = item.where,
 					    .model = *item.model,
 					    .matrix = matrix * matrix_of(model->second.setup),
+					    .wires = item.wires,
 					});
 				}
 			}
@@ -181,6 +182,7 @@ namespace plans {
 				    .where = opening.where,
 				    .model = *opening.model,
 				    .matrix = matrix * matrix_of(model->second.setup),
+				    .wires = opening.wires,
 				});
 			}
 		}

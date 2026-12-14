@@ -34,6 +34,9 @@ namespace plans {
 		// where the model is drawn, in the model space of the house, in
 		// meters, with the setup of the model applied first
 		glm::mat4 matrix{1.0f};
+		// the wiring of the output slots of the model, from the node or the
+		// opening
+		std::vector<wire> wires{};
 
 		bool operator==(placement const&) const = default;
 	};
