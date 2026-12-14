@@ -363,5 +363,83 @@ namespace pyxel::testing {
 		}
 
 		TEST(area_lights, empty_model) { EXPECT_TRUE(area_lights(gfx::loaded_model{}).empty()); }
+
+		// a mirror along x, turned a quarter around y and moved 10 m up
+		glm::mat4 placed_aside() {
+			auto const moved = glm::translate(glm::mat4{1.0f}, glm::vec3{0, 10, 0});
+			auto const turned = glm::rotate(moved, std::numbers::pi_v<float> / 2, glm::vec3{0, 1, 0});
+			return glm::scale(turned, glm::vec3{-1, 1, 1});
+		}
+
+		TEST(place_lights, punctual_placement_comes_first) {
+			auto const placement = placed_aside();
+			auto const lights = place_lights(punctual_lights(lamps()), placement);
+			ASSERT_EQ(lights.size(), 3u);
+			// (1, 2, 3) mirrored to (-1, 2, 3), turned to (3, 2, 1), then up
+			expect_near(lights[0].position, {3, 12, 1});
+			expect_near(lights[0].direction, {0, 1, 0});
+			// what the placement does not move stays
+			expect_near(lights[0].intensity, {2, 4, 6});
+			EXPECT_EQ(lights[0].range, 5.0f);
+		}
+
+		TEST(place_lights, punctual_the_same_as_a_move_of_the_root) {
+			auto const placement = placed_aside();
+			std::vector<glm::mat4> const moves{placement, glm::mat4{1.0f}};
+			auto const placed = place_lights(punctual_lights(lamps()), placement);
+			auto const moved = punctual_lights(lamps(), moves);
+			ASSERT_EQ(placed.size(), moved.size());
+			for (size_t index = 0; index < placed.size(); ++index) {
+				expect_near(placed[index].position, moved[index].position);
+				expect_near(placed[index].direction, moved[index].direction);
+			}
+		}
+
+		TEST(place_lights, area_the_same_as_a_move_of_the_root) {
+			auto const placement = glm::scale(placed_aside(), glm::vec3{2, 3, 0.5f});
+			std::vector<glm::mat4> const moves{placement, glm::mat4{1.0f}};
+			auto const placed = place_lights(area_lights(panels()), placement);
+			auto const moved = area_lights(panels(), moves);
+			ASSERT_EQ(placed.size(), 3u);
+			ASSERT_EQ(placed.size(), moved.size());
+			for (size_t index = 0; index < placed.size(); ++index) {
+				expect_near(placed[index].center, moved[index].center, 1e-4f);
+				expect_near(placed[index].half_width, moved[index].half_width, 1e-4f);
+				expect_near(placed[index].half_height, moved[index].half_height, 1e-4f);
+				expect_near(placed[index].direction, moved[index].direction);
+				expect_near(placed[index].radiance, moved[index].radiance);
+				EXPECT_EQ(placed[index].ellipse, moved[index].ellipse);
+				EXPECT_EQ(placed[index].range, moved[index].range);
+				EXPECT_EQ(placed[index].cos_half_spread, moved[index].cos_half_spread);
+			}
+		}
+
+		TEST(place_lights, nothing_left_is_left_out) {
+			// shining up, from a panel lying flat in x and z
+			std::vector<punctual_light> const bulbs{{.direction = {0, 1, 0}},
+			                                        {.directional = true, .direction = {0, 1, 0}}};
+			std::vector<area_light> const tiles{{
+			    .half_width = {0.5f, 0, 0},
+			    .half_height = {0, 0, 0.5f},
+			    .direction = {0, 1, 0},
+			    .radiance = glm::vec3{1},
+			}};
+
+			// squashed to nothing along the direction; the panel keeps its
+			// surface, but not the side it shines to
+			auto const flat = glm::scale(glm::mat4{1.0f}, glm::vec3{1, 0, 1});
+			EXPECT_TRUE(place_lights(bulbs, flat).empty());
+			EXPECT_TRUE(place_lights(tiles, flat).empty());
+
+			// no width left; the punctual lights need none
+			auto const thin = glm::scale(glm::mat4{1.0f}, glm::vec3{0, 1, 1});
+			EXPECT_TRUE(place_lights(tiles, thin).empty());
+			EXPECT_EQ(place_lights(bulbs, thin).size(), 2u);
+
+			// half the width: the same intensity over half the surface
+			auto const narrow = place_lights(tiles, glm::scale(glm::mat4{1.0f}, glm::vec3{0.5f, 1, 1}));
+			ASSERT_EQ(narrow.size(), 1u);
+			expect_near(narrow[0].radiance, glm::vec3{2});
+		}
 	}  // namespace
 }  // namespace pyxel::testing

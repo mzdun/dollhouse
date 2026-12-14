@@ -192,4 +192,14 @@ namespace pyxel {
 	std::vector<area_light> area_lights(gfx::loaded_model const& model,
 	                                    std::span<glm::mat4 const> moves = {},
 	                                    std::span<double const> light_factors = {});
+
+	// The lights of a model placed in the world by `placement`, the matrix
+	// of a node placing the model, as place_draws() places its draws: the
+	// placement comes before the matrices of the nodes. A light keeps its
+	// intensity and its range, as it does under the matrices of its nodes;
+	// an area light spreads it over the surface left after the placement.
+	// A light with no direction left, or an area light with no surface, is
+	// left out, as punctual_lights() and area_lights() leave them out.
+	std::vector<punctual_light> place_lights(std::vector<punctual_light> lights, glm::mat4 const& placement);
+	std::vector<area_light> place_lights(std::vector<area_light> lights, glm::mat4 const& placement);
 }  // namespace pyxel
