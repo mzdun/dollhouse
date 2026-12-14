@@ -13,6 +13,7 @@
 #include <pyxel/app/application.hpp>
 #include <pyxel/camera.hpp>
 #include <pyxel/free_flight.hpp>
+#include <pyxel/gfx/animator.hpp>
 #include <pyxel/handoff.hpp>
 #include <pyxel/math/glm.hpp>
 #include <pyxel/scene.hpp>
@@ -183,8 +184,12 @@ namespace house {
 		static constexpr size_t house_scene_id = 0;
 		static constexpr size_t scene_id(size_t external) noexcept { return external + 1; }
 		// the draws and the lights of house_, and of the external models
-		// loaded so far, at every node placing them
+		// loaded so far, at every node placing them, posed by its animator
 		void show_draws();
+		// The startup phase of the external model of the id, run once and
+		// handed to the animator of every node placing it, which starts
+		// over; returns the plan it took.
+		pyxel::gfx::interactions::burst_plan start_placements(size_t model);
 		// Hands house_ over to the scene; `alone` drops the other models, the
 		// external ones of an older run. With `frame`, puts the camera where
 		// the last run of the project left it, or as reset_camera() does.
@@ -207,6 +212,10 @@ namespace house {
 		// loaded so far, by their ids from the loader
 		pyxel::gfx::loaded_model house_{};
 		std::vector<loaded::flatten_node> placed_{};
+		// one per placed_: the storage of the active objects of its model,
+		// their transitions and the signals on its wires; started once the
+		// model is loaded
+		std::vector<pyxel::gfx::interactions::animator> animators_{};
 		std::map<size_t, pyxel::gfx::loaded_model> externals_{};
 		unsigned long long project_cookie_{};
 		// the project the camera was last pointed at; a new house of the same

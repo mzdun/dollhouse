@@ -23,6 +23,7 @@
 #include <pyxel/sdl3/gpu/scene_pass.hpp>
 #include <pyxel/sky.hpp>
 #include <pyxel/version.hpp>
+#include <span>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -199,7 +200,7 @@ namespace house {
 		settings_changed();
 	}
 
-	void application::update(pyxel::app::seconds) {
+	void application::update(pyxel::app::seconds elapsed) {
 		if (auto chosen = chosen_->take()) {
 			choosing_ = false;
 			if (*chosen) open_project(**chosen);
@@ -227,6 +228,11 @@ namespace house {
 					for (auto& room : next->rooms) {
 						std::ranges::move(room.nodes, std::back_inserter(placed_));
 					}
+					// every node starts over, the ones with a model already
+					// loaded at once, the others once their model comes
+					animators_.assign(placed_.size(), {});
+					for (auto const& [id, _] : externals_)
+						start_placements(id);
 					// for the sky box, which comes next
 					north_ = next->north;
 					show_house(framed_project_ != path, first_of_run);
@@ -280,6 +286,14 @@ namespace house {
 					// uploaded alone, next to the house
 					if (scene_) scene_->add_model(scene_id(next->id), next->model);
 					externals_.insert_or_assign(next->id, std::move(next->model));
+					auto const plan = start_placements(next->id);
+					for (auto const& [object, slot] : plan.cycles) {
+						auto const& loaded = externals_.at(next->id).objects[object].object;
+						log_.warning(
+						    std::format("[Wires] {}: the wires run in a cycle through `{}.{}`; its signals go "
+						                "on after the startup",
+						                name, loaded.name, loaded.slots[slot].name));
+					}
 					added = true;
 				} else {
 					// left out, as Placing a model in plans-schema.md has it
@@ -289,6 +303,16 @@ namespace house {
 			}
 			if (added) show_draws();
 		}
+
+		// the transitions, and the signals still on their way after the
+		// startup, as in a cycle
+		auto moved = false;
+		for (size_t index = 0; index < placed_.size() && index < animators_.size(); ++index) {
+			auto const it = externals_.find(placed_[index].model);
+			if (it == externals_.end()) continue;
+			if (animators_[index].update(it->second, elapsed.count())) moved = true;
+		}
+		if (moved) show_draws();
 
 		if (camera_changed_ || pixel_size() != frame_size_) update_camera();
 	}
@@ -706,25 +730,40 @@ namespace house {
 
 	void application::show_draws() {
 		if (!scene_) return;
-		auto draws = pyxel::draw_list(house_);
-		// the light sources of the external models light the whole house,
-		// each switched on, as nothing switches them yet
-		auto lights = pyxel::punctual_lights(house_);
-		auto area_lights = pyxel::area_lights(house_);
-		for (auto const& node : placed_) {
+		auto [draws, lights, area_lights] = pyxel::pose(house_);
+		// the light sources of the external models light the whole house
+		for (size_t index = 0; index < placed_.size(); ++index) {
+			auto const& node = placed_[index];
 			auto const it = externals_.find(node.model);
 			if (it == externals_.end()) continue;
-			auto placed = pyxel::draw_list(it->second);
-			pyxel::place_draws(placed, node.position, scene_id(node.model));
-			draws.insert(draws.end(), placed.begin(), placed.end());
-			std::ranges::move(pyxel::place_lights(pyxel::punctual_lights(it->second), node.position),
-			                  std::back_inserter(lights));
-			std::ranges::move(pyxel::place_lights(pyxel::area_lights(it->second), node.position),
+			auto const storage = index < animators_.size()
+			                         ? std::span<pyxel::gfx::interactions::storage const>{animators_[index].storage()}
+			                         : std::span<pyxel::gfx::interactions::storage const>{};
+			auto posed = pyxel::pose(it->second, storage);
+			pyxel::place_draws(posed.draws, node.position, scene_id(node.model));
+			std::ranges::move(posed.draws, std::back_inserter(draws));
+			std::ranges::move(pyxel::place_lights(std::move(posed.lights), node.position), std::back_inserter(lights));
+			std::ranges::move(pyxel::place_lights(std::move(posed.area_lights), node.position),
 			                  std::back_inserter(area_lights));
 		}
 		scene_->set_draws(std::move(draws));
 		scene_->set_lights(lights);
 		scene_->set_area_lights(area_lights);
+	}
+
+	pyxel::gfx::interactions::burst_plan application::start_placements(size_t model) {
+		auto const it = externals_.find(model);
+		if (it == externals_.end()) return {};
+
+		// no wires between the placements yet, and nothing kept from the
+		// last run: every node of the model starts the same
+		pyxel::gfx::interactions::animator started{};
+		started.reset(it->second);
+		auto plan = started.start(it->second);
+		for (size_t index = 0; index < placed_.size() && index < animators_.size(); ++index) {
+			if (placed_[index].model == model) animators_[index] = started;
+		}
+		return plan;
 	}
 
 	void application::show_house(bool frame, bool alone) {
