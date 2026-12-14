@@ -12,7 +12,9 @@ namespace house {
 
 		inline constexpr action_command open_project{"open-project"};
 		inline constexpr action_command reload{"reload"};
-		inline constexpr action_command lock_mouse{"lock-mouse"};
+		// locks the mouse to the view, or, locked, activates the object under
+		// the crosshair
+		inline constexpr action_command activate_object{"activate-object"};
 		inline constexpr action_command unlock_mouse{"unlock-mouse"};
 
 		inline constexpr axis_command turn_clockwise{"turn-clockwise"};
@@ -46,6 +48,7 @@ namespace house {
 	// the shortcuts of the menu: Ctrl+O to open a project, F5 to reload it
 	void add_menu_mappings(pyxel::input::bindings& input);
 	// the mappings of Free-flying camera (Dollhouse) in docs/cameras.md: a
-	// click locks the mouse to the view, Esc lets it go
+	// click locks the mouse to the view, Esc lets it go; locked, the click,
+	// Enter and the south button activate the object under the crosshair
 	void add_camera_mappings(pyxel::input::bindings& input);
 }  // namespace house

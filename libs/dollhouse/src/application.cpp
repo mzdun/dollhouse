@@ -28,6 +28,7 @@
 #include <string_view>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 #include "controls.hpp"
 #include "crosshair.hpp"
@@ -316,6 +317,88 @@ namespace house {
 		if (moved) show_draws();
 
 		if (camera_changed_ || pixel_size() != frame_size_) update_camera();
+		update_aim();
+	}
+
+	void application::update_aim() {
+		if (mouse_locked() != aimed_locked_) {
+			aimed_locked_ = mouse_locked();
+			aim_changed_ = true;
+		}
+		if (!aim_changed_) return;
+		aim_changed_ = false;
+
+		std::optional<pyxel::placed_aim> next{};
+		if (aimed_locked_ && frame_size_.width > 0 && frame_size_.height > 0) {
+			// the house first, hiding what is behind its walls, then the
+			// nodes, as placed_ has them
+			std::vector<pyxel::placed_model> models{{.model = &house_}};
+			models.reserve(placed_.size() + 1);
+			for (size_t index = 0; index < placed_.size(); ++index) {
+				auto const& node = placed_[index];
+				auto const it = externals_.find(node.model);
+				pyxel::placed_model placed{.placement = node.position};
+				if (it != externals_.end()) placed.model = &it->second;
+				if (index < animators_.size()) placed.storage = animators_[index].storage();
+				models.push_back(placed);
+			}
+			auto const aspect = static_cast<float>(frame_size_.width) / static_cast<float>(frame_size_.height);
+			// the crosshair is in the middle of the view
+			next = pyxel::aim(models, camera_.ray_through({0.0f, 0.0f}, aspect));
+			if (next) {
+				if (next->placement == 0) {
+					next.reset();
+				} else {
+					--next->placement;
+				}
+			}
+		}
+
+		auto const same = [](std::optional<pyxel::placed_aim> const& lhs, std::optional<pyxel::placed_aim> const& rhs) {
+			if (!lhs || !rhs) return lhs.has_value() == rhs.has_value();
+			return lhs->placement == rhs->placement && lhs->object == rhs->object;
+		};
+		auto const changed = !same(aimed_, next);
+		aimed_ = next;
+		if (changed) update_highlight();
+	}
+
+	void application::update_highlight() {
+		if (!scene_) return;
+
+		std::vector<pyxel::draw_item> highlighted{};
+		if (aimed_ && aimed_->placement < placed_.size() && aimed_->placement < animators_.size()) {
+			auto const& node = placed_[aimed_->placement];
+			auto const& storage = animators_[aimed_->placement].storage();
+			auto const it = externals_.find(node.model);
+			if (it != externals_.end() && aimed_->object < storage.size()) {
+				auto const nodes = it->second.highlighted_nodes(aimed_->object, storage[aimed_->object]);
+				for (auto const& draw : pyxel::pose(it->second, storage).draws) {
+					if (std::ranges::binary_search(nodes, draw.node)) highlighted.push_back(draw);
+				}
+				pyxel::place_draws(highlighted, node.position, scene_id(node.model));
+			}
+		}
+
+		// as in the Inspector: the accent of the UI, as the grab of a slider
+		// has it, and a line as wide as the UI is scaled
+		auto const& style = ImGui::GetStyle();
+		auto const accent = style.Colors[ImGuiCol_SliderGrab];
+		scene_->set_highlight_style({accent.x, accent.y, accent.z, accent.w}, 2.0f * style.FontScaleDpi);
+		scene_->set_highlight(std::move(highlighted));
+	}
+
+	void application::activate_object() {
+		// the first click, or press, only locks the mouse to the view
+		if (!mouse_locked()) {
+			lock_mouse(true);
+			return;
+		}
+		// the object outlined in the last frame, as the user saw it
+		if (!aimed_ || aimed_->placement >= animators_.size()) return;
+		// with no edge for it from the current state, the action changes
+		// nothing
+		animators_[aimed_->placement].act(aimed_->object, pyxel::gfx::interactions::default_interaction);
 	}
 
 	namespace {
@@ -457,7 +540,7 @@ namespace house {
 		keys.add_listener(cmd::reload, [this] {
 			if (options_.project_path) loader_.reload();
 		});
-		keys.add_listener(cmd::lock_mouse, [this] { lock_mouse(true); });
+		keys.add_listener(cmd::activate_object, [this] { activate_object(); });
 		keys.add_listener(cmd::unlock_mouse, [this] { lock_mouse(false); });
 
 		// the locked mouse turns the view by the field of view, as it moves
@@ -504,6 +587,8 @@ namespace house {
 		flight_.set_fov_y(pyxel::math::radians{static_cast<double>(fov_y_) * std::numbers::pi / 180.0});
 		camera_ = flight_.camera();
 		if (scene_) scene_->set_camera(camera_.projection(aspect) * camera_.view(), camera_.eye);
+		// the crosshair is on something else now
+		aim_changed_ = true;
 	}
 
 	void application::frame_house() {
@@ -752,6 +837,10 @@ namespace house {
 		scene_->set_draws(std::move(draws));
 		scene_->set_lights(lights);
 		scene_->set_area_lights(area_lights);
+		// the outline moves with the meshes, and what the crosshair is on may
+		// have moved away
+		update_highlight();
+		aim_changed_ = true;
 	}
 
 	pyxel::gfx::interactions::burst_plan application::start_placements(size_t model) {

@@ -42,9 +42,12 @@ The free-flying camera does not roll. Zooming flies along the view, forward or b
 
 The mouse looks around only while it is locked to the view. A click on the view, outside of the panels and the menu, locks it: the pointer hides, the UI stops seeing the mouse, and each move of the mouse turns the camera the same way, as a move by the whole height of the window turns the view by its vertical field of view. Esc lets the mouse go, and so does the window losing the focus or opening a project. The gamepad behaves as if it was always locked: its right stick turns the camera with no click first.
 
+While the mouse is locked, a crosshair marks the middle of the view, and the active object under it is outlined, as the Inspector outlines the one under the pointer. The walls of the house, and every surface of no object, hide what is behind them. The next click, Enter or the south button of the gamepad (A on Xbox, Cross on PlayStation) takes the default action of that object. While the mouse is not locked, the same click or button locks it first, so Enter and the south button are a way into the view without the mouse.
+
 | Operation | Keyboard | Mouse | Gamepad |
 | --- | --- | --- | --- |
-| Lock the mouse | | LMB on the view | |
+| Lock the mouse | Enter | LMB on the view | South button |
+| Activate the object under the crosshair | Enter, locked | LMB, locked | South button, locked |
 | Unlock the mouse | Esc | | |
 | Turn clockwise | Right | Move right, locked | Right stick right |
 | Turn counter-clockwise | Left | Move left, locked | Right stick left |

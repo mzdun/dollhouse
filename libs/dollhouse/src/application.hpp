@@ -190,6 +190,14 @@ namespace house {
 		// handed to the animator of every node placing it, which starts
 		// over; returns the plan it took.
 		pyxel::gfx::interactions::burst_plan start_placements(size_t model);
+		// the active object under the crosshair, while the mouse is locked,
+		// found again when the camera, the house or the poses change
+		void update_aim();
+		// the outline of the object under the crosshair, as it is posed now
+		void update_highlight();
+		// locks the mouse, or, locked, takes the default action of the
+		// object under the crosshair
+		void activate_object();
 		// Hands house_ over to the scene; `alone` drops the other models, the
 		// external ones of an older run. With `frame`, puts the camera where
 		// the last run of the project left it, or as reset_camera() does.
@@ -216,6 +224,10 @@ namespace house {
 		// their transitions and the signals on its wires; started once the
 		// model is loaded
 		std::vector<pyxel::gfx::interactions::animator> animators_{};
+		// the object under the crosshair, of the node `placement` of placed_
+		std::optional<pyxel::placed_aim> aimed_{};
+		bool aim_changed_{true};
+		bool aimed_locked_{false};
 		std::map<size_t, pyxel::gfx::loaded_model> externals_{};
 		unsigned long long project_cookie_{};
 		// the project the camera was last pointed at; a new house of the same
