@@ -10,6 +10,7 @@
 #include <mutex>
 #include <optional>
 #include <plans/diagnostics.hpp>
+#include <plans/floor_plan.hpp>
 #include <plans/settings.hpp>
 #include <pyxel/handoff.hpp>
 #include <pyxel/sky_builder.hpp>
@@ -42,6 +43,9 @@ namespace house {
 			size_t model{};
 			// of the node or the opening; empty for one without a name
 			std::string name{};
+			// the wiring of the output slots of the model, connected once the
+			// models on both sides are loaded
+			std::vector<plans::wire> wires{};
 		};
 
 		struct loaded_room {

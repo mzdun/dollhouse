@@ -10,11 +10,13 @@
 #include <cmath>
 #include <format>
 #include <iterator>
+#include <map>
 #include <memory>
 #include <numbers>
 #include <optional>
 #include <plans/root_file.hpp>
 #include <plans/sky_box.hpp>
+#include <plans/wiring.hpp>
 #include <pyxel/app/file_type.hpp>
 #include <pyxel/base/str.hpp>
 #include <pyxel/dialogs.hpp>
@@ -224,7 +226,10 @@ namespace house {
 
 				if (auto* next = std::get_if<loaded>(&*model)) {
 					// the external models come after the house of their run
-					if (first_of_run) externals_.clear();
+					if (first_of_run) {
+						externals_.clear();
+						wire_lines_.clear();
+					}
 					house_ = std::move(next->house);
 					placed_ = std::move(next->openings_room.nodes);
 					for (auto& room : next->rooms) {
@@ -235,6 +240,8 @@ namespace house {
 					animators_.assign(placed_.size(), {});
 					for (auto const& [id, _] : externals_)
 						start_placements(id);
+					plan_wires();
+					connect_wires();
 					// for the sky box, which comes next
 					north_ = next->north;
 					show_house(framed_project_ != path, first_of_run);
@@ -303,21 +310,99 @@ namespace house {
 					log_.warning(std::format("[Model] {}: {}", pyxel::as_str(error.path.u8string()), error.message));
 				}
 			}
-			if (added) show_draws();
+			if (added) {
+				connect_wires();
+				show_draws();
+			}
 		}
 
-		// the transitions, and the signals still on their way after the
-		// startup, as in a cycle
-		auto moved = false;
-		for (size_t index = 0; index < placed_.size() && index < animators_.size(); ++index) {
+		// the transitions, and the signals along the wires, of the models
+		// and of the project, on one clock
+		std::vector<pyxel::gfx::loaded_model const*> models(placed_.size());
+		for (size_t index = 0; index < placed_.size(); ++index) {
 			auto const it = externals_.find(placed_[index].model);
-			if (it == externals_.end()) continue;
-			if (animators_[index].update(it->second, elapsed.count())) moved = true;
+			if (it != externals_.end()) models[index] = &it->second;
 		}
-		if (moved) show_draws();
+		if (models.size() == animators_.size() && circuit_.update(models, animators_, wires_, elapsed.count()))
+			show_draws();
 
 		if (camera_changed_ || pixel_size() != frame_size_) update_camera();
 		update_aim();
+	}
+
+	namespace {
+		// "[Wires] <file>:<line>:<column>: <message>"
+		std::string wire_line(plans::location const& where, std::string_view message) {
+			if (where.file.empty()) return std::format("[Wires] {}", message);
+			return std::format("[Wires] {}: {}", plans::to_string(where), message);
+		}
+	}  // namespace
+
+	void application::plan_wires() {
+		pending_wires_.clear();
+		wires_.clear();
+
+		// the nodes and the openings by their names, unique in the project
+		std::map<std::string_view, size_t> named{};
+		for (size_t index = 0; index < placed_.size(); ++index) {
+			if (!placed_[index].name.empty()) named.try_emplace(placed_[index].name, index);
+		}
+
+		for (size_t from = 0; from < placed_.size(); ++from) {
+			auto const& wires = placed_[from].wires;
+			for (size_t wire = 0; wire < wires.size(); ++wire) {
+				auto const& inputs = wires[wire].inputs;
+				for (size_t target = 0; target < inputs.size(); ++target) {
+					auto const to = named.find(inputs[target].node);
+					if (to != named.end()) {
+						pending_wires_.push_back({.from = from, .wire = wire, .target = target, .to = to->second});
+						continue;
+					}
+					// a node missing from the project is an error the house
+					// was read with; here, it is one with no model placed
+					auto const line = wire_line(
+					    inputs[target].where,
+					    std::format("`{}` places no model, so there is nothing to wire to", inputs[target].node));
+					if (wire_lines_.insert(line).second) log_.warning(line);
+				}
+			}
+		}
+	}
+
+	void application::connect_wires() {
+		auto const loaded = [this](size_t index) -> pyxel::gfx::loaded_model const* {
+			auto const it = externals_.find(placed_[index].model);
+			return it == externals_.end() ? nullptr : &it->second;
+		};
+
+		std::erase_if(pending_wires_, [&](pending_wire const& pending) {
+			auto const* source = loaded(pending.from);
+			auto const* receiver = loaded(pending.to);
+			if (!source || !receiver) return false;
+
+			auto const& node = placed_[pending.from];
+			auto const& wire = node.wires[pending.wire];
+			auto const& target = wire.inputs[pending.target];
+			auto const resolved = plans::resolve_wire(wire, node.name, *source, target, *receiver);
+			for (auto const& diagnostic : resolved.diagnostics) {
+				auto const line = wire_line(diagnostic.where, diagnostic.message);
+				if (wire_lines_.insert(line).second) log_.warning(line);
+			}
+
+			for (auto const& link : resolved.links) {
+				pyxel::gfx::interactions::placed_wire const connected{
+				    .output_placement = pending.from,
+				    .output = {.object = link.output_object, .slot = link.output_slot},
+				    .input_placement = pending.to,
+				    .input = {.object = link.input_object, .slot = link.input_slot},
+				};
+				wires_.push_back(connected);
+				// both sides started already: the output tells the input
+				// where it is, as the startup would, on the next tick
+				pyxel::gfx::interactions::circuit::send_current(animators_, connected);
+			}
+			return true;
+		});
 	}
 
 	void application::update_aim() {

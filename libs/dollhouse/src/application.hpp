@@ -19,6 +19,7 @@
 #include <pyxel/scene.hpp>
 #include <pyxel/sky_builder.hpp>
 #include <pyxel/sun.hpp>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -190,6 +191,13 @@ namespace house {
 		// handed to the animator of every node placing it, which starts
 		// over; returns the plan it took.
 		pyxel::gfx::interactions::burst_plan start_placements(size_t model);
+		// The wires of the project between the nodes of placed_, each one
+		// waiting for the models on both of its sides; the house must be
+		// placed, and its animators started.
+		void plan_wires();
+		// connects the wires whose models are both loaded now, with the
+		// warnings for what does not fit in the log
+		void connect_wires();
 		// the active object under the crosshair, while the mouse is locked,
 		// found again when the camera, the house or the poses change
 		void update_aim();
@@ -224,6 +232,22 @@ namespace house {
 		// their transitions and the signals on its wires; started once the
 		// model is loaded
 		std::vector<pyxel::gfx::interactions::animator> animators_{};
+		// one reference of a wire, from the node `from` of placed_ to the node
+		// `to`, both waiting for their models
+		struct pending_wire {
+			size_t from{};
+			size_t wire{};    // into the wires of the node
+			size_t target{};  // into the inputs of the wire
+			size_t to{};
+		};
+		std::vector<pending_wire> pending_wires_{};
+		// the connections of the wires, by the indices of placed_, and the
+		// clock of all the animators, which sends signals along them
+		std::vector<pyxel::gfx::interactions::placed_wire> wires_{};
+		pyxel::gfx::interactions::circuit circuit_{};
+		// the lines about the wires logged in this run, as a run may place
+		// the same house twice
+		std::set<std::string> wire_lines_{};
 		// the object under the crosshair, of the node `placement` of placed_
 		std::optional<pyxel::placed_aim> aimed_{};
 		bool aim_changed_{true};

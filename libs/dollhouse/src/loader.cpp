@@ -108,7 +108,10 @@ namespace house {
 					requested_models.emplace_back(it->second,
 					                              blueprint.floor_plan.models.find(placed.model)->second.file.path);
 				}
-				return {.position = placed.matrix, .model = it->second, .name = std::move(placed.name)};
+				return {.position = placed.matrix,
+				        .model = it->second,
+				        .name = std::move(placed.name),
+				        .wires = std::move(placed.wires)};
 			};
 			for (auto& placed : plans::opening_placements(blueprint, *layout)) {
 				main_model.openings_room.nodes.push_back(flatten(placed));
