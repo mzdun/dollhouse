@@ -138,6 +138,13 @@ namespace plans::testing {
 		expect_near(moved(result[0].matrix, {1, 0, 0}), {0.0f, 0.0f, 1.01f, 1.0f});
 	}
 
+	TEST(placements, openings_keep_their_wires) {
+		std::vector<wire> const wires{{.output = {.object = "bell"}, .inputs = {{.node = "chime"}}}};
+		auto const result = placed(with_door(0, {.name = "front", .model = "door", .wires = wires}));
+		ASSERT_EQ(result.size(), 1u);
+		EXPECT_EQ(result[0].wires, wires);
+	}
+
 	TEST(placements, openings_without_a_known_model_are_left_out) {
 		EXPECT_TRUE(placed(with_door(0, {.name = "hole"})).empty());
 		EXPECT_TRUE(placed(with_door(0, {.model = "missing"})).empty());
@@ -243,6 +250,16 @@ namespace plans::testing {
 		ASSERT_EQ(result.size(), 1u);
 		EXPECT_EQ(result[0].name, "a"sv);
 		expect_near(moved(result[0].matrix, {}), {0.5f, 0.1f, 0.1f, 1.0f});
+	}
+
+	TEST(placements, nodes_keep_their_wires) {
+		std::vector<wire> const wires{{.output = {.slot = "enabled"}, .inputs = {{.node = "b"}}}};
+		auto wired = chair("a");
+		wired.wires = wires;
+		auto const result = nodes_of(with_nodes({top({}, {wired, chair("b")})}));
+		ASSERT_EQ(result.size(), 2u);
+		EXPECT_EQ(result[0].wires, wires);
+		EXPECT_TRUE(result[1].wires.empty());
 	}
 
 	TEST(placements, nodes_out_of_a_known_room_are_left_out) {
