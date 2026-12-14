@@ -30,6 +30,7 @@
 #include <utility>
 
 #include "controls.hpp"
+#include "crosshair.hpp"
 
 namespace house {
 	using namespace std::literals;
@@ -338,6 +339,8 @@ namespace house {
 	}  // namespace
 
 	void application::draw_ui() {
+		// first, on the background: over the house, under the windows
+		if (mouse_locked()) draw_crosshair();
 		// the panels float over the house, but may still be docked
 		ImGui::DockSpaceOverViewport(0, nullptr, ImGuiDockNodeFlags_PassthruCentralNode);
 		draw_menu();
