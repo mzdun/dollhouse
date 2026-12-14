@@ -1,9 +1,12 @@
 // Copyright (c) 2026 Marcin Zdun
 // This code is licensed under MIT license (see LICENSE for details)
 
+#include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <optional>
 #include <plans/placements.hpp>
+#include <string>
 #include <type_traits>
 #include <variant>
 #include <vector>
@@ -57,6 +60,82 @@ namespace plans {
 			result[Z][Z] = static_cast<float>(step.y.value_or(1.0));
 			return result;
 		}
+
+		// the bounding rectangle of the floor of a room, around the ends of
+		// its faces, as the ones above a lower wall do not touch the floor;
+		// in every area the room selects
+		struct rectangle {
+			glm::dvec2 min{};
+			glm::dvec2 max{};
+		};
+
+		std::optional<rectangle> floor_of(floor_layout const& layout, size_t room) {
+			std::optional<rectangle> result{};
+			for (auto const& area : layout.rooms) {
+				if (area.room_id != room) continue;
+				for (auto const cycle : area.cycles) {
+					if (cycle >= layout.cycles.size()) continue;
+					for (auto const& face : layout.cycles[cycle]) {
+						if (face.hidden_below) continue;
+						for (auto const& end : {face.A, face.B}) {
+							glm::dvec2 const point{end.x.count(), end.y.count()};
+							if (!result) {
+								result = rectangle{point, point};
+								continue;
+							}
+							result->min = glm::min(result->min, point);
+							result->max = glm::max(result->max, point);
+						}
+					}
+				}
+			}
+			return result;
+		}
+
+		// the corner of the floor a top-level node starts from: the turns
+		// clockwise move it from the top-left one to the top-right one,
+		// then the bottom-right one and the bottom-left one
+		glm::dvec2 corner_of(rectangle const& floor, transform_list const& steps) {
+			auto degrees = 0.0;
+			for (auto const& step : steps) {
+				if (auto const* turn = std::get_if<rotation>(&step); turn && turn->vert) degrees += turn->vert->count();
+			}
+			auto const quarters = static_cast<long long>(std::llround(degrees / 90.0));
+			switch (((quarters % 4) + 4) % 4) {
+				case 1:
+					return {floor.max.x, floor.min.y};
+				case 2:
+					return floor.max;
+				case 3:
+					return {floor.min.x, floor.max.y};
+				default:
+					break;
+			}
+			return floor.min;
+		}
+
+		// the node and its children, under the matrix of its parent
+		void place(blueprint const& project,
+		           node const& item,
+		           std::string const& room,
+		           glm::mat4 const& parent,
+		           std::vector<placement>& result) {
+			auto const matrix = parent * matrix_of(item.transform);
+			if (item.model) {
+				auto const& models = project.floor_plan.models;
+				if (auto const model = models.find(*item.model); model != models.end()) {
+					result.push_back({
+					    .name = item.name,
+					    .room = room,
+					    .where = item.where,
+					    .model = *item.model,
+					    .matrix = matrix * matrix_of(model->second.setup),
+					});
+				}
+			}
+			for (auto const& child : item.children)
+				place(project, child, room, matrix, result);
+		}
 	}  // namespace
 
 	glm::mat4 matrix_of(transform_list const& steps) {
@@ -104,6 +183,25 @@ namespace plans {
 				    .matrix = matrix * matrix_of(model->second.setup),
 				});
 			}
+		}
+		return result;
+	}
+
+	std::vector<placement> node_placements(blueprint const& project, floor_layout const& layout) {
+		std::vector<placement> result{};
+		auto const& rooms = project.floor_plan.rooms;
+		for (auto const& top : project.floor_plan.nodes) {
+			if (!top.room) continue;
+			auto const room = std::ranges::find(rooms, *top.room, &plans::room::name);
+			if (room == rooms.end()) continue;
+			auto const floor = floor_of(layout, static_cast<size_t>(room - rooms.begin()));
+			if (!floor) continue;
+
+			auto const corner = corner_of(*floor, top.transform);
+			glm::mat4 origin{1.0f};
+			origin[3] =
+			    glm::vec4{static_cast<float>(corner.x / 100.0), 0.0f, static_cast<float>(corner.y / 100.0), 1.0f};
+			place(project, top, *top.room, origin, result);
 		}
 		return result;
 	}

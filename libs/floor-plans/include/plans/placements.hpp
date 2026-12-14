@@ -25,6 +25,9 @@ namespace plans {
 	struct placement {
 		// of the node or the opening; empty for one without a name
 		std::string name{};
+		// the room of the top-level node above the node; empty for an
+		// opening, in the room with no name
+		std::string room{};
 		location where{};
 		// the name of the model, in the models of the blueprint
 		std::string model{};
@@ -43,4 +46,17 @@ namespace plans {
 	// by 180 degrees, and for an opening to the right, mirrored along X.
 	// The openings naming a model the blueprint does not have are left out.
 	std::vector<placement> opening_placements(blueprint const& project, floor_layout const& layout);
+
+	// The models of the nodes, in the order of the nodes, each parent
+	// before its children, placed as Nodes in plans-schema.md has it: a
+	// top-level node starts at the origin of its room, the top-left corner
+	// of the bounding rectangle of the room's floor, or at the corner its
+	// turn around the vertical axis moves the origin to, and every node
+	// applies its `transform` on top of the matrix of its parent. The turn
+	// of a top-level node is the sum of the `rotate.vert` of its
+	// `transform`, rounded to a multiple of 90 degrees. The nodes of a room
+	// the blueprint does not have, or whose floor has no faces, are left
+	// out, with their children, and so are the ones naming a model the
+	// blueprint does not have.
+	std::vector<placement> node_placements(blueprint const& project, floor_layout const& layout);
 }  // namespace plans
