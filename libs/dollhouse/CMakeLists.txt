@@ -6,6 +6,8 @@ set(SRCS
   src/application.hpp
   src/controls.cpp
   src/controls.hpp
+  src/crosshair.cpp
+  src/crosshair.hpp
   src/loader.cpp
   src/loader.hpp
   src/main.cpp
