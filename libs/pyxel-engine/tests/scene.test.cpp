@@ -441,5 +441,49 @@ namespace pyxel::testing {
 			ASSERT_EQ(narrow.size(), 1u);
 			expect_near(narrow[0].radiance, glm::vec3{2});
 		}
+
+		// the lamps, with the spot described by a light source, after a
+		// geometry-based object
+		gfx::loaded_model switched_lamps() {
+			auto model = lamps();
+			model.objects.resize(2);
+			model.objects[1].object.kind = gfx::interactions::object_kind::light;
+			model.objects[1].light = 0;
+			return model;
+		}
+
+		TEST(light_factors, one_per_object) {
+			auto const model = switched_lamps();
+			std::vector<gfx::interactions::storage> storage(2);
+			storage[1].light = 0.25;
+			EXPECT_EQ(light_factors(model, storage), (std::vector{1.0, 0.25}));
+			// past the end of the storage: fully on
+			EXPECT_EQ(light_factors(model, {}), (std::vector{1.0, 1.0}));
+			EXPECT_TRUE(light_factors(gfx::loaded_model{}, storage).empty());
+		}
+
+		TEST(pose, with_no_storage_as_the_model_has_it) {
+			auto model = switched_lamps();
+			model.meshes.resize(1);
+			model.nodes[1].meshes = {0};
+			auto const posed = pose(model);
+			EXPECT_EQ(posed.draws, draw_list(model));
+			EXPECT_EQ(posed.lights, punctual_lights(model));
+			EXPECT_EQ(posed.area_lights, area_lights(model));
+		}
+
+		TEST(pose, lights_with_their_sources) {
+			auto const model = switched_lamps();
+			std::vector<gfx::interactions::storage> storage(2);
+			storage[1].light = 0.5;
+			auto posed = pose(model, storage);
+			ASSERT_EQ(posed.lights.size(), 3u);
+			expect_near(posed.lights[0].intensity, {1, 2, 3});
+
+			storage[1].light = 0.0;
+			posed = pose(model, storage);
+			ASSERT_EQ(posed.lights.size(), 2u);
+			expect_near(posed.lights[0].intensity, {1, 1, 1});
+		}
 	}  // namespace
 }  // namespace pyxel::testing
