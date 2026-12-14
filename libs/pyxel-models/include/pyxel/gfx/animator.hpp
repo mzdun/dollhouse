@@ -8,6 +8,7 @@
 #include <pyxel/gfx/animation.hpp>
 #include <pyxel/gfx/loaded_model.hpp>
 #include <pyxel/gfx/loaded_object.hpp>
+#include <span>
 #include <vector>
 
 // The runtime of one placement of a model: the storage of its active
@@ -77,6 +78,35 @@ namespace pyxel::gfx::interactions {
 		// storage changed, so the placement needs to be drawn again.
 		bool update(loaded_model const& model, double seconds);
 
+		// The two halves of update(), for a clock shared with other
+		// placements (see circuit): advance() moves the transitions by
+		// `seconds`, step() takes one tick. Each returns true, if any
+		// channel of the storage changed.
+		bool advance(loaded_model const& model, double seconds);
+		bool step(loaded_model const& model);
+
+		// A change of an output slot or a variable, for its wires.
+		struct signal {
+			size_t object{};
+			size_t slot{};
+			slot_value value{};
+
+			bool operator==(signal const&) const = default;
+		};
+
+		// The changes the last tick registered, which the wires of the
+		// model deliver in the next one; wires from outside the model take
+		// them from here, by receive() on the other side.
+		std::vector<signal> const& sent() const noexcept { return signals_; }
+
+		// A value arriving along a wire from outside the model at an input
+		// slot or a variable of the object, taken in the wires step of the
+		// next tick, after the wires of the model, as any other signal: an
+		// input slot takes it at once, a variable moves to it with its
+		// transition. Indices out of range, output slots and values of
+		// another type are ignored, when the tick comes.
+		void receive(size_t object, size_t slot, slot_value value);
+
 		// Requests an action of the object, an index into its actions or
 		// default_interaction, taken on the next tick from the state the
 		// object is in by then; with no such edge, it changes nothing.
@@ -102,17 +132,12 @@ namespace pyxel::gfx::interactions {
 			size_t state{};
 		};
 
-		// a change of an output slot or a variable, for its wires
-		struct signal {
-			size_t object{};
-			size_t slot{};
-			slot_value value{};
-		};
-
 		// one tick (see Order within a tick); the transitions advance in
 		// update(), not here
 		void run_tick(loaded_model const& model);
 		void deliver(loaded_model const& model);
+		// one signal arriving at a slot of the object
+		void apply(loaded_model const& model, size_t object, size_t slot, slot_value const& value);
 		void take_requests(loaded_model const& model);
 		void update_lights(loaded_model const& model);
 		void register_changes(loaded_model const& model);
@@ -133,8 +158,49 @@ namespace pyxel::gfx::interactions {
 		std::vector<std::vector<slot_value>> slots_at_tick_{};
 		std::vector<request> requests_{};
 		std::vector<signal> signals_{};
+		// the signals from outside the model, for the next tick
+		std::vector<signal> received_{};
 		double since_tick_{};
 		bool immediate_{};
 		bool changed_{};
+	};
+
+	// A wire of the application between two placements: an output slot or a
+	// variable of an object of one, to an input slot or a variable of an
+	// object of the other; the placements, as the circuit has them.
+	struct placed_wire {
+		size_t output_placement{};
+		slot_ref output{};
+		size_t input_placement{};
+		slot_ref input{};
+
+		bool operator==(placed_wire const&) const = default;
+	};
+
+	// The placements of a scene on one clock, and the wires between them
+	// (see Wiring in the specification): each tick, every placement takes
+	// its tick, and the changes it registers go along the wires leaving
+	// it, to arrive at the other side in the next tick, as along the wires
+	// of a model, so a change crosses one wire per tick wherever it goes.
+	class circuit {
+	public:
+		// Advances the transitions of every placement by `seconds`, and takes
+		// every tick that passed since the last one, at most
+		// animator::ticks_per_update, as animator::update() does. One model
+		// and one animator per placement; a placement with no model, as one
+		// not loaded yet, is skipped, with the wires to and from it. Returns
+		// true, if any channel of any storage changed.
+		bool update(std::span<loaded_model const* const> models,
+		            std::span<animator> animators,
+		            std::span<placed_wire const> wires,
+		            double seconds);
+
+		// The current value of the output of the wire, sent along it, as
+		// the startup phase sends every output: for a wire connected after
+		// both placements started.
+		static void send_current(std::span<animator> animators, placed_wire const& wire);
+
+	private:
+		double since_tick_{};
 	};
 }  // namespace pyxel::gfx::interactions
