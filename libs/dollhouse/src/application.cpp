@@ -707,14 +707,24 @@ namespace house {
 	void application::show_draws() {
 		if (!scene_) return;
 		auto draws = pyxel::draw_list(house_);
+		// the light sources of the external models light the whole house,
+		// each switched on, as nothing switches them yet
+		auto lights = pyxel::punctual_lights(house_);
+		auto area_lights = pyxel::area_lights(house_);
 		for (auto const& node : placed_) {
 			auto const it = externals_.find(node.model);
 			if (it == externals_.end()) continue;
 			auto placed = pyxel::draw_list(it->second);
 			pyxel::place_draws(placed, node.position, scene_id(node.model));
 			draws.insert(draws.end(), placed.begin(), placed.end());
+			std::ranges::move(pyxel::place_lights(pyxel::punctual_lights(it->second), node.position),
+			                  std::back_inserter(lights));
+			std::ranges::move(pyxel::place_lights(pyxel::area_lights(it->second), node.position),
+			                  std::back_inserter(area_lights));
 		}
 		scene_->set_draws(std::move(draws));
+		scene_->set_lights(lights);
+		scene_->set_area_lights(area_lights);
 	}
 
 	void application::show_house(bool frame, bool alone) {
