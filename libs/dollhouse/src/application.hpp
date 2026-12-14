@@ -182,8 +182,8 @@ namespace house {
 		// models, each after its id from the loader.
 		static constexpr size_t house_scene_id = 0;
 		static constexpr size_t scene_id(size_t external) noexcept { return external + 1; }
-		// the draws of house_, and of the external models loaded so far, at
-		// every node placing them
+		// the draws and the lights of house_, and of the external models
+		// loaded so far, at every node placing them
 		void show_draws();
 		// Hands house_ over to the scene; `alone` drops the other models, the
 		// external ones of an older run. With `frame`, puts the camera where
