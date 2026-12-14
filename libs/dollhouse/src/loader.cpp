@@ -99,17 +99,29 @@ namespace house {
 
 			if (token.stop_requested()) return;
 
-			// the models of the openings, each file loaded once, however many
-			// openings it fills
+			// the models of the openings and of the nodes, each file loaded
+			// once, however many places it fills
 			std::map<std::string, size_t, std::less<>> ids{};
-			for (auto& placed : plans::opening_placements(blueprint, *layout)) {
+			auto const flatten = [&](plans::placement& placed) -> house::loaded::flatten_node {
 				auto const [it, added] = ids.try_emplace(placed.model, requested_models.size());
 				if (added) {
 					requested_models.emplace_back(it->second,
 					                              blueprint.floor_plan.models.find(placed.model)->second.file.path);
 				}
-				main_model.openings_room.nodes.push_back(
-				    {.position = placed.matrix, .model = it->second, .name = std::move(placed.name)});
+				return {.position = placed.matrix, .model = it->second, .name = std::move(placed.name)};
+			};
+			for (auto& placed : plans::opening_placements(blueprint, *layout)) {
+				main_model.openings_room.nodes.push_back(flatten(placed));
+			}
+			// one room for every room holding a node, in the order the nodes
+			// name them
+			for (auto& placed : plans::node_placements(blueprint, *layout)) {
+				auto room = std::ranges::find(main_model.rooms, placed.room, &house::loaded::loaded_room::name);
+				if (room == main_model.rooms.end()) {
+					main_model.rooms.push_back({.name = placed.room});
+					room = std::prev(main_model.rooms.end());
+				}
+				room->nodes.push_back(flatten(placed));
 			}
 
 			if (token.stop_requested()) return;
