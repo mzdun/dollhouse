@@ -25,9 +25,10 @@ namespace house {
 	void add_camera_mappings(pyxel::input::bindings& input) {
 		using namespace pyxel::input;
 
-		// a click on the view locks the mouse to it; the clicks on the UI
-		// stay with the UI
-		input.add_cmd_mappings(cmd::lock_mouse, mouse_button::left);
+		// a click on the view locks the mouse to it, and the next ones
+		// activate what the crosshair is on; the clicks on the UI stay with
+		// the UI
+		input.add_cmd_mappings(cmd::activate_object, mouse_button::left, key::enter, gamepad_button::south);
 		input.add_cmd_mappings(cmd::unlock_mouse, key::escape);
 
 		// the table in docs/cameras.md, row by row: keyboard, mouse, gamepad;
