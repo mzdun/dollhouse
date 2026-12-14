@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <memory>
 #include <pyxel/watcher.hpp>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -25,22 +26,22 @@ namespace pyxel {
 		}
 	}
 
-	bool watch_list::check(stat_function const& stat) {
-		bool changed = false;
+	std::vector<std::filesystem::path> watch_list::check(stat_function const& stat) {
+		std::vector<std::filesystem::path> changed{};
 		bool settled = true;
 		for (auto& file : entries_) {
 			auto current = stat(file.path);
 			if (current != file.built_from) {
-				changed = true;
+				changed.push_back(file.path);
 				if (current != file.last_seen) settled = false;
 			}
 			file.last_seen = std::move(current);
 		}
 
-		if (!changed || !settled) return false;
+		if (changed.empty() || !settled) return {};
 		for (auto& file : entries_)
 			file.built_from = file.last_seen;
-		return true;
+		return changed;
 	}
 
 	bool watch_list::pending() const noexcept {
@@ -70,6 +71,13 @@ namespace pyxel {
 	    , backend_{backend}
 	    , notifier_{std::make_unique<detail::notifier>()}
 	    , thread_{[this](std::stop_token token) { loop(std::move(token)); }} {}
+
+	watcher::watcher(quick_callback on_change,
+	                 std::chrono::milliseconds interval,
+	                 watch_list::stat_function stat,
+	                 watch_backend backend)
+	    : watcher{[cb = std::move(on_change)](std::span<std::filesystem::path const> const&) { cb(); }, interval,
+	              std::move(stat), backend} {}
 
 	watcher::~watcher() { shutdown(); }
 
@@ -134,10 +142,10 @@ namespace pyxel {
 			if (reason == detail::wake_reason::changed) next_check = now;
 			if (now < next_check) continue;
 
-			auto const changed = !files.empty() && files.check(stat_);
+			auto const changed = files.check(stat_);
 			auto const idle = listening && !files.pending();
 			next_check = now + (idle ? std::chrono::milliseconds{listening_interval} : interval_);
-			if (changed && !token.stop_requested()) on_change_();
+			if (!changed.empty() && !token.stop_requested()) on_change_(changed);
 		}
 	}
 }  // namespace pyxel

@@ -12,6 +12,7 @@
 #include <optional>
 #include <pyxel/watcher.hpp>
 #include <semaphore>
+#include <span>
 #include <string_view>
 #include <system_error>
 #include <thread>
@@ -21,6 +22,7 @@
 namespace pyxel::testing {
 	using namespace std::literals;
 	using mode = watch_list::mode;
+	using paths = std::vector<std::filesystem::path>;
 
 	namespace {
 		io::file_stats version(std::uintmax_t size) { return {.modified = {}, .size = size}; }
@@ -106,7 +108,7 @@ namespace pyxel::testing {
 		list.update({fs.source("door.gltf")}, mode::replace);
 
 		for (int i = 0; i < 3; ++i)
-			EXPECT_FALSE(list.check(fs.stat()));
+			EXPECT_TRUE(list.check(fs.stat()).empty());
 	}
 
 	TEST(watch_list, reports_a_change_once_it_settles) {
@@ -116,9 +118,9 @@ namespace pyxel::testing {
 		list.update({fs.source("door.gltf")}, mode::replace);
 
 		fs.set("door.gltf", version(2));
-		EXPECT_FALSE(list.check(fs.stat()));  // changed just now
-		EXPECT_TRUE(list.check(fs.stat()));   // the same one check later
-		EXPECT_FALSE(list.check(fs.stat()));  // reported already
+		EXPECT_TRUE(list.check(fs.stat()).empty());            // changed just now
+		EXPECT_EQ(paths{"door.gltf"}, list.check(fs.stat()));  // the same one check later
+		EXPECT_TRUE(list.check(fs.stat()).empty());            // reported already
 	}
 
 	TEST(watch_list, waits_for_every_changed_file) {
@@ -130,12 +132,12 @@ namespace pyxel::testing {
 
 		// the exporter writes the .gltf first, the .bin after it, in parts
 		fs.set("door.gltf", version(2));
-		EXPECT_FALSE(list.check(fs.stat()));
+		EXPECT_TRUE(list.check(fs.stat()).empty());
 		fs.set("door.bin", version(5));
-		EXPECT_FALSE(list.check(fs.stat()));
+		EXPECT_TRUE(list.check(fs.stat()).empty());
 		fs.set("door.bin", version(20));
-		EXPECT_FALSE(list.check(fs.stat()));
-		EXPECT_TRUE(list.check(fs.stat()));
+		EXPECT_TRUE(list.check(fs.stat()).empty());
+		EXPECT_EQ((paths{"door.gltf", "door.bin"}), list.check(fs.stat()));
 	}
 
 	TEST(watch_list, compares_against_the_version_read) {
@@ -148,8 +150,8 @@ namespace pyxel::testing {
 
 		watch_list list{};
 		list.update({read}, mode::replace);
-		EXPECT_FALSE(list.check(fs.stat()));
-		EXPECT_TRUE(list.check(fs.stat()));
+		EXPECT_TRUE(list.check(fs.stat()).empty());
+		EXPECT_EQ(paths{"door.gltf"}, list.check(fs.stat()));
 	}
 
 	TEST(watch_list, reports_a_missing_file_showing_up) {
@@ -157,11 +159,11 @@ namespace pyxel::testing {
 		fs.set("lamp.obj", version(1));
 		watch_list list{};
 		list.update({fs.source("lamp.obj"), fs.source("lamp.mtl")}, mode::replace);
-		EXPECT_FALSE(list.check(fs.stat()));
+		EXPECT_TRUE(list.check(fs.stat()).empty());
 
 		fs.set("lamp.mtl", version(3));
-		EXPECT_FALSE(list.check(fs.stat()));
-		EXPECT_TRUE(list.check(fs.stat()));
+		EXPECT_TRUE(list.check(fs.stat()).empty());
+		EXPECT_EQ(paths{"lamp.mtl"}, list.check(fs.stat()));
 	}
 
 	TEST(watch_list, reports_a_file_gone) {
@@ -172,8 +174,8 @@ namespace pyxel::testing {
 		list.update({fs.source("lamp.obj"), fs.source("lamp.mtl")}, mode::replace);
 
 		fs.set("lamp.mtl", std::nullopt);
-		EXPECT_FALSE(list.check(fs.stat()));
-		EXPECT_TRUE(list.check(fs.stat()));
+		EXPECT_TRUE(list.check(fs.stat()).empty());
+		EXPECT_EQ(paths{"lamp.mtl"}, list.check(fs.stat()));
 	}
 
 	TEST(watch_list, a_change_undone_is_no_change) {
@@ -183,10 +185,10 @@ namespace pyxel::testing {
 		list.update({fs.source("door.gltf")}, mode::replace);
 
 		fs.set("door.gltf", version(2));
-		EXPECT_FALSE(list.check(fs.stat()));
+		EXPECT_TRUE(list.check(fs.stat()).empty());
 		fs.set("door.gltf", version(1));
-		EXPECT_FALSE(list.check(fs.stat()));
-		EXPECT_FALSE(list.check(fs.stat()));
+		EXPECT_TRUE(list.check(fs.stat()).empty());
+		EXPECT_TRUE(list.check(fs.stat()).empty());
 	}
 
 	TEST(watch_list, replace_drops_the_old_files) {
@@ -198,8 +200,8 @@ namespace pyxel::testing {
 		list.update({fs.source("door.gltf")}, mode::replace);
 
 		fs.set("door.bin", version(20));
-		EXPECT_FALSE(list.check(fs.stat()));
-		EXPECT_FALSE(list.check(fs.stat()));
+		EXPECT_TRUE(list.check(fs.stat()).empty());
+		EXPECT_TRUE(list.check(fs.stat()).empty());
 	}
 
 	TEST(watch_list, append_keeps_the_old_files) {
@@ -212,11 +214,11 @@ namespace pyxel::testing {
 		// a failed import read a newer, broken .gltf and stopped
 		fs.set("door.gltf", version(2));
 		list.update({fs.source("door.gltf")}, mode::append);
-		EXPECT_FALSE(list.check(fs.stat()));  // the failed import saw this one
+		EXPECT_TRUE(list.check(fs.stat()).empty());  // the failed import saw this one
 
 		fs.set("door.bin", version(20));
-		EXPECT_FALSE(list.check(fs.stat()));
-		EXPECT_TRUE(list.check(fs.stat()));
+		EXPECT_TRUE(list.check(fs.stat()).empty());
+		EXPECT_EQ(paths{"door.bin"}, list.check(fs.stat()));  // not the .gltf read already
 	}
 
 	TEST(watcher, calls_back_after_a_change) {
@@ -230,6 +232,25 @@ namespace pyxel::testing {
 		fs.set("door.gltf", version(2));
 		EXPECT_TRUE(changed.try_acquire_for(5s));
 		EXPECT_FALSE(changed.try_acquire_for(50ms));  // once per change
+	}
+
+	TEST(watcher, calls_back_with_the_changed_files) {
+		fake_files fs{};
+		fs.set("door.gltf", version(1));
+		fs.set("door.bin", version(10));
+		std::counting_semaphore<> changed{0};
+		paths reported{};
+		watcher watch{[&](std::span<std::filesystem::path const> const& files) {
+			              reported.assign(files.begin(), files.end());
+			              changed.release();
+		              },
+		              1ms, fs.stat(), watch_backend::polling};
+		watch.watch({fs.source("door.gltf"), fs.source("door.bin")}, mode::replace);
+
+		fs.set("door.bin", version(20));
+		ASSERT_TRUE(changed.try_acquire_for(5s));
+		watch.shutdown();
+		EXPECT_EQ(paths{"door.bin"}, reported);
 	}
 
 	TEST(watcher, quiet_without_a_list) {
@@ -270,9 +291,9 @@ namespace pyxel::testing {
 		EXPECT_FALSE(list.pending());
 
 		fs.set("door.gltf", version(2));
-		EXPECT_FALSE(list.check(fs.stat()));
+		EXPECT_TRUE(list.check(fs.stat()).empty());
 		EXPECT_TRUE(list.pending());
-		EXPECT_TRUE(list.check(fs.stat()));
+		EXPECT_EQ(paths{"door.gltf"}, list.check(fs.stat()));
 		EXPECT_FALSE(list.pending());
 	}
 

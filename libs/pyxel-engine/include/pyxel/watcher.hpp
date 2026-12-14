@@ -10,6 +10,7 @@
 #include <mutex>
 #include <optional>
 #include <pyxel/io/import.hpp>
+#include <span>
 #include <stop_token>
 #include <thread>
 #include <vector>
@@ -34,13 +35,14 @@ namespace pyxel {
 		// recorded them; a file already on the list gets the newer stats
 		void update(std::vector<io::source_file> files, mode how);
 
-		// One check: true, once any file differs from the version the model
-		// was built from and every changed file has the same stats as at
-		// the check before (see Half-written files in docs/threads.md).
-		// After a true, the files as they are now count as the version the
-		// model was built from, so the same change is not reported again
-		// before the next list comes.
-		bool check(stat_function const& stat);
+		// One check: the files differing from the version the model was
+		// built from, in the order of the list, once every one of them has
+		// the same stats as at the check before (see Half-written files in
+		// docs/threads.md); empty before that, or with no change. After
+		// a change is reported, the files as they are now count as the
+		// version the model was built from, so the same change is not
+		// reported again before the next list comes.
+		std::vector<std::filesystem::path> check(stat_function const& stat);
 
 		bool empty() const noexcept { return entries_.empty(); }
 		// a file changed since the version the model was built from, but
@@ -81,13 +83,18 @@ namespace pyxel {
 	// docs/threads.md).
 	class watcher {
 	public:
-		using callback = std::function<void()>;
+		using quick_callback = std::function<void()>;
+		using callback = std::function<void(std::span<std::filesystem::path const> const&)>;
 		static constexpr std::chrono::milliseconds default_interval{250};
 		// with the native backend and no change to settle: a check now and
 		// then, for the changes the system does not report
 		static constexpr std::chrono::seconds listening_interval{5};
 
 		explicit watcher(callback on_change,
+		                 std::chrono::milliseconds interval = default_interval,
+		                 watch_list::stat_function stat = io::stats_of,
+		                 watch_backend backend = watch_backend::native);
+		explicit watcher(quick_callback on_change,
 		                 std::chrono::milliseconds interval = default_interval,
 		                 watch_list::stat_function stat = io::stats_of,
 		                 watch_backend backend = watch_backend::native);
