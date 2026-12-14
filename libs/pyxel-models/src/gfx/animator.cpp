@@ -163,6 +163,7 @@ namespace pyxel::gfx::interactions {
 		slots_at_tick_.clear();
 		requests_.clear();
 		signals_.clear();
+		received_.clear();
 		since_tick_ = 0;
 		immediate_ = false;
 		changed_ = false;
@@ -194,12 +195,28 @@ namespace pyxel::gfx::interactions {
 		return plan;
 	}
 
-	bool animator::update(loaded_model const& model, double seconds) {
+	bool animator::advance(loaded_model const& model, double seconds) {
+		if (storage_.size() != model.objects.size()) return false;
+		auto changed = false;
+		for (size_t index = 0; index < animations_.size(); ++index)
+			changed = animations_[index].advance(storage_[index], seconds) || changed;
+		return changed;
+	}
+
+	bool animator::step(loaded_model const& model) {
 		if (storage_.size() != model.objects.size()) return false;
 		changed_ = false;
+		run_tick(model);
+		return changed_;
+	}
 
-		for (size_t index = 0; index < animations_.size(); ++index)
-			changed_ = animations_[index].advance(storage_[index], seconds) || changed_;
+	void animator::receive(size_t object, size_t slot, slot_value value) {
+		received_.push_back({.object = object, .slot = slot, .value = std::move(value)});
+	}
+
+	bool animator::update(loaded_model const& model, double seconds) {
+		if (storage_.size() != model.objects.size()) return false;
+		changed_ = advance(model, seconds);
 
 		since_tick_ += seconds > 0 ? seconds : 0.0;
 		unsigned taken = 0;
@@ -256,22 +273,34 @@ namespace pyxel::gfx::interactions {
 		for (auto const& [object, slot, value] : signals) {
 			if (object >= model.objects.size()) continue;
 			for (auto const& wire : model.objects[object].object.wires) {
-				if (wire.from != slot || wire.object >= storage_.size()) continue;
-				auto const& receiver = model.objects[wire.object].object;
-				auto& storage = storage_[wire.object];
-				auto& target = storage.slots;
-				if (wire.slot >= target.size() || target[wire.slot].index() != value.index()) continue;
-
-				// an input slot takes the value at once, a variable moves to
-				// it with the transition of its channel
-				if (wire.slot >= receiver.slots.size() || receiver.slots[wire.slot].direction != direction::variable) {
-					target[wire.slot] = value;
-					continue;
-				}
-				animations_[wire.object].to_wired(receiver, storage, wire.slot, value);
-				settle(wire.object);
+				if (wire.from == slot) apply(model, wire.object, wire.slot, value);
 			}
 		}
+
+		// the wires from outside the model come after its own
+		auto const received = std::move(received_);
+		received_.clear();
+		for (auto const& [object, slot, value] : received)
+			apply(model, object, slot, value);
+	}
+
+	void animator::apply(loaded_model const& model, size_t object, size_t slot, slot_value const& value) {
+		if (object >= storage_.size() || object >= model.objects.size()) return;
+		auto const& receiver = model.objects[object].object;
+		auto& storage = storage_[object];
+		auto& target = storage.slots;
+		if (slot >= target.size() || target[slot].index() != value.index()) return;
+
+		// an input slot takes the value at once, a variable moves to it with
+		// the transition of its channel; only the states set an output slot
+		auto const kind = slot < receiver.slots.size() ? receiver.slots[slot].direction : direction::input;
+		if (kind == direction::output) return;
+		if (kind != direction::variable) {
+			target[slot] = value;
+			return;
+		}
+		animations_[object].to_wired(receiver, storage, slot, value);
+		settle(object);
 	}
 	void animator::take_requests(loaded_model const& model) {
 		auto const requests = std::move(requests_);
@@ -347,5 +376,51 @@ namespace pyxel::gfx::interactions {
 		slots_at_tick_.resize(storage_.size());
 		for (size_t index = 0; index < storage_.size(); ++index)
 			slots_at_tick_[index] = storage_[index].slots;
+	}
+
+	bool circuit::update(std::span<loaded_model const* const> models,
+	                     std::span<animator> animators,
+	                     std::span<placed_wire const> wires,
+	                     double seconds) {
+		auto const count = std::min(models.size(), animators.size());
+		auto changed = false;
+		for (size_t index = 0; index < count; ++index) {
+			if (models[index]) changed = animators[index].advance(*models[index], seconds) || changed;
+		}
+
+		since_tick_ += seconds > 0 ? seconds : 0.0;
+		unsigned taken = 0;
+		while (since_tick_ >= animator::tick) {
+			if (taken == animator::ticks_per_update) {
+				since_tick_ = 0;
+				break;
+			}
+			since_tick_ -= animator::tick;
+			++taken;
+
+			for (size_t index = 0; index < count; ++index) {
+				if (models[index]) changed = animators[index].step(*models[index]) || changed;
+			}
+			// what the tick registered, for the next one on the other side
+			for (auto const& wire : wires) {
+				auto const from = wire.output_placement;
+				auto const to = wire.input_placement;
+				if (from >= count || to >= count || !models[from] || !models[to]) continue;
+				for (auto const& [object, slot, value] : animators[from].sent()) {
+					if (object == wire.output.object && slot == wire.output.slot)
+						animators[to].receive(wire.input.object, wire.input.slot, value);
+				}
+			}
+		}
+		return changed;
+	}
+
+	void circuit::send_current(std::span<animator> animators, placed_wire const& wire) {
+		if (wire.output_placement >= animators.size() || wire.input_placement >= animators.size()) return;
+		auto const& storage = animators[wire.output_placement].storage();
+		if (wire.output.object >= storage.size()) return;
+		auto const& slots = storage[wire.output.object].slots;
+		if (wire.output.slot >= slots.size()) return;
+		animators[wire.input_placement].receive(wire.input.object, wire.input.slot, slots[wire.output.slot]);
 	}
 }  // namespace pyxel::gfx::interactions

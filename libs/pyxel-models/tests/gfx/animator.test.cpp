@@ -278,6 +278,119 @@ namespace pyxel::gfx::interactions::testing {
 
 	// ---- plan_burst ------------------------------------------------------
 
+	namespace {
+		// a wall switch, in one placement, and a bulb, in another
+		loaded_model wall_switch() {
+			return model_of({geo_active_object{
+			    .name = "switch",
+			    .slots = {slot{"enabled", slot_type::boolean, direction::output}},
+			    .states = {interactions::state("switched-off"),
+			               interactions::state("switched-on").set("enabled", true)},
+			    .actions = {{"Turn on", "switched-off", "switched-on"}, {"Turn off", "switched-on", "switched-off"}},
+			}});
+		}
+
+		loaded_model ceiling_lamp() { return model_of({}, strings{"bulb"}); }
+
+		// the switch of placement 0 to the bulb of placement 1
+		placed_wire const switch_to_bulb{
+		    .output_placement = 0,
+		    .output = {.object = 0, .slot = 0},
+		    .input_placement = 1,
+		    .input = {.object = 0, .slot = 0},
+		};
+
+		struct house {
+			loaded_model switch_model{wall_switch()};
+			loaded_model lamp_model{ceiling_lamp()};
+			std::vector<loaded_model const*> models{&switch_model, &lamp_model};
+			std::vector<animator> animators{2};
+			std::vector<placed_wire> wires{switch_to_bulb};
+			circuit clock{};
+
+			house() {
+				for (size_t index = 0; index < animators.size(); ++index) {
+					animators[index].reset(*models[index]);
+					animators[index].start(*models[index]);
+				}
+			}
+
+			bool tick() { return clock.update(models, animators, wires, animator::tick); }
+			bool lamp_enabled() const { return enabled(animators[1], 0); }
+		};
+	}  // namespace
+
+	TEST(gfx_circuit, one_wire_per_tick_between_placements) {
+		house home{};
+		// the switch, off, tells the bulb, on by default
+		circuit::send_current(home.animators, switch_to_bulb);
+		home.tick();
+		ASSERT_FALSE(home.lamp_enabled());
+
+		// the switch turns on in this tick, the bulb in the next
+		home.animators[0].act(0, default_interaction);
+		EXPECT_TRUE(home.tick());
+		EXPECT_TRUE(enabled(home.animators[0], 0));
+		EXPECT_EQ(home.animators[0].sent().size(), 1u);
+		EXPECT_FALSE(home.lamp_enabled());
+		home.tick();
+		EXPECT_TRUE(home.lamp_enabled());
+
+		home.animators[0].act(0, default_interaction);
+		home.tick();
+		EXPECT_FALSE(enabled(home.animators[0], 0));
+		EXPECT_TRUE(home.lamp_enabled());
+		home.tick();
+		EXPECT_FALSE(home.lamp_enabled());
+	}
+
+	TEST(gfx_circuit, send_current) {
+		house home{};
+		// the switch is off, the bulb has not heard of it yet
+		circuit::send_current(home.animators, switch_to_bulb);
+		EXPECT_TRUE(home.lamp_enabled());
+		home.tick();
+		EXPECT_FALSE(home.lamp_enabled());
+
+		// out of range: nothing
+		circuit::send_current(home.animators, {.output_placement = 5});
+		circuit::send_current(home.animators, {.output = {.object = 3}, .input_placement = 1});
+	}
+
+	TEST(gfx_circuit, placements_not_loaded_are_skipped) {
+		house home{};
+		home.models[1] = nullptr;
+		home.animators[0].act(0, default_interaction);
+		home.tick();
+		home.tick();
+		EXPECT_TRUE(enabled(home.animators[0], 0));
+		// the bulb neither ticked nor took the signal
+		EXPECT_TRUE(home.animators[1].sent().empty());
+	}
+
+	TEST(gfx_circuit, half_a_tick_waits) {
+		house home{};
+		home.animators[0].act(0, default_interaction);
+		EXPECT_FALSE(home.clock.update(home.models, home.animators, home.wires, animator::tick / 2));
+		EXPECT_FALSE(enabled(home.animators[0], 0));
+		EXPECT_TRUE(home.clock.update(home.models, home.animators, home.wires, animator::tick / 2));
+		EXPECT_TRUE(enabled(home.animators[0], 0));
+	}
+
+	TEST(gfx_animator, receive_ignores_what_does_not_fit) {
+		auto const model = wall_switch();
+		animator runtime{};
+		runtime.reset(model);
+		runtime.start(model);
+		// an output slot, a value of another type, indices out of range
+		runtime.receive(0, 0, true);
+		runtime.receive(0, 0, factor_t{0.5});
+		runtime.receive(0, 7, true);
+		runtime.receive(4, 0, true);
+		runtime.step(model);
+		EXPECT_FALSE(enabled(runtime, 0));
+	}
+
 	TEST(gfx_animator, plan_follows_the_longest_line) {
 		// switch -> relay -> bulb
 		EXPECT_EQ(plan_burst(chain()), (burst_plan{.ticks = 2}));
