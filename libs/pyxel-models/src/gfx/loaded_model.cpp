@@ -153,6 +153,13 @@ namespace pyxel::gfx {
 
 	std::optional<loaded_model::aimed> loaded_model::aim(math::ray const& ray,
 	                                                     std::span<interactions::storage const> storage) const {
+		auto const nearest = hit(ray, storage);
+		if (!nearest || !nearest->object) return std::nullopt;
+		return aimed{.object = *nearest->object, .node = nearest->node, .t = nearest->t};
+	}
+
+	std::optional<loaded_model::surface> loaded_model::hit(math::ray const& ray,
+	                                                       std::span<interactions::storage const> storage) const {
 		// the object each node can be aimed at for: a highlighted group goes
 		// to the first object highlighting it, every other node to its
 		// parent's object
@@ -167,9 +174,6 @@ namespace pyxel::gfx {
 				if (node < owner.size() && !owner[node]) owner[node] = index;
 			}
 		}
-		auto const owned = [](std::optional<size_t> const& object) { return object.has_value(); };
-		if (std::ranges::none_of(owner, owned)) return std::nullopt;
-
 		for (size_t index = 0; index < nodes.size(); ++index) {
 			auto const parent = nodes[index].parent;
 			if (!owner[index] && parent && *parent < index) owner[index] = owner[*parent];
@@ -179,7 +183,7 @@ namespace pyxel::gfx {
 		std::vector<glm::mat4> const node_moves(precise.begin(), precise.end());
 		auto const world = world_matrices(node_moves);
 
-		std::optional<aimed> nearest{};
+		std::optional<surface> nearest{};
 		for (size_t index = 0; index < nodes.size(); ++index) {
 			if (nodes[index].meshes.empty()) continue;
 
@@ -199,13 +203,12 @@ namespace pyxel::gfx {
 						continue;
 					auto const t = math::intersect(local, glm::dvec3{mesh.positions[a]}, glm::dvec3{mesh.positions[b]},
 					                               glm::dvec3{mesh.positions[c]});
-					if (t && (!nearest || *t < nearest->t)) nearest = aimed{.node = index, .t = *t};
+					if (t && (!nearest || *t < nearest->t)) nearest = surface{.node = index, .t = *t};
 				}
 			}
 		}
 
-		if (!nearest || !owner[nearest->node]) return std::nullopt;
-		nearest->object = *owner[nearest->node];
+		if (nearest) nearest->object = owner[nearest->node];
 		return nearest;
 	}
 

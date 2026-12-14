@@ -383,6 +383,30 @@ namespace pyxel::gfx::testing {
 		EXPECT_FALSE(model.aim(towards(0.8, 0.8), storage));
 	}
 
+	TEST(gfx_loaded_model, hit_any_surface) {
+		auto const model = wall_and_door();
+		auto const storage = storage_of(model);
+
+		// the wall, which aim() does not take for any object
+		auto const wall = model.hit(towards(0.1, 0.5), storage);
+		ASSERT_TRUE(wall);
+		EXPECT_EQ(wall->object, std::nullopt);
+		EXPECT_GT(wall->t, 0.0);
+
+		auto const leaf = model.hit(towards(0.8, 0.8), storage);
+		ASSERT_TRUE(leaf);
+		EXPECT_EQ(leaf->object, 0u);
+		EXPECT_EQ(leaf->node, 1u);
+		EXPECT_DOUBLE_EQ(leaf->t, 5.0);
+
+		// with no storage, the leaf is still there, but no object
+		auto const bare = model.hit(towards(0.8, 0.8), {});
+		ASSERT_TRUE(bare);
+		EXPECT_EQ(bare->object, std::nullopt);
+
+		EXPECT_FALSE(model.hit(towards(1.5, 0.5), storage));
+	}
+
 	TEST(gfx_loaded_model, aim_follows_the_moves) {
 		auto const model = wall_and_door();
 		auto storage = storage_of(model);
