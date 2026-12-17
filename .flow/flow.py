@@ -226,8 +226,11 @@ def activate_virtual_env():
     with cd(PROJECT_ROOT):
         exec_ext = ".exe" if sys.platform == "win32" else ""
         python_exec = f"python{exec_ext}"
+        python3_exec = f"python3{exec_ext}"
         bindir = get_venv_path()
-        has_venv = bindir is not None and (bindir / python_exec).is_file()
+        has_venv = bindir is not None and (
+            (bindir / python_exec).is_file() or (bindir / python3_exec).is_file()
+        )
 
         if not has_venv:
             venv(".venv")
@@ -236,7 +239,9 @@ def activate_virtual_env():
         if bindir is not None:
             export_venv(bindir.parent.absolute())
             os.environ["PATH"] = f"{bindir.absolute()}{os.pathsep}{os.environ['PATH']}"
-            PYTHON_EXECUTABLE = shutil.which("python") or sys.executable
+            PYTHON_EXECUTABLE = (
+                shutil.which("python") or shutil.which("python3") or sys.executable
+            )
             clean_version_cache()
 
 
