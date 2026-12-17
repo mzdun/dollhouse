@@ -28,7 +28,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Find builds
         id: flow
@@ -57,7 +57,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           submodules: true
 
@@ -76,11 +76,20 @@ jobs:
         with:
           cmakeVersion: "^4.2.0"
 
+      # The exact version of Python goes into the key of the .venv cache:
+      # a .venv made by another release of the hosted tool cache cannot
+      # run, as its interpreter is gone.
+      - name: Setup Python
+        id: python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
       - name: Bootstrap Flow
         uses: proj-flow-actions/bootstrap@v1
         with:
-          python-version: "3.14"
-          cache-prefix: flow-${{ runner.os }}-${{ runner.arch }}-3.12
+          python-version: ${{ steps.python.outputs.python-version }}
+          cache-prefix: flow-${{ runner.os }}-${{ runner.arch }}-${{ steps.python.outputs.python-version }}
 
       - name: Setup Windows
         if: ${{ matrix.windows }}
@@ -149,21 +158,21 @@ jobs:
       #      #######  ##        ########  #######  ##     ## ########
 
       - name: Upload packages
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: ${{ steps.artifacts.outputs.CPACK_GENERATORS != '' }}
         with:
           name: _packages-${{ env.ARTIFACT_SUFFIX }}
           path: ${{github.workspace}}/build/artifacts/packages/
 
       - name: Upload test results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: _tests-${{ env.ARTIFACT_SUFFIX }}
           path: ${{github.workspace}}/build/artifacts/test-results/
 
       - name: Upload coverage
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: _coverage-${{ env.ARTIFACT_SUFFIX }}
@@ -183,16 +192,25 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
+
+      # The exact version of Python goes into the key of the .venv cache:
+      # a .venv made by another release of the hosted tool cache cannot
+      # run, as its interpreter is gone.
+      - name: Setup Python
+        id: python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
 
       - name: Bootstrap Flow
         uses: proj-flow-actions/bootstrap@v1
         with:
-          python-version: "3.14"
-          cache-prefix: flow-${{ runner.os }}-${{ runner.arch }}-3.12
+          python-version: ${{ steps.python.outputs.python-version }}
+          cache-prefix: flow-${{ runner.os }}-${{ runner.arch }}-${{ steps.python.outputs.python-version }}
 
       - name: Download coverage
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: _coverage-*
           path: ${{github.workspace}}/build/artifacts/coverage/
@@ -210,7 +228,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Merge coverage
-        uses: actions/upload-artifact/merge@v4
+        uses: actions/upload-artifact/merge@v7
         if: ${{ fromJson(steps.finalize.outputs.has_coverage || 'false') }}
         with:
           name: Coverage
@@ -230,14 +248,14 @@ jobs:
 
     steps:
       - name: Merge packages
-        uses: actions/upload-artifact/merge@v4
+        uses: actions/upload-artifact/merge@v7
         if: ${{ fromJson(env.RELEASE) }}
         with:
           name: Packages
           pattern: _packages-*
           delete-merged: true
       - name: Merge test results
-        uses: actions/upload-artifact/merge@v4
+        uses: actions/upload-artifact/merge@v7
         if: always()
         with:
           name: Test Results
@@ -276,10 +294,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Get packages
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: Packages
           path: ${{github.workspace}}/build/download/packages
