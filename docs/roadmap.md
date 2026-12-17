@@ -12,6 +12,17 @@ See also [Stage 0](./previously-on.md#stage-0-interactions-in-models) in _Previo
 
 - [ ] **Soon:** visibility, the reserved `visible` group channel (as in `KHR_node_visibility`) and the predefined `visible` slot of geometry-based objects, to show and hide groups by state
 - [ ] Document new synthesized input slots for spot lights: the inner and the outer cone angles, to "move the aperture"
+- [ ] Light enhancements I, still in version 1.0 of the interactions: every synthesized input slot of a light becomes a variable, so one light can drive another with its own values, such as a ceiling light driving the lights of its chandelier
+  - [ ] `enabled` and `intensity` declared as variables; the unnamed intensity factor stays out of reach of any wire
+  - [ ] `wires` allowed on an entry describing a light, for its variables, in the spec and in [interactions.schema.json](../schemas/interactions.schema.json)
+  - [ ] Read, check and write them in `pyxel-models` and `pyxel-io`, and run them in the tick
+- [ ] New slot types, still in version 1.0 of the interactions:
+  - [ ] sRGB color, taking the reserved `color` type name or one of its own
+- [ ] Light enhancements II, still in version 1.0 of the interactions: more synthesized variables of a light, after Light enhancements I and the sRGB color type
+  - [ ] The color of the light, as an sRGB color
+  - [ ] `range`, a _length_, synthesized only when the light sets the optional range of `KHR_lights_punctual`
+  - [ ] Rename the _factor_ `intensity` (also in the advice on automatic wiring and in the update expression), to free the name for a _float_ `intensity`, the intensity declared in the model
+- [ ] Two-way transitions, still in version 1.0 of the interactions: a channel changing one way may have another transition than when it changes back. A box pulled out and tilted waits before turning on `rotate.x` on the way out, but turns back at once when pushed in
 
 ## Stage 1: Inspector as a viewer
 
