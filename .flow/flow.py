@@ -105,9 +105,13 @@ class ExecPackage(Package):
         executable = shutil.which("proj-flow")
         if not executable:
             return None
-        proc = subprocess.run(
-            [executable, "--version"], encoding="utf-8", capture_output=True
-        )
+        try:
+            proc = subprocess.run(
+                [executable, "--version"], encoding="utf-8", capture_output=True
+            )
+        except OSError:
+            # e.g. a script whose interpreter, from a stale .venv, is gone
+            return None
         result = Version.proc_parse(proc)
         if result is None and print_output:
             if proc.stdout:
@@ -220,20 +224,45 @@ def export_python_root(root: Path | str):
         os.environ[f"{prefix}_ROOT_DIR"] = str(root)
 
 
+def venv_works(bindir: Path):
+    """Tell, if the interpreter of the virtual environment starts.
+
+    A .venv restored from a cache may come from an interpreter that is
+    not installed anymore, such as an older Python of the hosted tool
+    cache: on Linux, its python is a dangling symlink; on Windows, the
+    python.exe is there, but the home in pyvenv.cfg is not.
+    """
+    exec_ext = ".exe" if sys.platform == "win32" else ""
+    for name in ("python", "python3"):
+        interpreter = bindir / f"{name}{exec_ext}"
+        if not interpreter.is_file():
+            continue
+        try:
+            proc = subprocess.run(
+                [str(interpreter), "-c", ""], shell=False, capture_output=True
+            )
+        except OSError:
+            continue
+        if proc.returncode == 0:
+            return True
+    return False
+
+
 def activate_virtual_env():
     global PYTHON_EXECUTABLE
 
     with cd(PROJECT_ROOT):
-        exec_ext = ".exe" if sys.platform == "win32" else ""
-        python_exec = f"python{exec_ext}"
-        python3_exec = f"python3{exec_ext}"
         bindir = get_venv_path()
-        has_venv = bindir is not None and (
-            (bindir / python_exec).is_file() or (bindir / python3_exec).is_file()
-        )
 
-        if not has_venv:
+        if bindir is None:
             venv(".venv")
+            bindir = get_venv_path()
+        elif not venv_works(bindir):
+            print(
+                "The interpreter of .venv does not run, recreating it.",
+                file=sys.stderr,
+            )
+            venv("--clear", ".venv")
             bindir = get_venv_path()
 
         if bindir is not None:
