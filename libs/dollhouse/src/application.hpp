@@ -187,10 +187,18 @@ namespace house {
 		// the draws and the lights of house_, and of the external models
 		// loaded so far, at every node placing them, posed by its animator
 		void show_draws();
+		// Takes the house of a run. With `keep`, for a house of the project
+		// shown, the external models loaded already stay, by their paths,
+		// until the run loads them again, and so do the states of the
+		// nodes placing them, by the names of the nodes (the unnamed ones,
+		// by the order they place the same model in): a new plan resets
+		// the walls and the floors, not the furniture.
+		void place_house(loaded& next, bool keep);
 		// The startup phase of the external model of the id, run once and
 		// handed to the animator of every node placing it, which starts
-		// over; returns the plan it took.
-		pyxel::gfx::interactions::burst_plan start_placements(size_t model);
+		// over, but the ones `kept` (by the indices of placed_); returns the
+		// plan it took.
+		pyxel::gfx::interactions::burst_plan start_placements(size_t model, std::vector<bool> const& kept = {});
 		// The wires of the project between the nodes of placed_, each one
 		// waiting for the models on both of its sides; the house must be
 		// placed, and its animators started.
@@ -253,6 +261,11 @@ namespace house {
 		bool aim_changed_{true};
 		bool aimed_locked_{false};
 		std::map<size_t, pyxel::gfx::loaded_model> externals_{};
+		// the revisions of the imports of externals_, by the same ids: a
+		// model handed over again, unchanged, is not placed again
+		std::map<size_t, unsigned long long> revisions_{};
+		// the paths of the external models of the house, by their ids
+		std::vector<std::filesystem::path> model_paths_{};
 		unsigned long long project_cookie_{};
 		// the project the camera was last pointed at; a new house of the same
 		// project leaves the camera where it is

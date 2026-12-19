@@ -222,21 +222,10 @@ namespace house {
 				project_cookie_ = project_cookie;
 
 				if (auto* next = std::get_if<loaded>(&*model)) {
-					// the external models come after the house of their run
-					if (first_of_run) {
-						externals_.clear();
-						wire_lines_.clear();
-					}
-					house_ = std::move(next->house);
-					placed_ = std::move(next->openings_room.nodes);
-					for (auto& room : next->rooms) {
-						std::ranges::move(room.nodes, std::back_inserter(placed_));
-					}
-					// every node starts over, the ones with a model already
-					// loaded at once, the others once their model comes
-					animators_.assign(placed_.size(), {});
-					for (auto const& [id, _] : externals_)
-						start_placements(id);
+					if (first_of_run) wire_lines_.clear();
+					// the external models come after the house of their run;
+					// until then, the ones of the run before stay
+					place_house(*next, framed_project_ == path);
 					plan_wires();
 					connect_wires();
 					// for the sky box, which comes next
@@ -285,6 +274,10 @@ namespace house {
 				auto const model_cookie = std::visit([](auto const& item) { return item.cookie; }, external);
 				if (model_cookie != project_cookie_) continue;
 				if (auto* next = std::get_if<house::external>(&external)) {
+					// kept from the run before, and not changed since
+					if (auto const it = revisions_.find(next->id);
+					    it != revisions_.end() && it->second == next->revision && externals_.contains(next->id))
+						continue;
 					auto const name = pyxel::as_str(next->path.filename().u8string());
 					for (auto const& line : next->log) {
 						if (line.level == pyxel::io::log_line::error) {
@@ -296,6 +289,7 @@ namespace house {
 					// uploaded alone, next to the house
 					if (scene_) scene_->add_model(scene_id(next->id), next->model);
 					if (!externals_.insert_or_assign(next->id, std::move(next->model)).second) replaced = true;
+					revisions_.insert_or_assign(next->id, next->revision);
 					auto const plan = start_placements(next->id);
 					for (auto const& [object, slot] : plan.cycles) {
 						auto const& loaded = externals_.at(next->id).objects[object].object;
@@ -931,7 +925,76 @@ namespace house {
 		aim_changed_ = true;
 	}
 
-	pyxel::gfx::interactions::burst_plan application::start_placements(size_t model) {
+	void application::place_house(loaded& next, bool keep) {
+		auto old_externals = std::exchange(externals_, {});
+		auto old_revisions = std::exchange(revisions_, {});
+		auto const old_paths = std::exchange(model_paths_, std::move(next.models));
+		auto const old_placed = std::exchange(placed_, std::move(next.openings_room.nodes));
+		auto old_animators = std::exchange(animators_, {});
+
+		house_ = std::move(next.house);
+		for (auto& room : next.rooms) {
+			std::ranges::move(room.nodes, std::back_inserter(placed_));
+		}
+
+		// the nodes of a model by their names, and the unnamed ones by
+		// their order among the nodes of the same model
+		struct node_key {
+			std::string_view name{};
+			size_t nth{};
+			std::filesystem::path model{};
+
+			bool operator==(node_key const&) const = default;
+		};
+		auto const keys_of = [](std::vector<loaded::flatten_node> const& nodes,
+		                        std::vector<std::filesystem::path> const& paths) {
+			std::vector<node_key> keys{};
+			keys.reserve(nodes.size());
+			std::map<std::filesystem::path, size_t> unnamed{};
+			for (auto const& node : nodes) {
+				auto model = node.model < paths.size() ? paths[node.model] : std::filesystem::path{};
+				auto const nth = node.name.empty() ? ++unnamed[model] : 0;
+				keys.push_back({.name = node.name, .nth = nth, .model = std::move(model)});
+			}
+			return keys;
+		};
+
+		if (keep) {
+			for (size_t id = 0; id < model_paths_.size(); ++id) {
+				auto const old = std::ranges::find(old_paths, model_paths_[id]);
+				if (old == old_paths.end()) continue;
+				auto const old_id = static_cast<size_t>(std::distance(old_paths.begin(), old));
+				auto const it = old_externals.find(old_id);
+				if (it == old_externals.end()) continue;
+				externals_.insert_or_assign(id, std::move(it->second));
+				if (auto const revision = old_revisions.find(old_id); revision != old_revisions.end())
+					revisions_.insert_or_assign(id, revision->second);
+			}
+		}
+
+		// every node starts over, but the ones kept; the ones with a model
+		// loaded already at once, the others once their model comes
+		animators_.assign(placed_.size(), {});
+		std::vector<bool> kept(placed_.size(), false);
+		if (keep && old_animators.size() == old_placed.size()) {
+			auto const old_keys = keys_of(old_placed, old_paths);
+			auto const keys = keys_of(placed_, model_paths_);
+			for (size_t index = 0; index < placed_.size(); ++index) {
+				if (!externals_.contains(placed_[index].model)) continue;
+				auto const old = std::ranges::find(old_keys, keys[index]);
+				if (old == old_keys.end()) continue;
+				auto const old_index = static_cast<size_t>(std::distance(old_keys.begin(), old));
+				// a node with no model loaded yet has no state to keep
+				if (!old_externals.contains(old_placed[old_index].model)) continue;
+				animators_[index] = std::move(old_animators[old_index]);
+				kept[index] = true;
+			}
+		}
+		for (auto const& [id, _] : externals_)
+			start_placements(id, kept);
+	}
+
+	pyxel::gfx::interactions::burst_plan application::start_placements(size_t model, std::vector<bool> const& kept) {
 		auto const it = externals_.find(model);
 		if (it == externals_.end()) return {};
 
@@ -941,6 +1004,7 @@ namespace house {
 		started.reset(it->second);
 		auto plan = started.start(it->second);
 		for (size_t index = 0; index < placed_.size() && index < animators_.size(); ++index) {
+			if (index < kept.size() && kept[index]) continue;
 			if (placed_[index].model == model) animators_[index] = started;
 		}
 		return plan;
