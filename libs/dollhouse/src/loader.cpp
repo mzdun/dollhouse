@@ -216,6 +216,10 @@ namespace house {
 
 			if (token.stop_requested()) return;
 
+			main_model.models.reserve(requested_models.size());
+			for (auto const& [_, model_path] : requested_models)
+				main_model.models.push_back(model_path);
+
 			// for now, the walls alone, raised from their faces
 			main_model.house = plans::rough_model(*layout);
 			if (blueprint.settings.title) main_model.house.title = *blueprint.settings.title;
@@ -230,6 +234,7 @@ namespace house {
 			    .diagnostics = main_model.diagnostics,
 			    .rooms = main_model.rooms,
 			    .openings_room = main_model.openings_room,
+			    .models = main_model.models,
 			    .north = main_model.north,
 			    .resets = resets,
 			    .cookie = cookie,
@@ -366,22 +371,25 @@ namespace house {
 			if (auto const it = imports_.find(path); it != imports_.end() && it->second.unchanged()) {
 				auto const& kept = it->second;
 				collect_files(kept.files);
-				post_external(external{id, std::move(path), kept.model, kept.notes, kept.log, resets, cookie});
+				post_external(
+				    external{id, std::move(path), kept.model, kept.notes, kept.log, kept.revision, resets, cookie});
 				return;
 			}
 			imports_.erase(path);
 
 			auto imported = pyxel::io::import_model(path);
 			if (!token.stop_requested()) {
+				auto const revision = next_revision_++;
 				imports_.insert_or_assign(path, imported_external{
 				                                    .files = imported.sources,
 				                                    .model = imported.model,
 				                                    .notes = imported.notes,
 				                                    .log = imported.log,
+				                                    .revision = revision,
 				                                });
 				collect_files(std::move(imported.sources));
 				post_external(external{id, std::move(path), std::move(imported.model), std::move(imported.notes),
-				                       std::move(imported.log), resets, cookie});
+				                       std::move(imported.log), revision, resets, cookie});
 			}
 		} catch (pyxel::io::import_error const& error) {
 			// the files of the last good import stay on the list

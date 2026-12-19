@@ -62,6 +62,10 @@ namespace house {
 		// can be placed in (see Openings, doors and windows in
 		// plans-schema.md)
 		loaded_room openings_room{};
+		// the paths of the external models, by their ids in this run; a
+		// model of the same path, loaded by an earlier run, may stay on
+		// until this run loads it again
+		std::vector<std::filesystem::path> models{};
 		plans::angle north{};
 		unsigned resets{};
 		unsigned long long cookie{};
@@ -100,6 +104,10 @@ namespace house {
 		pyxel::gfx::loaded_model model;
 		std::vector<pyxel::io::interactions::note> notes;
 		std::vector<pyxel::io::log_line> log;
+		// of the import, kept by the loader as long as the files of the model
+		// do not change: a model handed over again with the same revision
+		// is the one handed over before
+		unsigned long long revision;
 		unsigned resets;
 		unsigned long long cookie;
 	};
@@ -203,6 +211,7 @@ namespace house {
 			pyxel::gfx::loaded_model model{};
 			std::vector<pyxel::io::interactions::note> notes{};
 			std::vector<pyxel::io::log_line> log{};
+			unsigned long long revision{};
 
 			// every file as it was read, and every missing one still missing
 			bool unchanged() const;
@@ -233,6 +242,7 @@ namespace house {
 		bool full_load_{false};
 		std::optional<last_run> last_{};
 		unsigned long long next_cookie_{1ull};
+		unsigned long long next_revision_{1ull};
 		std::optional<built_sky_map> sky_map_{};
 		// by the paths of the models
 		std::map<std::filesystem::path, imported_external> imports_{};
