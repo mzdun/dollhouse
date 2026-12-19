@@ -82,7 +82,7 @@ Build trees go to `build/debug` and `build/release`. Test reports (JUnit XML) ar
 ## Layout
 
 - `.flow/`
-  - `flow.py` bootstraps the project: pins proj-flow to 0.38.0 and installs it into `.venv/`
+  - `flow.py` bootstraps the project: pins proj-flow to 0.39.0 and installs it into `.venv/`
   - `config.yml` lists extensions, run aliases (`entry`), compiler names, CMake variables and shortcuts
   - `matrix.yml` is the build matrix: compiler x build_type x sanitizer x os; `postproc` in `config.yml` trims it further for CI, e.g. ThreadSanitizer runs on one Ubuntu runner only
   - `official.yml` filters the matrix down to release builds (`--official`)
