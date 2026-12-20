@@ -14,6 +14,8 @@ concurrency:
 
 env:
   RELEASE: ${{ github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v') }}
+  PYTHON_VERSION: "3.14"
+  CMAKE_VERSION: "^4.2.0"
 
 jobs:
   M:
@@ -69,27 +71,11 @@ jobs:
       #     ##       ##   ###   ## ##    ##  ##    ##  ##     ## ##   ### ##     ## ##       ##   ###    ##
       #     ######## ##    ##    ###    #### ##     ##  #######  ##    ## ##     ## ######## ##    ##    ##
 
-      # Must run before "Bootstrap Flow": the bootstrap pins PATH through
-      # GITHUB_ENV, which overrides any later GITHUB_PATH additions.
-      - name: Setup CMake
-        uses: lukka/get-cmake@latest
-        with:
-          cmakeVersion: "^4.2.0"
-
-      # The exact version of Python goes into the key of the .venv cache:
-      # a .venv made by another release of the hosted tool cache cannot
-      # run, as its interpreter is gone.
-      - name: Setup Python
-        id: python
-        uses: actions/setup-python@v7
-        with:
-          python-version: "3.14"
-
       - name: Bootstrap Flow
         uses: proj-flow-actions/bootstrap@v1
         with:
-          python-version: ${{ steps.python.outputs.python-version }}
-          cache-prefix: flow-${{ runner.os }}-${{ runner.arch }}-${{ steps.python.outputs.python-version }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          cmake-version: ${{ env.CMAKE_VERSION }}
 
       - name: Setup Windows
         if: ${{ matrix.windows }}
@@ -194,20 +180,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # The exact version of Python goes into the key of the .venv cache:
-      # a .venv made by another release of the hosted tool cache cannot
-      # run, as its interpreter is gone.
-      - name: Setup Python
-        id: python
-        uses: actions/setup-python@v7
-        with:
-          python-version: "3.14"
-
       - name: Bootstrap Flow
         uses: proj-flow-actions/bootstrap@v1
         with:
-          python-version: ${{ steps.python.outputs.python-version }}
-          cache-prefix: flow-${{ runner.os }}-${{ runner.arch }}-${{ steps.python.outputs.python-version }}
+          python-version: ${{ env.PYTHON_VERSION }}
 
       - name: Download coverage
         uses: actions/download-artifact@v8
