@@ -16,6 +16,7 @@ if (${CMAKE_CURRENT_SOURCE_DIR} STREQUAL ${CMAKE_CURRENT_BINARY_DIR})
 endif()
 
 set(DOLLHOUSE_TESTING ON CACHE BOOL "Compile and/or run self-tests")
+set(DOLLHOUSE_COVERAGE OFF CACHE BOOL "Compile with code coverage (only with DOLLHOUSE_TESTING)")
 set(DOLLHOUSE_INSTALL ON CACHE BOOL "Install the application")
 set(DOLLHOUSE_SANITIZE OFF CACHE BOOL "Compile with sanitizers enabled")
 set(DOLLHOUSE_SANITIZE_THREAD OFF CACHE BOOL "Compile with ThreadSanitizer enabled (GCC and Clang)")
@@ -40,6 +41,7 @@ list(APPEND CMAKE_MODULE_PATH "${PROJECT_BINARY_DIR}/conan" "${PROJECT_SOURCE_DI
 list(APPEND CMAKE_PREFIX_PATH "${PROJECT_BINARY_DIR}/conan")
 
 include(coverage)
+include(cov_coverage)
 include(common)
 
 set(CONAN_CMAKE_SILENT_OUTPUT ON)
@@ -89,14 +91,24 @@ if (DOLLHOUSE_TESTING)
   endif()
   set(TEST_REPORT_FILE "${CMAKE_SYSTEM_NAME}-${CMAKE_CXX_COMPILER_ID}-${CMAKE_BUILD_TYPE}${TEST_SANITIZER_TAG}.xml")
 
-  # adds DOLLHOUSE_COVERALLS and, with it ON, the coverage flags of GCC/Clang
-  set(COVERALLS_PREFIX DOLLHOUSE_)
-  include(${PROJECT_SOURCE_DIR}/tools/coveralls/build_flags.cmake)
-
   # the gcov counters are not atomic, so every multithreaded test would
   # report races inside the instrumentation
-  if (DOLLHOUSE_COVERALLS AND DOLLHOUSE_SANITIZE_THREAD)
-    message(FATAL_ERROR "DOLLHOUSE_COVERALLS and DOLLHOUSE_SANITIZE_THREAD cannot be both ON")
+  if (DOLLHOUSE_COVERAGE AND DOLLHOUSE_SANITIZE_THREAD)
+    message(FATAL_ERROR "DOLLHOUSE_COVERAGE and DOLLHOUSE_SANITIZE_THREAD cannot be both ON")
+  endif()
+
+  # With MSVC, this looks for Microsoft.CodeCoverage.Console, which needs
+  # Visual Studio 2026 with its own toolset. Otherwise, the tests run under
+  # OpenCppCoverage, which needs no flags; so do the AddressSanitizer builds,
+  # as the instrumentation was never tried together with /fsanitize=address.
+  if (DOLLHOUSE_COVERAGE AND NOT (MSVC AND DOLLHOUSE_SANITIZE))
+    cov_setup_coverage()
+    if (COV_MS_COVERAGE_TOOL)
+      # cov_setup_coverage() leaves out the MODULE libraries, such as shapes
+      string(APPEND CMAKE_MODULE_LINKER_FLAGS " /PROFILE")
+      string(REGEX REPLACE "/INCREMENTAL(:YES)?( |$)" "/INCREMENTAL:NO\\2"
+        CMAKE_MODULE_LINKER_FLAGS_DEBUG "${CMAKE_MODULE_LINKER_FLAGS_DEBUG}")
+    endif()
   endif()
 endif()
 
@@ -115,12 +127,6 @@ add_subdirectory(extras)
 execute_process(COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/.flow/flow.py"
   system --format props
   OUTPUT_VARIABLE DOLLHOUSE_COV_PROPERTIES
-  OUTPUT_STRIP_TRAILING_WHITESPACE
-)
-
-execute_process(COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/.flow/flow.py"
-  system --format os
-  OUTPUT_VARIABLE DOLLHOUSE_COV_OS
   OUTPUT_STRIP_TRAILING_WHITESPACE
 )
 
@@ -152,31 +158,12 @@ else()
   string(APPEND DOLLHOUSE_COV_PROPERTIES "\n-psanitizer=off")
 endif()
 
-if(DOLLHOUSE_TESTING)
-  set(COVERALLS_PREFIX DOLLHOUSE_)
-
-  set(DOLLHOUSE_COVERALLS_DIRS ${LEGACY_COVERAGE})
-  set(DOLLHOUSE_COVERALLS_TARGET dollhouse)
-  # lines no test is meant to reach: the braces after a `return` or `throw`,
-  # reached only by exceptions, and the defaults of the interfaces
-  set(DOLLHOUSE_COVERALLS_RULES exception-braces virtual-defaults)
-
-  set(__SANITIZER)
-
-  if(DOLLHOUSE_SANITIZE)
-    set(__SANITIZER -sanitizer)
-  endif()
-
-  set(DOLLHOUSE_COVERALLS_FILE "${PROJECT_BINARY_DIR}/../artifacts/coverage/coveralls_${DOLLHOUSE_COV_OS}-${CMAKE_BUILD_TYPE}-${DOLLHOUSE_COV_PROPERTIES_COMPILER}${__SANITIZER}.json")
-  include(${PROJECT_SOURCE_DIR}/tools/coveralls/Coveralls.cmake)
-
-  file(RELATIVE_PATH COVERALLS_FILE "${PROJECT_SOURCE_DIR}" "${DOLLHOUSE_COVERALLS_FILE}")
-  string(APPEND DOLLHOUSE_COV_PROPERTIES "\n-fcoveralls\n${COVERALLS_FILE}")
-endif()
-
 # inputs of the `cov` tool (github.com/mzdun/cov), when it is run from the
 # build directory
 file(GENERATE OUTPUT "${PROJECT_BINARY_DIR}/report_answers.txt" CONTENT "${DOLLHOUSE_COV_PROPERTIES}\n")
 string(REPLACE ";" "\n    include = " SRC_INCLUDE "${COVERED_CODE}")
 string(REPLACE ";" "\n    exclude = " SRC_EXCLUDE "${NOT_COVERED_CODE}")
+if (NOT COV_MS_COVERAGE_TOOL)
+  set(COV_MS_COVERAGE_TOOL "")
+endif()
 configure_file("${PROJECT_SOURCE_DIR}/.covcollect.in" "${PROJECT_BINARY_DIR}/.covcollect" @ONLY)

@@ -6,172 +6,33 @@
 from __future__ import annotations
 
 import os
-import re
 import shutil
 import subprocess
 import sys
 from contextlib import contextmanager
-from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
 
-
-def exe(ver: str):
-    return (ver, True)
-
-
-def mod(ver: str):
-    return (ver, False)
-
-
-PROJ_FLOW_VERSION = "0.39.0"
-REQUIREMENTS: dict[str, tuple[str, bool]] = {
-    "proj-flow": exe(PROJ_FLOW_VERSION),
-    # place additional packages here: mod("0.1.1"),
-    "pybind11-stubgen": mod("3.0.0"),
-    "pytest": mod("9.0.0"),
-    "proj-flow-test-coverage": mod("0.1.1"),
-}
+# the packages needed by the build itself are in requirements.txt
+REQUIREMENTS_TXT = Path(__file__).parent / "requirements.txt"
 PROJECT_ROOT = Path(__file__).parent.parent
-VER_REGEX = re.compile(r"((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))")
-
-
-@dataclass
-class Version:
-    major: int
-    minor: int
-    patch: int
-
-    def __str__(self):
-        return f"{self.major}.{self.minor}.{self.patch}"
-
-    def compatible_with(self, runtime: Version):
-        # self <= runtime and self.major == runtime.major
-        if self.major != runtime.major:
-            return False
-        if self.minor != runtime.minor:
-            return self.minor < runtime.minor
-        return self.patch <= runtime.patch
-
-    @staticmethod
-    def parse(value: str):
-        chunks = value.split("-")[0].split("+")[0].split(".")
-
-        int_chunks = list(map(int, chunks))[0:3]
-        while len(int_chunks) < 3:
-            int_chunks.append(0)
-        return Version(*int_chunks)
-
-    @staticmethod
-    def proc_parse(process: subprocess.CompletedProcess):
-        value = cast(str, process.stdout).strip() if process.returncode == 0 else ""
-        m = VER_REGEX.search(value)
-        try:
-            return Version.parse(m.group(0)) if m is not None else None
-        except ValueError:
-            return None
-
-
-@dataclass
-class Package:
-    name: str
-    version: Version
-
-    @staticmethod
-    def build_from(requirements: dict[str, tuple[str, bool]]) -> list[Package]:
-        return [
-            (ExecPackage if value[1] else Package)(key, Version.parse(value[0]))
-            for key, value in requirements.items()
-        ]
-
-    def runtime_version(self, print_output=False) -> Version | None:
-        version = get_version(self.name)
-        if not version:
-            return None
-        return Version.parse(version)
-
-    @staticmethod
-    def missing_requirements(requirements: list[Package], print_output=False):
-        missing: list[tuple[Package, Version | None]] = []
-        for req in requirements:
-            runtime = req.runtime_version(print_output=print_output)
-            if runtime is None or not req.version.compatible_with(runtime):
-                missing.append((req, runtime))
-        return missing
-
-
-class ExecPackage(Package):
-    def runtime_version(self, print_output=False) -> Version | None:
-        executable = shutil.which("proj-flow")
-        if not executable:
-            return None
-        try:
-            proc = subprocess.run(
-                [executable, "--version"], encoding="utf-8", capture_output=True
-            )
-        except OSError:
-            # e.g. a script whose interpreter, from a stale .venv, is gone
-            return None
-        result = Version.proc_parse(proc)
-        if result is None and print_output:
-            if proc.stdout:
-                print(proc.stdout, file=sys.stderr)
-            if proc.stderr:
-                print(proc.stderr, file=sys.stderr)
-        return result
-
-
 PYTHON_EXECUTABLE = sys.executable
-PACKAGE_VERSION: dict[str, str] | None = None
 
 
-def clean_version_cache():
-    global PACKAGE_VERSION
-    PACKAGE_VERSION = None
-
-
-def python(
-    *args: str,
-    module: str | None = None,
-    capture_output: bool = True,
-) -> subprocess.CompletedProcess:
-    if module is not None:
-        return subprocess.run(
-            [PYTHON_EXECUTABLE, "-m", module, *args],
-            shell=False,
-            capture_output=capture_output,
-        )
+def python(*args: str, capture_output: bool = False):
     return subprocess.run(
-        [PYTHON_EXECUTABLE, *args], shell=False, capture_output=capture_output
+        [PYTHON_EXECUTABLE, *args],
+        shell=False,
+        capture_output=capture_output,
+        check=False,
     )
 
 
-def pip(*args: str, capture_output: bool = False):
-    return python(*args, module="pip", capture_output=capture_output)
+def pip(*args: str):
+    return python("-m", "pip", *args, capture_output=True)
 
 
-def venv(*args: str, capture_output: bool = False):
-    return python(*args, module="venv", capture_output=capture_output)
-
-
-def get_version(name: str):
-    global PACKAGE_VERSION
-
-    if PACKAGE_VERSION is None:
-        pip_run = cast(
-            subprocess.CompletedProcess[bytes], pip("freeze", capture_output=True)
-        )
-        if pip_run.returncode != 0:
-            return None
-
-        output = pip_run.stdout.decode("utf-8").replace("\r\n", "\n").rstrip()
-        versioned = [line.split("==", 1) for line in output.split("\n") if "==" in line]
-        try:
-            PACKAGE_VERSION = {key.strip(): value.strip() for key, value in versioned}
-        except ValueError:
-            PACKAGE_VERSION = {}
-
-    return PACKAGE_VERSION.get(name)
+def venv(*args: str):
+    return python("-m", "venv", *args)
 
 
 @contextmanager
@@ -271,10 +132,30 @@ def activate_virtual_env():
             PYTHON_EXECUTABLE = (
                 shutil.which("python") or shutil.which("python3") or sys.executable
             )
-            clean_version_cache()
 
 
-def bootstrap_proj_flow(requirements: list[Package], with_venv: bool):
+def requirements_txt_satisfied():
+    """Tell, if everything in requirements.txt is already installed.
+
+    With --no-index, pip never leaves the machine and can only succeed, if
+    the installed packages are enough; --isolated ignores the user's own
+    settings, such as a --find-links directory it could install from.
+    """
+    return (
+        pip(
+            "install",
+            "--isolated",
+            "--dry-run",
+            "--no-index",
+            "--disable-pip-version-check",
+            "-r",
+            str(REQUIREMENTS_TXT),
+        ).returncode
+        == 0
+    )
+
+
+def bootstrap_proj_flow(with_venv: bool):
     if sys.prefix != sys.base_prefix:
         # already running from a venv (e.g. .venv/bin on PATH, or CMake
         # calling .venv/bin/python directly); find its proj-flow first,
@@ -286,62 +167,43 @@ def bootstrap_proj_flow(requirements: list[Package], with_venv: bool):
         # e.g. a pyenv shim; activate_virtual_env() repoints it, if needed
         export_python_root(sys.prefix)
 
-    missing = Package.missing_requirements(requirements)
-    if not missing:
+    if requirements_txt_satisfied():
         return True
 
     if sys.prefix == sys.base_prefix and with_venv:
         activate_virtual_env()
 
-        missing = Package.missing_requirements(requirements)
-        if not missing:
+        if requirements_txt_satisfied():
             return True
 
-    if pip("--version", capture_output=True).returncode != 0:
+    if pip("--version").returncode != 0:
         print("Cannot call pip as a module. Exiting.\n", file=sys.stderr)
         sys.exit(1)
 
-    versions: list[str] = []
-    for pkg, runtime in missing:
-        versions.append(f"{pkg.name}>={pkg.version},<{pkg.version.major + 1}")
-
-        if runtime is None:
-            print(
-                f"Found no version of {pkg.name} package, installing from pypi.",
-                file=sys.stderr,
-            )
-        elif runtime.major > pkg.version.major:
-            print(
-                f"Found {pkg.name}=={runtime}, need >={pkg.version} and "
-                f"<{pkg.version.major + 1}, installing from pypi.",
-                file=sys.stderr,
-            )
-        else:
-            print(
-                f"Found {pkg.name}=={runtime}, need >={pkg.version}, "
-                "installing from pypi.",
-                file=sys.stderr,
-            )
-
-    if versions:
-        # pip reports to stdout, which belongs to the proj-flow command
-        # (e.g. `system --format os`, captured by CMake)
-        install = subprocess.run(
-            [PYTHON_EXECUTABLE, "-m", "pip", "install", "-U", *versions],
-            shell=False,
-            stdout=sys.stderr,
-            check=False,
+    # pip reports to stdout, which belongs to the proj-flow command (e.g.
+    # `system --format os`, captured by CMake).
+    install = subprocess.run(
+        [
+            PYTHON_EXECUTABLE,
+            "-m",
+            "pip",
+            "install",
+            "-r",
+            str(REQUIREMENTS_TXT),
+            "--disable-pip-version-check",
+        ],
+        shell=False,
+        stdout=sys.stderr,
+        check=False,
+    )
+    if install.returncode != 0:
+        print(
+            f"Cannot install {REQUIREMENTS_TXT.name} with current pip. Exiting.\n",
+            file=sys.stderr,
         )
-        if install.returncode != 0:
-            print(
-                f"Cannot install {' '.join(versions)} with current pip. Exiting.\n",
-                file=sys.stderr,
-            )
-            sys.exit(1)
+        sys.exit(1)
 
-        clean_version_cache()
-
-    return not Package.missing_requirements(requirements, print_output=True)
+    return requirements_txt_satisfied()
 
 
 def check_no_venv():
@@ -358,21 +220,12 @@ def check_no_venv():
 
 def main():
     with_venv = not check_no_venv()
-    requirements = Package.build_from(REQUIREMENTS)
-    if not bootstrap_proj_flow(requirements, with_venv):
-        print("Cannot find a working copy of proj-flow package:", file=sys.stderr)
-        for pkg, ver in Package.missing_requirements(requirements):
-            if ver:
-                continue
-            print(f"-- missing: {pkg.name}>={pkg.version}", file=sys.stderr)
+    if not bootstrap_proj_flow(with_venv):
+        print(f"Cannot find all the packages from {REQUIREMENTS_TXT}", file=sys.stderr)
         return 1
 
     with cd(PROJECT_ROOT):
-        executable = shutil.which("proj-flow")
-        if executable is None:
-            print("Cannot find a working copy of proj-flow executable", file=sys.stderr)
-            return 1
-        return subprocess.run([executable, *sys.argv[1:]]).returncode
+        return python("-m", "proj_flow", *sys.argv[1:]).returncode
 
 
 if __name__ == "__main__":

@@ -11,3 +11,10 @@
     exec = bin/*-test
     raw = .profraw
     profdata = llvm-profiler
+
+[msvc]
+    coverage-tool = @COV_MS_COVERAGE_TOOL@
+    exec = bin/*-test
+    exec = bin/verify
+    exec = bin/shapes/__init__.*.pyd
+    known-extension = pyd

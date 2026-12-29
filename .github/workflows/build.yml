@@ -81,7 +81,8 @@ jobs:
         if: ${{ matrix.windows }}
         uses: proj-flow-actions/setup-windows@v1
         with:
-          # OpenCppCoverage, for the coverage of the Debug builds
+          # OpenCppCoverage, for the coverage of the Debug builds, which cannot
+          # use the tool from Visual Studio (see CMakeLists.txt)
           install-occ: ${{ matrix.build_type == 'Debug' }}
 
       - name: Setup Ubuntu
@@ -117,13 +118,13 @@ jobs:
       #     ##        ##     ##  #######   ######  ########  ######     ##
 
       - name: Configure
-        run: ${{ env.FLOW_COMMAND }} -s Conan,CMake
+        run: ${{ env.FLOW_COMMAND }} -s Conan,Download,CMake
 
       - name: Build
         run: ${{ env.FLOW_COMMAND }} -s Build
 
       - name: Test
-        run: ${{ env.FLOW_COMMAND }} -s Test,StoreTests
+        run: ${{ env.FLOW_COMMAND }} -s Test,Coveralls,StoreTests
         env:
           # the builds with coverage upload their part of the report
           COVERALLS_REPO_TOKEN: ${{ secrets.COVERALLS_REPO_TOKEN }}
@@ -171,8 +172,8 @@ jobs:
     runs-on: ubuntu-latest
     needs: build
     permissions:
-      # checkout reads the repository; the coverage summary is posted as
-      # (and the older ones are removed from) the comments of the PR
+      # checkout reads the repository; the coverage summary is posted as a
+      # comment of the PR
       contents: read
       pull-requests: write
 
@@ -193,14 +194,9 @@ jobs:
 
       - name: Finalize Coveralls
         id: finalize
-        run: python3 ./.flow/flow.py coveralls --done "${{ github.run_id }}"
+        run: python3 ./.flow/flow.py coveralls-finalize
         env:
           COVERALLS_REPO_TOKEN: ${{ secrets.COVERALLS_REPO_TOKEN }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Cleanup comments
-        run: python3 ./.flow/flow.py github comments --current-run "${{ github.run_number }}"
-        env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Merge coverage
@@ -209,6 +205,8 @@ jobs:
         with:
           name: Coverage
           pattern: _coverage-*
+          # different Ubuntu versions may use the same file names
+          separate-directories: true
           delete-merged: true
 
   merge:
