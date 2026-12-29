@@ -156,27 +156,29 @@ namespace pyxel::app {
 		// Brings the window to the front, restoring it, when it is
 		// minimized. The OS may keep the focus where it is (it does not let
 		// a process steal it), and only make the window ask for it.
-		virtual void raise() {}
-		virtual void set_cursor(cursor shape) { static_cast<void>(shape); }
+		virtual void raise() {}                                              // GCOV_EXCL_LINE
+		virtual void set_cursor(cursor shape) { static_cast<void>(shape); }  // GCOV_EXCL_LINE
 		// With `locked`, hides the pointer and holds it in the window; the
 		// mouse keeps sending its motion, past the edges of the window,
 		// too. Without it, lets the pointer go.
-		virtual void lock_mouse(bool locked) { static_cast<void>(locked); }
+		virtual void lock_mouse(bool locked) { static_cast<void>(locked); }  // GCOV_EXCL_LINE
 		// With an area, the window takes text, sent as text_entered (and,
 		// on some OSes, opens a keyboard on the screen); with none, it
 		// stops.
-		virtual void text_input(std::optional<text_area> const& area) { static_cast<void>(area); }
+		virtual void text_input(std::optional<text_area> const& area) { static_cast<void>(area); }  // GCOV_EXCL_LINE
 		// where the window is now, to open it there in the next run (see
 		// window_state_changed); empty, if the backend does not know it
-		virtual std::optional<window_state> state() const { return std::nullopt; }
+		virtual std::optional<window_state> state() const { return std::nullopt; }  // GCOV_EXCL_LINE
 		// Shows the dialog of the OS for opening one file, over the window,
 		// and returns at once. `done` gets the answer once the user gives
 		// it, on any thread, possibly before this call returns; it must not
 		// throw, and must not touch anything gone by then. Without
 		// a dialog, it gets nothing at once.
+		// GCOV_EXCL_START
 		virtual void open_file(open_file_options const& options, open_file_callback done) {
 			static_cast<void>(options);
 			done(std::nullopt);
 		}
+		// GCOV_EXCL_STOP
 	};
 }  // namespace pyxel::app

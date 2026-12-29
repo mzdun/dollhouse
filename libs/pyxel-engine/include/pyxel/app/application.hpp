@@ -30,19 +30,19 @@ namespace pyxel::app {
 		virtual std::string title() const;
 		virtual window_options main_window() const;
 		// asked after init(), so command line switches can land here
-		virtual driver_hints driver() const { return {}; }
+		virtual driver_hints driver() const { return {}; }  // GCOV_EXCL_LINE
 
 		// true: go on to the loop; false: done already (e.g. --help);
 		// an exception: stop with an error
-		virtual bool init(::args::args_view const&) { return true; }
+		virtual bool init(::args::args_view const&) { return true; }  // GCOV_EXCL_LINE
 		// the application picks its backends here
 		virtual std::unique_ptr<stack> create_stack(window_options const& options, driver_hints const& hints) = 0;
 
-		virtual void setup() {}
-		virtual void on_event(event const&) {}
-		virtual void update(seconds) {}
-		virtual void draw_ui() {}
-		virtual void shutdown() {}
+		virtual void setup() {}                 // GCOV_EXCL_LINE
+		virtual void on_event(event const&) {}  // GCOV_EXCL_LINE
+		virtual void update(seconds) {}         // GCOV_EXCL_LINE
+		virtual void draw_ui() {}               // GCOV_EXCL_LINE
+		virtual void shutdown() {}              // GCOV_EXCL_LINE
 
 		// an exception ended main(); prints "<name>: error: <message>" to
 		// stderr, which a WIN32 application on Windows does not have
@@ -62,10 +62,10 @@ namespace pyxel::app {
 		// settings are kept
 		virtual std::filesystem::path settings_path() const { return {}; }
 		// the sections of the application, as read by read_settings()
-		virtual void load_settings(settings const&) {}
+		virtual void load_settings(settings const&) {}  // GCOV_EXCL_LINE
 		// replaces the sections of the application in the file as it is
 		// now, so it keeps the parts of other instances it wants to
-		virtual void save_settings(settings&) const {}
+		virtual void save_settings(settings&) const {}  // GCOV_EXCL_LINE
 		// something save_settings() writes has changed; the loop writes the
 		// file `settings_delay` after the first change, and at the end
 		void settings_changed() noexcept;
