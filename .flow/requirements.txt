@@ -1,0 +1,4 @@
+proj-flow==0.41.5
+pybind11-stubgen~=3.0
+pytest~=9.0
+proj-flow-cov~=0.3.0

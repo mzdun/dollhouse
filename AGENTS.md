@@ -57,36 +57,42 @@ On Windows use `flow` (or `flow.cmd`) instead of `./flow`.
 
 ```sh
 ./flow list --all          # commands, aliases, run steps and matrix keys
-./flow config --dbg        # Conan install + CMake configure, Debug
+./flow config --dbg        # Conan install + cov download + CMake configure, Debug
 ./flow build --dbg         # build Debug
 ./flow test --dbg          # build and run tests, Debug
 ./flow test --both         # same, for Debug and Release
 ./flow test --sane         # Debug with AddressSanitizer and UBSan
 ./flow test --tsan         # Debug with ThreadSanitizer (GCC and Clang only)
+./flow report --dbg        # build, run tests and add the coverage to the local cov repository, Debug
 ./flow verify --rel        # build, test, sign, pack and install-check, Release
 ./flow run -s Build,Test -D build_type=Debug compiler=clang
 ./flow run --dry-run --dbg # print what would run, do nothing
 ```
 
-- `config`, `build`, `test` and `verify` are aliases defined in `entry` of `.flow/config.yml`; each runs a fixed list of steps.
+- `config`, `build`, `test`, `report` and `verify` are aliases defined in `entry` of `.flow/config.yml`; each runs a fixed list of steps.
 - `-D key=value` filters the build matrix in `.flow/matrix.yml` (keys: `compiler`, `build_type`, `sanitizer`, `os`). `sanitizer` is `address`, `thread` or `off`. `--dbg`, `--rel`, `--both`, `--sane` and `--tsan` are shortcuts for common `-D` sets.
 - The sanitizer builds share `build/debug` with the plain Debug build. After switching between them, run `config` again (e.g. `./flow run -s Conan,CMake,Build --tsan`): `build` alone keeps the previous configuration.
 - On Linux, the tests and the Python runs of a ThreadSanitizer build go through `setarch -R`: GCC's TSan does not start with the full ASLR of newer kernels. Run its binaries by hand the same way, e.g. `setarch -R build/debug/bin/shapes-test`.
 - `-E w-error=on` turns warnings into errors.
 - `-E freethreaded-shapes=on` declares the `shapes` module safe to run without the GIL on the free-threaded CPython. The module is not thread-safe yet, so use it for experiments only; without it, importing `shapes` turns the GIL on.
 - `--official` limits the matrix to the release builds listed in `.flow/official.yml`.
-- Debug builds measure code coverage (except the ThreadSanitizer one): `DOLLHOUSE_COVERALLS` adds the coverage flags (GCC/Clang) or runs the tests under OpenCppCoverage (MSVC), and the `Test` step builds `DOLLHOUSE_coveralls` instead of running ctest. The pytest suite of `shapes` counts towards the coverage of the module. The report goes to `build/artifacts/coverage/coveralls_<os>-<build_type>-<compiler>.json`. Besides the `GCOV_EXCL_*` markers, the rules in `DOLLHOUSE_COVERALLS_RULES` (see `tools/coveralls/README.md`) leave out the lines no test is meant to reach: the closing braces only an exception can reach (a `}` after a `return` or `throw`, which ran) and the default bodies of `virtual` functions, which never ran. With `NO_COVERAGE` set in the environment (any value), flow drops the coverage from every build; switching it on or off needs a new `config`.
+- Debug builds measure code coverage (except the ThreadSanitizer one): the `Test` step runs CTest through `cov collect --observe` instead of running it directly. `DOLLHOUSE_COVERAGE` adds the coverage flags (GCC/Clang); with MSVC, the tests run under Microsoft.CodeCoverage.Console from Visual Studio 2026 (toolset v145 or newer), or under OpenCppCoverage with an older toolset and in the AddressSanitizer builds. The programs and modules to instrument are listed in `[msvc]` of `.covcollect.in`. The pytest suite of `shapes` counts towards the coverage of the module.
+- [`cov`](https://github.com/mzdun/cov) is downloaded by the `Download` step, a part of `config`, into `build/tools/`; its version is pinned in `download` of `.flow/config.yml`. Without it there, the one on `PATH` is used; with none, the tests run without coverage.
+- The `Coveralls` step, a part of `test` and `verify`, writes `build/artifacts/coverage/coveralls_<build name>.json`, e.g. `coveralls_debug-with-msvc-on-windows.json`, and uploads it when `COVERALLS_REPO_TOKEN` is set. The `Report` step adds the coverage to the local `cov` repository (created once with `cov init`).
+- Both steps use the `strip-excludes` filter of `cov`. It leaves out the lines with `GCOV_EXCL_*` markers and the lines which are empty or have only a single `}`, if they were never reached, e.g. because only an exception could get there. Anything else no test is meant to reach, such as the default body of a `virtual` function, needs a marker.
+- With `NO_COVERAGE` set in the environment (any value), flow drops the coverage from every build; switching it on or off needs a new `config`.
 
 Build trees go to `build/debug` and `build/release`. Test reports (JUnit XML) are written under `build/<config>/test-results/`.
 
 ## Layout
 
 - `.flow/`
-  - `flow.py` bootstraps the project: pins proj-flow to 0.39.0 and installs it into `.venv/`
+  - `flow.py` bootstraps the project: installs proj-flow and the packages from `requirements.txt` into `.venv/`
+  - `requirements.txt` lists the Python packages and their versions
   - `config.yml` lists extensions, run aliases (`entry`), compiler names, CMake variables and shortcuts
   - `matrix.yml` is the build matrix: compiler x build_type x sanitizer x os; `postproc` in `config.yml` trims it further for CI, e.g. ThreadSanitizer runs on one Ubuntu runner only
   - `official.yml` filters the matrix down to release builds (`--official`)
-  - `cmake/` holds CMake modules; `common.cmake` has `add_project_test()` and `add_win32_icon()`; `coverage.cmake` has `add_to_coverage()`, used in `libs/CMakeLists.txt` to list the libraries measured
+  - `cmake/` holds CMake modules; `common.cmake` has `add_project_test()` and `add_win32_icon()`; `coverage.cmake` has `add_to_coverage()`, used in `libs/CMakeLists.txt` to list the libraries measured; `cov_coverage.cmake` sets the coverage flags and is a copy made by `./flow cov setup`, so do not edit it here
   - `packages/` holds the CPack setup (TGZ/DEB on Linux, ZIP/WiX on Windows)
   - `extensions/dollhouse/` holds project-local proj-flow extensions (Python), e.g. the Icons step
 - `flow`, `flow.cmd` are wrappers calling `.flow/flow.py`
@@ -100,8 +106,7 @@ Build trees go to `build/debug` and `build/release`. Test reports (JUnit XML) ar
     - `tests/` GoogleTest sources, listed in `TEST_SRCS` of `libdollhouse-test`
   - `app/src/main.cpp` is the entry point, linking `libdollhouse`
 - `external/args/` submodule ([mbits-libs/args](https://github.com/mbits-libs/args), branch `feat/hooks`), added with `add_subdirectory()` as `mbits::args`, until a release has the help, error and exit hooks
-- `tools/coveralls/` submodule ([mbits-libs/coveralls](https://github.com/mbits-libs/coveralls), branch `coverage-tests`) turning gcov/llvm-cov/OpenCppCoverage results into Coveralls reports
-- `.covcollect.in`, `.covmodules` configure the local [`cov`](https://github.com/mzdun/cov) tool; the first one is filled in by CMake as `build/<config>/.covcollect`
+- `.covcollect.in`, `.covmodules` configure `cov`; the first one is filled in by CMake as `build/<config>/.covcollect`
 - `data/icons/` SVG sources of the application icon; `data/assets/` generated icons and installer artwork
 - `.github/workflows/` `build.yml` (matrix build) and `linter.yml`; `.github/linters/` configs used by super-linter
 - `.github/ISSUE_TEMPLATE/` bug report and feature request forms; `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`
@@ -123,7 +128,7 @@ Build trees go to `build/debug` and `build/release`. Test reports (JUnit XML) ar
 
 ## Project Flow
 
-- The proj-flow version is pinned in `PROJ_FLOW_VERSION` of `.flow/flow.py`. Additional Python packages needed by local extensions go to `REQUIREMENTS` in the same file.
+- Python packages, such as `proj-flow-cov` with the coverage steps, go to `.flow/requirements.txt`. So does proj-flow itself, pinned there to an exact version.
 - Steps come from the extensions listed in `extensions` of `.flow/config.yml`. A local extension under `.flow/extensions/` becomes active once its module is added there (for example `dollhouse.icons` for the Icons step, which needs ImageMagick).
 - `./flow <command> --help` documents every command and its arguments.
 
@@ -131,7 +136,7 @@ Build trees go to `build/debug` and `build/release`. Test reports (JUnit XML) ar
 
 `build.yml` asks `./flow github matrix` for the list of builds and runs `./flow run` on each of them. Keep the local matrix in `.flow/matrix.yml` and the CI matrix in sync by changing the matrix, not the workflow.
 
-Each Debug build uploads its part of the coverage to Coveralls as a parallel job, and the `coveralls-done` job closes the Coveralls build and comments the summary on the PR. Both need the `COVERALLS_REPO_TOKEN` secret; without it, nothing is sent and the reports are only kept as the `Coverage` artifact.
+Each Debug build uploads its part of the coverage to Coveralls as a parallel job, and the `coveralls-done` job closes the Coveralls build and comments the summary on the PR (`./flow coveralls-finalize`). Sending anything to Coveralls needs the `COVERALLS_REPO_TOKEN` secret; without it, there is still the PR comment and the reports are kept as the `Coverage` artifact.
 
 Releases are cut by hand: a maintainer runs `./flow github release`, which reads the commits since the last tag, bumps the version, updates the changelog and drafts a GitHub release. Pushing its `v*` tag starts `build.yml`, which attaches the packages and publishes the release. Do not bump versions or edit the changelog by hand.
 
